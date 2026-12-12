@@ -94,7 +94,8 @@ case class Pref(
   def isZen = zen == Zen.YES
   def isZenAuto = zen == Zen.GAME_AUTO
 
-  def showRatings = ratings != Ratings.NO
+  // chessmen: ratings are kept internally but never shown in the anonymous playground
+  def showRatings = ratings != Ratings.NO && !lila.core.chessmen.anonymous
   def hideRatingsInGame = ratings == Ratings.EXCEPT_GAME
 
   def is2d = !is3d

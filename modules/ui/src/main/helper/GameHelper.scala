@@ -83,7 +83,13 @@ trait GameHelper:
       link: Boolean = true
   )(using ctx: Context): Frag =
     val statusIcon = (withBerserk && player.berserk).option(berserkIconSpan)
-    player.userId.flatMap(lightUserSync) match
+    // chessmen: anonymous players: per-game alias, no profile link, rating or rating change
+    if lila.core.chessmen.anonymous && player.aiLevel.isEmpty then
+      span(cls := s"user-link${cssClass.so(" " + _)}")(
+        lila.core.chessmen.alias(player.id.value, player.color.white),
+        statusIcon
+      )
+    else player.userId.flatMap(lightUserSync) match
       case None =>
         val klass = cssClass.so(" " + _)
         span(cls := s"user-link$klass")(

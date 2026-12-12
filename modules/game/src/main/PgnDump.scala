@@ -65,8 +65,10 @@ final class PgnDump(
 
   def player(p: Player, u: Option[LightUser]): String | UserName =
     p.aiLevel.fold(
-      u.fold(p.nameSplit.map(_._1.value).orElse(p.name.map(_.value)) | UserName.anonymous)(_.name)
-    )("lichess AI level " + _)
+      // chessmen: anonymous players are named by their per-game alias
+      if lila.core.chessmen.anonymous then lila.core.chessmen.alias(p.id.value, p.color.white)
+      else u.fold(p.nameSplit.map(_._1.value).orElse(p.name.map(_.value)) | UserName.anonymous)(_.name)
+    )("Stockfish level " + _) // chessmen: was "lichess AI level"
 
   private val customStartPosition: Set[chess.variant.Variant] =
     Set(chess.variant.Chess960, chess.variant.FromPosition, chess.variant.Horde, chess.variant.RacingKings)
@@ -93,6 +95,7 @@ final class PgnDump(
     fideIds <- users.traverse(_.so(fideIdOf))
   yield Tags:
     val importedDate = importedTags.flatMap(_.apply(_.Date))
+    val anon = lila.core.chessmen.anonymous // chessmen
     List[Option[Tag]](
       Tag(
         _.Event,
@@ -113,14 +116,15 @@ final class PgnDump(
       importedDate.isEmpty.option:
         Tag(_.UTCTime, importedTags.flatMap(_.apply(_.UTCTime)) | Tag.UTCTime.format.print(game.createdAt))
       ,
-      withRating.option(Tag(_.WhiteElo, rating(game.whitePlayer))),
-      withRating.option(Tag(_.BlackElo, rating(game.blackPlayer))),
-      withRating.so(ratingDiffTag(game.whitePlayer, _.WhiteRatingDiff)),
-      withRating.so(ratingDiffTag(game.blackPlayer, _.BlackRatingDiff)),
-      users.white.flatMap(_.title).map(Tag(_.WhiteTitle, _)),
-      users.black.flatMap(_.title).map(Tag(_.BlackTitle, _)),
-      fideIds.white.map(Tag(_.WhiteFideId, _)),
-      fideIds.black.map(Tag(_.BlackFideId, _)),
+      // chessmen: no ratings, titles or FIDE ids of anonymous players
+      (withRating && !anon).option(Tag(_.WhiteElo, rating(game.whitePlayer))),
+      (withRating && !anon).option(Tag(_.BlackElo, rating(game.blackPlayer))),
+      (withRating && !anon).so(ratingDiffTag(game.whitePlayer, _.WhiteRatingDiff)),
+      (withRating && !anon).so(ratingDiffTag(game.blackPlayer, _.BlackRatingDiff)),
+      users.white.flatMap(_.title).ifTrue(!anon).map(Tag(_.WhiteTitle, _)),
+      users.black.flatMap(_.title).ifTrue(!anon).map(Tag(_.BlackTitle, _)),
+      fideIds.white.ifTrue(!anon).map(Tag(_.WhiteFideId, _)),
+      fideIds.black.ifTrue(!anon).map(Tag(_.BlackFideId, _)),
       teams.map(t => Tag("WhiteTeam", t.white)),
       teams.map(t => Tag("BlackTeam", t.black)),
       game.whitePlayer.berserk.option(Tag("WhiteBerserk", game.whitePlayer.berserk)),

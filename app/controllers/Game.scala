@@ -33,7 +33,12 @@ final class Game(env: Env, apiC: => Api) extends LilaController(env):
   def exportOne(id: GameAnyId) = OpenOrScoped(): ctx ?=>
     if getBool("divisionOnly") then JsonOptionOk(env.game.divider.fetchAndDivide(id.gameId))
     else
-      Found(env.round.proxyRepo.gameIfPresentOrFetch(id.gameId)): game =>
+      // chessmen: no export of a running game when players are anonymous
+      Found(
+        env.round.proxyRepo
+          .gameIfPresentOrFetch(id.gameId)
+          .map(_.filter(g => !(lila.core.chessmen.anonymous && g.playable)))
+      ): game =>
         given Option[Me] = ctx.isFullAuth.so(ctx.me)
         val config = OneConfig(
           format = Format.byRequest,

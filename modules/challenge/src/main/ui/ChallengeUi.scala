@@ -42,12 +42,14 @@ final class ChallengeUi(helpers: Helpers):
       s"${chess.Speed(clock).name} (${clock.show})"
     }
     val variant = c.variant.exotic.so(s" ${c.variant.name}")
-    val challenger = c.challengerUser.fold(trans.site.anonymous.txt()): reg =>
+    // chessmen: no names or ratings in the page title when players are anonymous
+    val anon = lila.core.chessmen.anonymous
+    val challenger = c.challengerUser.filter(_ => !anon).fold(trans.site.anonymous.txt()): reg =>
       s"${titleNameOrId(reg.id)}${ctx.pref.showRatings.so(s" (${reg.rating.show})")}"
     val players =
       if c.isOpen then "Open challenge"
       else
-        c.destUser.fold(s"Challenge from $challenger"): dest =>
+        c.destUser.filter(_ => !anon).fold(s"Challenge from $challenger"): dest =>
           s"$challenger challenges ${titleNameOrId(dest.id)}${ctx.pref.showRatings.so(s" (${dest.rating.show})")}"
     s"$speed$variant ${c.rated.name} Chess • $players"
 
@@ -150,7 +152,8 @@ final class ChallengeUi(helpers: Helpers):
                       ctx.isAuth.option(
                         div(cls := "invite__user")(
                           h2(cls := "ninja-title", trans.challenge.inviteLichessUser()),
-                          friends.nonEmpty.option(
+                          // chessmen: no list of friends / recent opponents when anonymous
+                          (friends.nonEmpty && !lila.core.chessmen.anonymous).option(
                             div(cls := "invite__user__recent")(
                               friends.map: user =>
                                 button(cls := "button button-metal", dataUser := user.name):
@@ -237,7 +240,8 @@ final class ChallengeUi(helpers: Helpers):
                 h1:
                   if c.isOpen then c.name | "Open challenge"
                   else
-                    user.fold[Frag]("Anonymous"): u =>
+                    // chessmen: the challenger stays anonymous
+                    user.filter(_ => !lila.core.chessmen.anonymous).fold[Frag]("Anonymous"): u =>
                       frag(
                         userLink(u.user),
                         ctx.pref.showRatings.option(frag(" (", u.perf.glicko.display, ")"))
@@ -250,7 +254,8 @@ final class ChallengeUi(helpers: Helpers):
               else if c.open.exists(!_.canJoin) then
                 div(
                   "Waiting for ",
-                  fragList((~c.open.flatMap(_.userIdList)).map(uid => userIdLink(uid.some)), " and "),
+                  if lila.core.chessmen.anonymous then frag("both players") // chessmen
+                  else fragList((~c.open.flatMap(_.userIdList)).map(uid => userIdLink(uid.some)), " and "),
                   " to start the game."
                 )
               else if color.map(Challenge.ColorChoice.apply).has(c.colorChoice) then
@@ -305,8 +310,9 @@ final class ChallengeUi(helpers: Helpers):
               a(cls := "button button-fat", href := routes.Lobby.home)(trans.site.newOpponent())
             )
 
+  // chessmen: the reusable link contains the challenger's user id, so none when anonymous
   private def genericUrl(c: Challenge): Option[Url] =
-    c.challengerUser.map: user =>
+    c.challengerUser.filter(_ => !lila.core.chessmen.anonymous).map: user =>
       import c.{ initialFen, rated, timeControl, variant, colorChoice }
       val params: Map[String, String] = List(
         List(

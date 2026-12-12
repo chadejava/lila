@@ -22,7 +22,12 @@ final class Export(env: Env) extends LilaController(env):
       theme: Option[String],
       piece: Option[String]
   ) = Anon:
-    exportImageOf(env.game.gameRepo.gameWithInitialFen(id)): g =>
+    // chessmen: no image of a running game when players are anonymous
+    exportImageOf(
+      env.game.gameRepo
+        .gameWithInitialFen(id)
+        .map(_.filter(g => !(lila.core.chessmen.anonymous && g.game.playable)))
+    ): g =>
       val options = lila.game.GifExport.Options.fromReq
       val filename = s"lichess-game-${g.game.id}-${color.name}.gif"
       stream(filename, cache = if g.game.finishedOrAborted then 10.days else 10.seconds):
@@ -42,7 +47,10 @@ final class Export(env: Env) extends LilaController(env):
     MovedPermanently(routes.Export.gameThumbnail(id, theme, piece).url).publicCache(1.day)
 
   def gameThumbnail(id: GameId, theme: Option[String], piece: Option[String]) = Anon:
-    exportImageOf(env.game.gameRepo.game(id)) { game =>
+    // chessmen: no thumbnail of a running game when players are anonymous
+    exportImageOf(
+      env.game.gameRepo.game(id).map(_.filter(g => !(lila.core.chessmen.anonymous && g.playable)))
+    ) { game =>
       val filename = s"lichess-game-${game.id}-thumbnail.gif"
       env.game.gifExport
         .gameThumbnail(game, Theme(theme).name, PieceSet.get(piece).name)

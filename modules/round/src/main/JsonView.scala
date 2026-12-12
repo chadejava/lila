@@ -40,17 +40,22 @@ final class JsonView(
       withFlags: ExportOptions
   ): JsObject =
     import withFlags.me
+    // chessmen: anonymous players get their per-game alias instead of account and rating
+    val anon = lila.core.chessmen.anonymous && !p.isAi
     Json
       .obj("color" -> p.color.name)
-      .add("user" -> user.match
-        case Some(WithPerf(user, perf)) =>
-          val p = withFlags.rating.option(KeyedPerf(g.perfKey, perf))
-          userJsonView.roundPlayer(user, p).some
-        case _ if p.hasUser => userJsonView.ghost.some
-        case _ => none)
-      .add("rating" -> p.rating.ifTrue(withFlags.rating))
-      .add("ratingDiff" -> p.ratingDiff.ifTrue(withFlags.rating))
-      .add("provisional" -> (p.provisional.yes && withFlags.rating))
+      .add("name" -> anon.option(lila.core.chessmen.alias(p.id.value, p.color.white)))
+      .add("user" -> (if anon then none
+                      else
+                        user.match
+                          case Some(WithPerf(user, perf)) =>
+                            val p = withFlags.rating.option(KeyedPerf(g.perfKey, perf))
+                            userJsonView.roundPlayer(user, p).some
+                          case _ if p.hasUser => userJsonView.ghost.some
+                          case _ => none))
+      .add("rating" -> p.rating.ifTrue(withFlags.rating && !anon))
+      .add("ratingDiff" -> p.ratingDiff.ifTrue(withFlags.rating && !anon))
+      .add("provisional" -> (p.provisional.yes && withFlags.rating && !anon))
       .add("offeringRematch" -> isOfferingRematch.exec(Pov(g, p).ref))
       .add("offeringDraw" -> p.isOfferingDraw)
       .add("proposingTakeback" -> p.isProposingTakeback)
@@ -142,20 +147,26 @@ final class JsonView(
       withFlags: ExportOptions
   ): JsObject =
     import withFlags.me
+    // chessmen: anonymous players get their per-game alias instead of account and rating
+    val anon = lila.core.chessmen.anonymous && !p.isAi
     Json
       .obj(
         "color" -> p.color.name,
         "name" -> p.name
       )
-      .add("user" -> user.match
-        case Some(WithPerf(user, perf)) =>
-          userJsonView.roundPlayer(user, withFlags.rating.option(KeyedPerf(g.perfKey, perf))).some
-        case _ if p.hasUser => userJsonView.ghost.some
-        case _ => none)
+      .add("name" -> anon.option(lila.core.chessmen.alias(p.id.value, p.color.white)))
+      .add("user" -> (if anon then none
+                      else
+                        user.match
+                          case Some(WithPerf(user, perf)) =>
+                            val kp = withFlags.rating.option(KeyedPerf(g.perfKey, perf))
+                            userJsonView.roundPlayer(user, kp).some
+                          case _ if p.hasUser => userJsonView.ghost.some
+                          case _ => none))
       .add("ai" -> p.aiLevel)
-      .add("rating" -> p.rating.ifTrue(withFlags.rating))
-      .add("ratingDiff" -> p.ratingDiff.ifTrue(withFlags.rating))
-      .add("provisional" -> (p.provisional.yes && withFlags.rating))
+      .add("rating" -> p.rating.ifTrue(withFlags.rating && !anon))
+      .add("ratingDiff" -> p.ratingDiff.ifTrue(withFlags.rating && !anon))
+      .add("provisional" -> (p.provisional.yes && withFlags.rating && !anon))
       .add("checks" -> checkCount(g, p.color))
       .add("berserk" -> p.berserk)
       .add("blurs" -> (withFlags.blurs.so(blurs(g, p))))

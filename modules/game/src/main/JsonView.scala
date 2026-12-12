@@ -73,12 +73,13 @@ final class JsonView(rematches: Rematches):
         "hasMoved" -> pov.hasMoved,
         "opponent" -> Json
           .obj(
-            "id" -> pov.opponent.userId,
+            // chessmen: no opponent account or rating when anonymous (username is the alias)
+            "id" -> pov.opponent.userId.ifTrue(!lila.core.chessmen.anonymous),
             "username" -> lila.game.Namer
               .playerTextBlocking(pov.opponent, withRating = false)
           )
-          .add("rating" -> pov.opponent.rating)
-          .add("ratingDiff" -> pov.opponent.ratingDiff)
+          .add("rating" -> pov.opponent.rating.ifTrue(!lila.core.chessmen.anonymous))
+          .add("ratingDiff" -> pov.opponent.ratingDiff.ifTrue(!lila.core.chessmen.anonymous))
           .add("ai" -> pov.opponent.aiLevel),
         "isMyTurn" -> pov.isMyTurn
       )
@@ -87,20 +88,25 @@ final class JsonView(rematches: Rematches):
       .add("swissId" -> pov.game.swissId)
       // .add("orientation" -> pov.game.variant.racingKings.option(chess.White))
       .add("winner" -> pov.game.winnerColor)
-      .add("rating" -> pov.player.rating)
-      .add("ratingDiff" -> pov.player.ratingDiff)
+      .add("rating" -> pov.player.rating.ifTrue(!lila.core.chessmen.anonymous))
+      .add("ratingDiff" -> pov.player.ratingDiff.ifTrue(!lila.core.chessmen.anonymous))
 
   def maybeFen(pov: Pov): Fen.Full =
     if pov.player.blindfold then Fen.Full("8/8/8/8/8/8/8/8") else Fen.write(pov.game.chess)
 
   def player(p: Player, user: Option[LightUser]) =
+    // chessmen: anonymous players: per-game alias only, no account or rating
+    val anon = lila.core.chessmen.anonymous && p.aiLevel.isEmpty
     Json
       .obj()
-      .add("user", user)
-      .add("rating", p.rating)
-      .add("ratingDiff", p.ratingDiff)
-      .add("name", p.name)
-      .add("provisional" -> p.provisional)
+      .add("user", user.ifTrue(!anon))
+      .add("rating", p.rating.ifTrue(!anon))
+      .add("ratingDiff", p.ratingDiff.ifTrue(!anon))
+      .add(
+        "name",
+        if anon then lila.core.chessmen.alias(p.id.value, p.color.white).some else p.name.map(_.value)
+      )
+      .add("provisional" -> (p.provisional.yes && !anon))
       .add("aiLevel" -> p.aiLevel)
       .add("blindfold" -> p.blindfold)
 

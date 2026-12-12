@@ -16,11 +16,14 @@ final class CrosstableApi(
     matchupColl:
       _.delete.one(bdoc("_id".regexStart(s"${del.id}/"))).void
 
+  // chessmen: no head-to-head history between the two players of a game when anonymous
   def apply(game: Game): Fu[Option[Crosstable]] =
-    game.twoUserIds.traverse(apply.tupled)
+    if lila.core.chessmen.anonymous then fuccess(none)
+    else game.twoUserIds.traverse(apply.tupled)
 
   def withMatchup(game: Game): Fu[Option[Crosstable.WithMatchup]] =
-    game.twoUserIds.traverse(withMatchup.tupled)
+    if lila.core.chessmen.anonymous then fuccess(none)
+    else game.twoUserIds.traverse(withMatchup.tupled)
 
   def apply(u1: UserId, u2: UserId): Fu[Crosstable] =
     justFetch(u1, u2).dmap(_ | Crosstable.empty(u1, u2))

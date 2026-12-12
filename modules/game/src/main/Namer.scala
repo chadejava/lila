@@ -19,6 +19,9 @@ object Namer extends lila.core.game.Namer:
   private def playerTextUser(player: Player, user: Option[LightUser], withRating: Boolean): String =
     player.aiLevel match
       case Some(level) => s"Stockfish level $level"
+      // chessmen: anonymous players are shown by their per-game alias, without rating
+      case None if lila.core.chessmen.anonymous =>
+        lila.core.chessmen.alias(player.id.value, player.color.white)
       case None =>
         user.fold(player.name.fold("Anon.")(_.value)): u =>
           ratingString(player)
@@ -37,5 +40,5 @@ object Namer extends lila.core.game.Namer:
     }
 
   def ratingString(p: Player): Option[String] =
-    p.rating.map: rating =>
+    p.rating.filter(_ => !lila.core.chessmen.anonymous).map: rating => // chessmen: no ratings shown
       s"$rating${p.provisional.yes.so("?")}"

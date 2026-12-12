@@ -85,7 +85,8 @@ final private class TvSyncActor(
           )
       )
       Bus.pub(lila.core.game.TvSelect(game.id, game.speed, channel.key, data))
-      if channel == Tv.Channel.Best then
+      // chessmen: no featured live game (names, game id) pushed to the lobby when anonymous
+      if channel == Tv.Channel.Best && !lila.core.chessmen.anonymous then
         lila.common.Bus
           .ask[Html, RenderFeaturedJs](RenderFeaturedJs(game, _))
           .foreach: html =>

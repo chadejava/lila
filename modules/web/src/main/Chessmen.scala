@@ -51,7 +51,19 @@ object Chessmen:
       "/recap",
       "/inbox",
       "/timeline",
-      "/api/timeline"
+      "/api/timeline",
+      // identity APIs: profiles, a player's game history, head-to-head, online status,
+      // other people's games (live and exported), mobile app API (privacy plan)
+      "/api/user",
+      "/api/users",
+      "/api/games/user",
+      "/api/crosstable",
+      "/api/game",
+      "/api/stream/game",
+      "/api/stream/games",
+      "/api/stream/games-by-users",
+      "/api/mobile",
+      "/round/minis"
     ),
     "community" -> List(
       "/team",
@@ -112,7 +124,13 @@ object Chessmen:
     config.getOptional[Seq[String]]("chessmen.hidden").foreach: names =>
       hidden = names.toSet
       hiddenPrefixes = prefixesOf(hidden)
+    // anonymous playground (lila.core.chessmen): players never see each other's identity
+    lila.core.chessmen.setAnonymous(config.getOptional[Boolean]("chessmen.anonymous").getOrElse(true))
+    config.getOptional[String]("chessmen.alias-secret") match
+      case Some(secret) => lila.core.chessmen.setAliasSecret(secret)
+      case None => lila.log("chessmen").warn("No chessmen.alias-secret: player aliases change at restart")
     lila.log("chessmen").info(s"Hidden features: ${hidden.toList.sorted.mkString(", ")}")
+    lila.log("chessmen").info(s"Anonymous players: ${lila.core.chessmen.anonymous}")
 
   def isHidden(feature: String): Boolean = hidden(feature)
   def shown(feature: String): Boolean = !hidden(feature)

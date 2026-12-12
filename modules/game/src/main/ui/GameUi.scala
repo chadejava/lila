@@ -90,7 +90,11 @@ final class GameUi(helpers: Helpers):
     private def renderPlayer(pov: Pov, withRating: Boolean)(using Translate) =
       span(cls := "mini-game__player")(
         span(cls := "mini-game__user")(
-          playerUsername(pov.player.light, pov.player.userId.flatMap(lightUserSync), withRating = false),
+          playerUsername( // chessmen: no account when players are anonymous
+            pov.player.light,
+            pov.player.userId.filter(_ => !lila.core.chessmen.anonymous).flatMap(lightUserSync),
+            withRating = false
+          ),
           withRating.option(span(cls := "rating")(lila.game.Namer.ratingString(pov.player)))
         ),
         if pov.game.finished then renderResult(pov)

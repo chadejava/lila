@@ -61,8 +61,9 @@ final class JsonView(
         "id" -> c.id,
         "url" -> s"$baseUrl/game/${c.id}",
         "status" -> c.status.name,
-        "challenger" -> c.challengerUser,
-        "destUser" -> c.destUser,
+        // chessmen: no accounts or ratings in challenges when players are anonymous
+        "challenger" -> c.challengerUser.ifTrue(!lila.core.chessmen.anonymous),
+        "destUser" -> c.destUser.ifTrue(!lila.core.chessmen.anonymous),
         "variant" -> c.variant,
         "rated" -> c.rated,
         "speed" -> c.speed.key,

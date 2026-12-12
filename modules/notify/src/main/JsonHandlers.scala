@@ -51,7 +51,8 @@ final class JSONHandlers(getLightUser: LightUser.GetterSync):
         case GameEnd(gameId, opponentId, win) =>
           Json.obj(
             "id" -> gameId.value,
-            "opponent" -> opponentId.flatMap(getLightUser),
+            // chessmen: no opponent account when players are anonymous
+            "opponent" -> opponentId.filter(_ => !lila.core.chessmen.anonymous).flatMap(getLightUser),
             "win" -> win
           )
         case RatingRefund(perf, points) =>

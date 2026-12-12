@@ -53,7 +53,8 @@ final class RoundUi(helpers: Helpers, gameUi: lila.game.ui.GameUi):
               span(cls := "meta")(
                 playerUsername(
                   pov.opponent.light,
-                  pov.opponent.userId.flatMap(lightUserSync),
+                  // chessmen: no opponent account when players are anonymous
+                  pov.opponent.userId.filter(_ => !lila.core.chessmen.anonymous).flatMap(lightUserSync),
                   withRating = false,
                   withTitle = true
                 ),

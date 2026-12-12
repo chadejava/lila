@@ -73,9 +73,10 @@ case class Hook(
       "s" -> speed.id,
       "i" -> (if clock.incrementSeconds > 0 then 1 else 0)
     )
-    .add("prov" -> perf.so(_.provisional))
-    .add("u" -> user.map(_.username))
-    .add("rating" -> rating)
+    // chessmen: no username or rating in the lobby list when players are anonymous
+    .add("prov" -> (perf.so(_.provisional) && !lila.core.chessmen.anonymous))
+    .add("u" -> user.map(_.username).ifTrue(!lila.core.chessmen.anonymous))
+    .add("rating" -> rating.ifTrue(!lila.core.chessmen.anonymous))
     .add("ra" -> rated.yes.option(1))
 
   def seemsCompatibleWithPools = rated.yes && realVariant.standard && color == TriColor.Random

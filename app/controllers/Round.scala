@@ -123,6 +123,9 @@ final class Round(
       val details = ctx.isAuth || pov.game.isStrongOrRecent
       playablePovForReq(pov.game) match
         case Some(player) if userTv.isEmpty => renderPlayer(pov.withColor(player.color))
+        // chessmen: no spectators on a running game in the anonymous playground (players matched above)
+        case _ if lila.core.chessmen.anonymous && pov.game.playable && !isGrantedOpt(_.UserModView) =>
+          notFound
         case _ if pov.game.variant == chess.variant.RacingKings && pov.color.black =>
           if userTv.isDefined then watch(!pov, userTv)
           else Redirect(routes.Round.watcher(pov.gameId, Color.white))
@@ -243,7 +246,9 @@ final class Round(
 
   def continue(id: GameId, mode: String) = Open:
     Found(env.game.gameRepo.game(id)): game =>
-      Redirect:
+      // chessmen: the position of a running game is only for its players
+      if lila.core.chessmen.anonymous && game.playable then notFound
+      else Redirect:
         "%s?fen=%s#%s".format(
           routes.Lobby.home,
           get("fen") | (chess.format.Fen.write(game.chess)).value,
@@ -265,7 +270,10 @@ final class Round(
       env.round.proxyRepo
         .povIfPresent(gameId, color)
         .orElse(env.game.gameRepo.pov(gameId, color))
-    )(pov => Snippet(views.game.mini(pov)))
+    ): pov =>
+      // chessmen: no live mini board of a running game for others when anonymous
+      if lila.core.chessmen.anonymous && pov.game.playable then notFound
+      else Snippet(views.game.mini(pov))
 
   def miniFullId(fullId: GameFullId) = Open:
     FoundSnip(env.round.proxyRepo.povIfPresent(fullId).orElse(env.game.gameRepo.pov(fullId))): pov =>

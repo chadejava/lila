@@ -261,7 +261,8 @@ object Event:
             "wc" -> c.remainingTime(Color.White).centis,
             "bc" -> c.remainingTime(Color.Black).centis
           ))
-        .add("ratingDiff" -> ratingDiff.map: rds =>
+        // chessmen: no rating changes sent to players when anonymous
+        .add("ratingDiff" -> ratingDiff.filter(_ => !lila.core.chessmen.anonymous).map: rds =>
           Json.obj(
             Color.White.name -> rds.white,
             Color.Black.name -> rds.black

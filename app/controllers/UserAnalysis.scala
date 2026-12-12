@@ -102,7 +102,12 @@ final class UserAnalysis(
   // correspondence premove aka forecast
   // also used by lichobile for post-game analysis
   def game(id: GameId, color: Color) = Open:
-    Found(env.game.gameRepo.game(id)): g =>
+    // chessmen: analysis of a running game only for its players when anonymous
+    Found(
+      env.game.gameRepo
+        .game(id)
+        .map(_.filter(g => !(lila.core.chessmen.anonymous && g.playable && !isMyPov(Pov(g, color)))))
+    ): g =>
       env.round.proxyRepo.upgradeIfPresent(g).flatMap { game =>
         val pov = Pov(game, color)
         negotiateApi(
