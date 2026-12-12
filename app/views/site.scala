@@ -22,7 +22,10 @@ object page:
       contentCls = "page box box-pad force-ltr"
     ).css("bits.page")
       .headAppend((active == "about").so(staticContent.organizationScript)):
-        views.cms.pageContent(p)
+        // chessmen: "Support chess.men" page gets the contribution box under its text
+        if active == "support" then
+          frag(views.cms.pageContent(p), lila.web.ui.ChessmenUi.supportBox(lila.web.Chessmen.supportUrl))
+        else views.cms.pageContent(p)
 
   def contact(using Context) =
     ui.SitePage(

@@ -131,6 +131,7 @@ object Chessmen:
       case Some(secret) => lila.core.chessmen.setAliasSecret(secret)
       case None => lila.log("chessmen").warn("No chessmen.alias-secret: player aliases change at restart")
     aiOn = config.getOptional[Boolean]("chessmen.ai-opponent").getOrElse(false)
+    support = config.getOptional[String]("chessmen.support-url").filter(_.startsWith("https://"))
     lila.log("chessmen").info(s"Hidden features: ${hidden.toList.sorted.mkString(", ")}")
     lila.log("chessmen").info(s"Computer opponent (fishnet): $aiOn")
     lila.log("chessmen").info(s"Anonymous players: ${lila.core.chessmen.anonymous}")
@@ -140,6 +141,10 @@ object Chessmen:
    * Config: chessmen.ai-opponent = true */
   @volatile private var aiOn = false
   def aiOpponent: Boolean = aiOn
+
+  /* "Support chess.men" payment link (PayPal), config chessmen.support-url = "https://..." */
+  @volatile private var support: Option[String] = None
+  def supportUrl: Option[String] = support
 
   def isHidden(feature: String): Boolean = hidden(feature)
   def shown(feature: String): Boolean = !hidden(feature)

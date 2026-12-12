@@ -500,3 +500,52 @@ main.page-menu .page-menu__content h2 {
     font-size: 16px;
   }
 }
+
+/* ---------- "under development" label with count-up (home page, support page) ---------- */
+
+.cm-wip {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 14px;
+  color: $c-font-dim;
+
+  &__icon .cm-icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.cm-countup {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: $c-font;
+}
+
+/* ---------- Support chess.men: contribution box ---------- */
+
+.cm-support {
+  margin-top: 32px;
+  padding: 24px;
+  background: $c-bg-low;
+  border: 1px solid $c-border;
+  border-radius: var(--cm-radius-lg);
+
+  h2 {
+    margin: 0 0 8px;
+    border: none;
+  }
+
+  p {
+    margin: 0 0 16px;
+  }
+
+  .cm-button-lg.button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 24px;
+    font-size: 17px;
+  }
+}

@@ -34,6 +34,7 @@ final class SitePages(helpers: Helpers):
       link("title", routes.TitleVerify.index.url)(trans.site.titleVerification()),
       sep,
       a(activeCls("source"), href := routes.Cms.source)(trans.site.sourceCode()),
+      a(activeCls("support"), href := "/support")("Support chess.men"), // chessmen
       link("help", routes.Cms.help.url)(trans.site.contribute()),
       link("changelog", routes.Cms.menuPage(CmsPageKey("changelog")).url)(trans.site.changelog()),
       link("thanks", "/thanks")(trans.site.thankYou()),

@@ -526,26 +526,6 @@
 
 /* ---------- "under development" placeholders ---------- */
 
-.cm-wip {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-  font-size: 14px;
-  color: $c-font-dim;
-
-  &__icon .cm-icon {
-    width: 14px;
-    height: 14px;
-  }
-}
-
-.cm-countup {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: $c-font;
-}
-
 .cm-more-practice {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

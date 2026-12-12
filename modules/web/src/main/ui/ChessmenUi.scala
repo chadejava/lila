@@ -60,7 +60,8 @@ object ChessmenUi:
           a(href := "/about")(trans.site.about()),
           a(href := "/privacy")(trans.site.privacy()),
           a(href := "/terms-of-service")(trans.site.termsOfService()),
-          a(href := "/source")(trans.site.sourceCode())
+          a(href := "/source")(trans.site.sourceCode()),
+          a(href := "/support")("Support chess.men")
         ),
         p(cls := "cm-footer__license")(
           "Free software under the ",
@@ -94,7 +95,8 @@ object ChessmenUi:
     "opponents" -> Wip("Opponent strengths", java.time.Instant.parse("2026-12-12T12:05:00Z")),
     "save" -> Wip("Save this losing position", java.time.Instant.parse("2026-12-12T12:05:00Z")),
     "hold" -> Wip("Hold this drawn position", java.time.Instant.parse("2026-12-12T12:05:00Z")),
-    "ai" -> Wip("Play against the computer", java.time.Instant.parse("2026-12-12T12:05:00Z"))
+    "ai" -> Wip("Play against the computer", java.time.Instant.parse("2026-12-12T12:05:00Z")),
+    "support" -> Wip("Support chess.men payment link", java.time.Instant.parse("2026-12-12T13:20:00Z"))
   )
 
   def countupText(since: java.time.Instant): String =
@@ -110,6 +112,24 @@ object ChessmenUi:
           countupText(w.since)
         )
       )
+
+  /* ---------- Support chess.men ---------- */
+
+  /* Contribution box under the /support page text (CMS key "support"). Not a donation:
+   * chess.men is not a non-profit (Chacha, 2026-12-12). No account or badge is linked to it. */
+  def supportBox(url: Option[String]) =
+    st.section(cls := "cm-support", aria.label := "Contribute")(
+      h2("Contribute"),
+      url match
+        case Some(link) =>
+          frag(
+            p("Contributions are handled by PayPal. You do not need a chess.men account."),
+            a(cls := "button cm-button-lg", href := link, targetBlank, rel := "noopener")(
+              "Support chess.men with PayPal"
+            )
+          )
+        case None => p(underDevelopment("support"))
+    )
 
   /* ---------- Practice (primary experience) ---------- */
 
