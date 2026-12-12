@@ -265,7 +265,9 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
     )
   }
 
-  def signup = Open(serveSignup)
+  // chessmen: no sign-up form when signing in with Google / Lichess / Chess.com (accounts come from Raynoe)
+  def signup = Open:
+    if lila.web.Chessmen.providerLoginPage then Redirect(routes.Auth.login) else serveSignup
   def signupLang = LangPage(routes.Auth.signup)(serveSignup)
 
   private def serveSignup(using Context) = NoTor:
@@ -285,7 +287,9 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
     do logger.info(s"$proxy $user ${email.fold("-")(_.value)} $msg")
 
   def signupPost = OpenBody:
-    NoTor:
+    // chessmen: accounts are created only through Raynoe when the provider sign-in is on
+    if lila.web.Chessmen.providerLoginPage then fuccess(Redirect(routes.Auth.login))
+    else NoTor:
       Firewall:
         WithProxy: _ ?=>
           if HTTPRequest.isLichobile
