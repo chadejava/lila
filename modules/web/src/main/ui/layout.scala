@@ -301,7 +301,7 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
 
     private val siteNameFrag: Frag =
       if siteName == "lichess.org" then frag("lichess", span(".org"))
-      else frag(siteName)
+      else ChessmenUi.wordmark(siteName) // chessmen: ".men" in the brand colour
 
     def apply(
         zenable: Boolean,
@@ -318,7 +318,7 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
             if ctx.kid.yes then span(title := trans.site.kidMode.txt(), cls := "kiddo")(":)")
             else ctx.isBot.option(botImage),
             // chessmen: logo image instead of the Lichess icon-font glyph
-            img(cls := "site-icon", src := "/assets/logo/lichess-favicon.svg", alt := ""),
+            ChessmenUi.logoIcon("site-icon"), // chessmen: inline, follows the site theme
             div(cls := "site-name")(siteNameFrag)
           ),
           // chessmen: no donate link in the header (UX phase 1)

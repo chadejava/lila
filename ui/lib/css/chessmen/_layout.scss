@@ -883,3 +883,32 @@ main.page-menu .page-menu__content h2 {
     }
   }
 }
+
+/* ---------- logo (chessmen/logo/chessmen-icon.svg, inline): follows the site theme ---------- */
+
+.cm-logo {
+  display: block;
+  color: var(--cm-highlight);
+  flex: 0 0 auto;
+}
+
+#top.cm-header .site-title {
+  .site-icon.cm-logo {
+    width: 34px;
+    height: 34px;
+  }
+
+  .cm-wordmark-tld,
+  &:hover .cm-wordmark-tld {
+    color: var(--cm-highlight);
+  }
+}
+
+.cm-footer__icon.cm-logo {
+  width: 28px;
+  height: 28px;
+}
+
+.cm-footer__logo .cm-wordmark-tld {
+  color: var(--cm-highlight);
+}

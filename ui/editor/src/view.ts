@@ -287,7 +287,10 @@ function controls(ctrl: EditorCtrl, state: EditorState): VNode {
                   },
                 },
               },
-              variants.map(variant => variantOption(variant, ctrl.variant)),
+              // chessmen: chess.men supports Standard and Chess960 only (From Position is what the editor makes)
+              variants
+                .filter(variant => variant === 'standard' || variant === 'chess960')
+                .map(variant => variantOption(variant, ctrl.variant)),
             ),
           ]),
           chess960PositionIdSelector,

@@ -47,12 +47,27 @@ object ChessmenUi:
 
   val logoSrc = "/assets/logo/lichess-favicon.svg"
 
+  /* The chess.men logo icon (chessmen/logo/chessmen-icon.svg), inline so it follows the site theme:
+   * colour = var(--cm-highlight): soft emerald #65C6A4 in dark mode, deep emerald #277A62 in light mode. */
+  def logoIcon(cls: String): Frag = raw:
+    s"""<svg class="cm-logo $cls" viewBox="0 0 100 100" aria-hidden="true" focusable="false">""" +
+      """<g fill="currentColor"><rect x="14" y="14" width="32" height="32" rx="4"/>""" +
+      """<rect x="54" y="54" width="32" height="32" rx="4"/><circle cx="70" cy="30" r="8"/></g>""" +
+      """<g fill="none" stroke="currentColor" stroke-width="3"><rect x="54" y="14" width="32" height="32" rx="4"/>""" +
+      """<rect x="14" y="54" width="32" height="32" rx="4"/></g></svg>"""
+
+  /* "chess" + ".men" in the brand colour (any "name.tld" site name works the same way) */
+  def wordmark(siteName: String): Frag =
+    siteName.indexOf('.') match
+      case i if i > 0 => frag(siteName.take(i), span(cls := "cm-wordmark-tld")(siteName.drop(i)))
+      case _ => frag(siteName)
+
   /* Site footer: every page except game pages, zen mode and embeds (views/base/page.scala). */
   def footer(siteName: String)(using Translate) =
     st.footer(cls := "cm-footer")(
       div(cls := "cm-footer__in")(
         div(cls := "cm-footer__brand")(
-          a(cls := "cm-footer__logo", href := "/")(img(src := logoSrc, alt := "", widthA := 28, heightA := 28), siteName),
+          a(cls := "cm-footer__logo", href := "/")(logoIcon("cm-footer__icon"), wordmark(siteName)),
           p(
             "Powered by the open-source ",
             a(href := "https://github.com/lichess-org/lila", rel := "noopener")("Lichess project"),
