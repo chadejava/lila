@@ -1,0 +1,376 @@
+// chessmen: chess.men home page (UX redesign phase 1). Markup: modules/web/src/main/ui/ChessmenUi.scala
+// (server) and ui/lobby/src/view/{main,table}.ts (play card). Shared parts: ui/lib/css/chessmen/_layout.scss.
+
+.cm-home {
+  grid-area: main;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: $c-font;
+
+  @media (max-width: at-most($x-small)) {
+    padding: 16px 12px 0;
+    gap: 16px;
+  }
+
+  h1,
+  h2 {
+    font-family: Inter, 'Noto Sans', sans-serif;
+    color: $c-font;
+  }
+}
+
+/* hero: compact, so the play options stay in view */
+.cm-hero {
+  &__title {
+    font-size: clamp(28px, 4.2vw, 44px);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin: 0 0 8px;
+  }
+
+  &__sub {
+    font-size: 18px;
+    color: $c-font-dim;
+    margin: 0;
+  }
+
+  @media (max-width: at-most($x-small)) {
+    &__title br {
+      display: none;
+    }
+
+    &__sub {
+      font-size: 16px;
+    }
+  }
+}
+
+/* play card */
+.cm-card__head {
+  margin-bottom: 20px;
+
+  h2 {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.3;
+    margin: 0 0 4px;
+  }
+
+  p {
+    margin: 0;
+    color: $c-font-dim;
+  }
+}
+
+.cm-home .lobby__app.cm-app {
+  display: block;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.cm-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+
+  @media (max-width: at-most($small)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cm-preset {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 120px;
+  padding: 16px 8px;
+  background: $c-bg-low;
+  border: 1px solid $c-border;
+  border-radius: var(--cm-radius);
+  color: $c-font;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+
+  @media (max-width: at-most($x-small)) {
+    min-height: 96px;
+  }
+
+  .cm-icon-wrap {
+    color: var(--cm-highlight);
+    margin-bottom: 4px;
+
+    .cm-icon {
+      width: 28px;
+      height: 28px;
+    }
+  }
+
+  &__name {
+    font-size: 15px;
+    font-weight: 500;
+    color: $c-font-dim;
+  }
+
+  &__clock {
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__wait {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: $c-font-dim;
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--cm-accent);
+    background: color-mix(in srgb, var(--cm-accent) 12%, var(--c-bg-low));
+  }
+
+  &.active {
+    border-color: var(--cm-highlight);
+    background: color-mix(in srgb, var(--cm-accent) 18%, var(--c-bg-low));
+  }
+
+  &.dim {
+    opacity: 0.55;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.cm-searching {
+  margin: 12px 0 0;
+  color: $c-font-dim;
+
+  &:empty {
+    margin: 0;
+  }
+}
+
+.cm-link-button {
+  color: $c-link;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 4px;
+  min-height: 32px;
+}
+
+.cm-more-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 0 14px;
+  border: 1px solid $c-border;
+  border-radius: var(--cm-radius-sm);
+  color: $c-font;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: $c-bg-low;
+  }
+
+  .cm-icon {
+    width: 18px;
+    height: 18px;
+    transition: transform 150ms;
+  }
+
+  &.open .cm-icon {
+    transform: rotate(180deg);
+  }
+}
+
+// "More time controls": the existing lobby (all pools, custom game, lobby list, correspondence)
+.cm-more {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+
+  .tabs-horiz {
+    font-size: 15px;
+  }
+
+  .lobby__app__content {
+    height: 420px;
+    flex: 0 0 auto;
+    background-image: none; // no decorative knight watermark
+    background-color: $c-bg-box;
+    border: 1px solid $c-border;
+    border-radius: 0 0 var(--cm-radius) var(--cm-radius);
+    box-shadow: none;
+  }
+
+  .lpools {
+    font-size: 16px;
+    padding: 12px;
+  }
+
+  .lpool {
+    border: 1px solid $c-border;
+    background: $c-bg-low;
+  }
+}
+
+/* messages that replace the presets (game in progress, temporary ban) */
+.cm-play .lobby__nope {
+  height: auto;
+  min-height: 0;
+
+  .lobby__app__content {
+    background: none;
+    padding: 8px 0;
+  }
+}
+
+/* secondary play options */
+.cm-home .lobby__table.cm-secondary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+
+  @media (max-width: at-most($x-small)) {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+.cm-option {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 88px;
+  padding: 20px 24px;
+  background: $c-bg-box;
+  border: 1px solid $c-border;
+  border-radius: var(--cm-radius-lg);
+  color: $c-font;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 150ms;
+
+  @media (max-width: at-most($x-small)) {
+    padding: 16px;
+    min-height: 72px;
+  }
+
+  &:hover:not(:disabled, .disabled) {
+    border-color: var(--cm-accent);
+  }
+
+  &.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  &__title {
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  &__sub {
+    font-size: 15px;
+    color: $c-font-dim;
+  }
+}
+
+.cm-option__icon,
+.cm-practice__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--cm-radius);
+  background: color-mix(in srgb, var(--cm-accent) 16%, transparent);
+  color: var(--cm-highlight);
+
+  .cm-icon {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* practice */
+.cm-practice {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0 0 4px;
+  }
+
+  p {
+    margin: 0;
+    color: $c-font-dim;
+  }
+}
+
+/* privacy note */
+.cm-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 4px 0;
+  font-size: 15px;
+  color: $c-font-dim;
+
+  &__icon {
+    color: var(--cm-highlight);
+    padding-top: 2px;
+
+    .cm-icon {
+      width: 20px;
+      height: 20px;
+    }
+  }
+
+  p {
+    margin: 0;
+  }
+}

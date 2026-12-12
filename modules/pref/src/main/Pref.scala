@@ -449,14 +449,14 @@ object Pref:
 
   def create(user: User) = default.copy(
     id = user.id,
-    bg = Bg.SYSTEM,
+    bg = Bg.DARK, // chessmen: dark by default (chess.men palette), was Bg.SYSTEM
     agreement =
       Agreement.current // if user.createdAt.isAfter(Agreement.changedAt) then Agreement.current else 0
   )
 
   lazy val default = Pref(
     id = UserId(""),
-    bg = Bg.SYSTEM,
+    bg = Bg.DARK, // chessmen: dark by default (chess.men palette), was Bg.SYSTEM
     bgImg = none,
     is3d = false,
     theme = Theme.default.name,

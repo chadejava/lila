@@ -1,0 +1,82 @@
+// chessmen: chess.men palette (UX redesign phase 1) for the dark theme.
+// Imported right after theme.default; applies to the dark theme only (see below).
+// Tokens: page #101820, card #1B2733, surface #263645, accent #2E8B70, highlight #65C6A4,
+// text #F1F5F9, secondary text #94A3B8, border #334155.
+
+// Inter (SIL Open Font License 1.1, https://rsms.me/inter), variable weight, see COPYING.md
+@font-face {
+  font-family: Inter;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../font/inter-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: Inter;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../font/inter-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --cm-bg: #101820;
+  --cm-card: #1b2733;
+  --cm-surface: #263645;
+  --cm-accent: #2e8b70;
+  // slightly darker accent for filled buttons with white text: 5.2:1 (#2E8B70 gives 4.2:1, below WCAG AA)
+  --cm-accent-fill: #277a62;
+  --cm-highlight: #65c6a4;
+  --cm-text: #f1f5f9;
+  --cm-text-2: #94a3b8;
+  --cm-border: #334155;
+  --cm-radius: 10px;
+  --cm-radius-sm: 8px;
+  --cm-radius-lg: 12px;
+}
+
+// lila theme variables mapped to the palette. Not :root, so variables that the light theme
+// does not redefine keep their upstream light values.
+html:not(.light) {
+  --c-bg: var(--cm-card);
+  --c-bg-box: var(--cm-card);
+  --c-bg-high: var(--cm-card);
+  --c-page-input: var(--cm-surface);
+  --c-bg-mid: #213040;
+  --c-bg-low: var(--cm-surface);
+  --c-bg-popup: var(--cm-card);
+  --c-bg-page: var(--cm-bg);
+  --c-bg-zebra: #213040;
+  --c-bg-zebra2: var(--cm-surface);
+  --c-bg-header-dropdown: var(--cm-card);
+  --c-bg-input: #15202b;
+  --c-bg-variation: #213040;
+  --c-body-gradient: var(--cm-bg); // flat page background, no gradient
+  --c-font: var(--cm-text);
+  --c-header-dropdown: var(--cm-text);
+  --c-font-dim: var(--cm-text-2);
+  --c-font-dimmer: #8494a9;
+  --c-font-clear: #f8fafc;
+  --c-font-clearer: #ffffff;
+  --c-font-page: var(--cm-text-2);
+  --c-border: var(--cm-border);
+  --c-border-page: var(--cm-border);
+  --c-border-light: #475569;
+  --c-primary: var(--cm-accent);
+  --c-link: var(--cm-highlight);
+  --c-link-dim: var(--cm-highlight);
+  --c-link-clear: #8fd8bd;
+  --c-link-hover: #8fd8bd;
+  --c-secondary: var(--cm-accent);
+  --c-dasher: var(--cm-accent);
+  --c-metal-top: var(--cm-surface);
+  --c-metal-bottom: var(--cm-surface);
+  --c-metal-top-hover: #2e4153;
+  --c-metal-bottom-hover: #2e4153;
+  --c-pool-button: var(--cm-surface);
+}

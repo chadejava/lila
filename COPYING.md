@@ -27,6 +27,8 @@ public/font/lichess.{sfd,woff,woff2} | [Dave Gandy](http://fontawesome.io/), [Gi
 public/font/lichess.chess.{sfd,woff,woff2} | the [pgn4web](http://pgn4web.casaschi.net/home.html) authors | [GPLv2+](https://www.gnu.org/licenses/gpl-2.0.txt)
 Noto Sans in public/font | [Google](https://fonts.google.com/specimen/Noto+Sans) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 Roboto in public/font | [Christian Robertson](https://fonts.google.com/specimen/Roboto) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+public/font/inter-latin.woff2, public/font/inter-latin-ext.woff2 (Inter, chess.men UI font) | [The Inter Project Authors](https://github.com/rsms/inter) (subsets from [Fontsource](https://fontsource.org/fonts/inter)) | [SIL Open Font License 1.1](https://openfontlicense.org)
+Outline icons in `modules/web/src/main/ui/ChessmenUi.scala` and `ui/lobby/src/view/chessmenIcons.ts` | [Lucide](https://lucide.dev) contributors | [ISC](https://lucide.dev/license)
 Segment7 in public/font | [Cedders](https://www.fontspace.com/cedders) | [SIL Open Font License](https://www.fontspace.com/help#license-17)
 public/piece/horsey, public/images/emoji/horsey.webp | cham, michael1241 | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 public/images/staunton | [James Clarke](https://github.com/clarkerubber/Staunton-Pieces) | [MIT](https://github.com/clarkerubber/Staunton-Pieces/blob/master/LICENSE)

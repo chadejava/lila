@@ -1,113 +1,47 @@
-import { numberFormat } from 'lib/i18n';
-import { bind, onInsert, hl, thunk } from 'lib/view';
+import { h } from 'snabbdom';
+
+import { bind, hl } from 'lib/view';
 
 import type LobbyController from '@/ctrl';
-import type { GameType } from '@/interfaces';
+import type { IconName } from './chessmenIcons';
+import { icon } from './main';
 
-type ButtonInfo = { gameType: GameType | 'dev' | 'bots'; label: string; disabled?: boolean; title?: string };
+// chessmen: two equal cards under the play card. The lobby game button moved to
+// "More time controls" (custom game); player and game counters are not shown.
+type CardInfo = { gameType: 'friend' | 'ai'; icon: IconName; title: string; text: string; disabled: boolean };
 
 export default function table(ctrl: LobbyController) {
-  const { data, opts } = ctrl;
-  const hasOngoingRealTimeGame = ctrl.hasOngoingRealTimeGame(true);
-  const hookDisabled =
-    opts.playban || opts.hasUnreadLichessMessage || ctrl.me?.isBot || hasOngoingRealTimeGame;
-  const { members, rounds } = data.counters;
-  const lobbyButtons: ButtonInfo[] = [
-    {
-      gameType: 'hook',
-      label: i18n.site.createLobbyGame,
-      disabled: hookDisabled,
-      title: 'Create a custom game that any online player can join.',
-    },
+  const busy = ctrl.hasOngoingRealTimeGame(true);
+  const cards: CardInfo[] = [
     {
       gameType: 'friend',
-      label: i18n.site.challengeAFriend,
-      disabled: hasOngoingRealTimeGame,
-      title: $trim`
-        Create a custom game and choose your opponent.
-
-        You will receive a challenge link to share via email or text, as well as a QR code
-        that someone nearby can scan.`,
+      icon: 'link',
+      title: i18n.site.challengeAFriend,
+      text: 'Share a link or scan a QR code.',
+      disabled: busy,
     },
     {
       gameType: 'ai',
-      label: i18n.site.playAgainstComputer,
-      disabled: hasOngoingRealTimeGame,
+      icon: 'bot',
+      title: 'Play against AI',
+      text: 'Practice against computer opponents.',
+      disabled: busy,
     },
   ];
-  if (opts.bots)
-    lobbyButtons.push({
-      gameType: 'bots',
-      label: 'play bot',
-    });
+  return hl('div.lobby__table.cm-secondary', cards.map(card));
 
-  return hl('div.lobby__table', [
-    hl('div.lobby__start', [site.blindMode && hl('h2', i18n.site.play), lobbyButtons.map(makeLobbyButton)]),
-    site.blindMode
-      ? undefined
-      : // Use a thunk here so that snabbdom does not rerender; we will do so manually after insert
-        thunk(
-          'div.lobby__counters',
-          () =>
-            hl('div.lobby__counters', [
-              hl(
-                'a',
-                { attrs: { href: '/player' } },
-                i18n.site.nbPlayers.asArray(
-                  members,
-                  hl(
-                    'strong',
-                    {
-                      attrs: { 'data-count': members },
-                      hook: onInsert<HTMLAnchorElement>(elm => {
-                        ctrl.spreadPlayersNumber = ctrl.initNumberSpreader(elm, 10, members);
-                      }),
-                    },
-                    numberFormat(members),
-                  ),
-                ),
-              ),
-              hl(
-                'a',
-                { attrs: { href: '/games' } },
-                i18n.site.nbGamesInPlay.asArray(
-                  rounds,
-                  hl(
-                    'strong',
-                    {
-                      attrs: { 'data-count': rounds },
-                      hook: onInsert<HTMLAnchorElement>(elm => {
-                        ctrl.spreadGamesNumber = ctrl.initNumberSpreader(elm, 8, rounds);
-                      }),
-                    },
-                    numberFormat(rounds),
-                  ),
-                ),
-              ),
-            ]),
-          [],
-        ),
-  ]);
-
-  function makeLobbyButton({ gameType, label, disabled, title }: ButtonInfo) {
-    return hl(
-      `button.button.button-metal.lobby__start__button.lobby__start__button--${gameType}`,
+  function card({ gameType, icon: iconName, title, text, disabled }: CardInfo) {
+    return h(
+      `button.cm-option.lobby__start__button--${gameType}`,
       {
-        class: { disabled: !!disabled },
-        attrs: { type: 'button', title: title ?? '', 'aria-disabled': disabled ? 'true' : 'false' },
-        hook: disabled
-          ? {}
-          : bind(
-              'click',
-              () => {
-                if (gameType === 'bots') location.href = '/bots';
-                else if (gameType === 'dev') location.href = '/bots/dev';
-                else ctrl.setupCtrl.openModal(gameType);
-              },
-              ctrl.redraw,
-            ),
+        attrs: { type: 'button', 'aria-disabled': disabled ? 'true' : 'false' },
+        class: { disabled },
+        hook: disabled ? {} : bind('click', () => ctrl.setupCtrl.openModal(gameType), ctrl.redraw),
       },
-      label,
+      [
+        icon(iconName, 'span.cm-option__icon'),
+        h('span.cm-option__text', [h('span.cm-option__title', title), h('span.cm-option__sub', text)]),
+      ],
     );
   }
 }

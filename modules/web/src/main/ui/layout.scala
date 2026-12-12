@@ -41,11 +41,13 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
 
   def fontsPreload(using ctx: Context) = frag(
     fontPreload("lichess.woff2"),
+    fontPreload("inter-latin.woff2"), // chessmen: Inter is the chess.men UI font
     fontPreload("noto-sans-latin.woff2"),
     fontPreload("roboto-latin.woff2"),
     ctx.pref.pieceNotationIsLetter.not.option(fontPreload("lichess-chess.woff2"))
   )
 
+  // chessmen: outline icons (ChessmenUi) instead of the icon font
   def allNotifications(challenges: Int, notifs: Int)(using Translate) =
     val challengeTitle = trans.challenge.challengesX.txt(challenges)
     val notifTitle = trans.site.notificationsX.txt(notifs)
@@ -53,13 +55,13 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
       s"""
 <div>
   <button id="challenge-toggle" class="toggle link" type="button">
-    <span title="$challengeTitle" role="status" aria-label="$challengeTitle" class="data-count" data-count="$challenges" data-icon="${Icon.Swords}"></span>
+    <span title="$challengeTitle" role="status" aria-label="$challengeTitle" class="data-count" data-count="$challenges">${ChessmenUi.iconSvg("swords")}</span>
   </button>
   <div id="challenge-app" class="dropdown"></div>
 </div>
 <div>
   <button id="notify-toggle" class="toggle link" type="button">
-    <span title="$notifTitle" role="status" aria-label="$notifTitle" class="data-count" data-count="$notifs" data-icon="${Icon.BellOutline}"></span>
+    <span title="$notifTitle" role="status" aria-label="$notifTitle" class="data-count" data-count="$notifs">${ChessmenUi.iconSvg("bell")}</span>
   </button>
   <div id="notify-app" class="dropdown"></div>
 </div>"""
@@ -134,9 +136,12 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
         .txt()}</a>
 </div>"""
 
+  // chessmen: the account menu button shows an icon, not the username (no public identity)
   def dasher(me: User) =
     div(cls := "dasher")(
-      button(id := "user_tag", cls := "toggle link")(me.username),
+      button(id := "user_tag", cls := "toggle link", aria.label := "Account", title := "Account")(
+        ChessmenUi.icon("user")
+      ),
       div(id := "dasher_app", cls := "dropdown")
     )
 
@@ -154,7 +159,8 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
         a(href := routes.Auth.signup, cls := "button signup")(trans.site.signUp())
       ),
       div(cls := "dasher")(
-        button(cls := "toggle anon link", title := prefs, aria.label := prefs, dataIcon := Icon.Gear),
+        // chessmen: outline icon instead of the icon font
+        button(cls := "toggle anon link", title := prefs, aria.label := prefs)(ChessmenUi.icon("settings")),
         div(id := "dasher_app", cls := "dropdown")
       )
     )
@@ -305,7 +311,7 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
         error: Boolean,
         topnav: Frag
     )(using ctx: PageContext) =
-      header(id := "top")(
+      header(id := "top", cls := "cm-header")(
         div(cls := "site-title-nav")(
           (!isAppealUser).option(topnavToggle),
           a(cls := "site-title", href := langHref("/"), testId("site-title"))(
@@ -315,21 +321,14 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
             img(cls := "site-icon", src := "/assets/logo/lichess-favicon.svg", alt := ""),
             div(cls := "site-name")(siteNameFrag)
           ),
-          (!isAppealUser).option(
-            frag(
-              topnav,
-              (ctx.kid.no && !ctx.me.exists(_.isPatron) && !zenable).option(
-                a(cls := "site-title-nav__donate")(href := routes.Plan.index())(trans.patron.donate())
-              )
-            )
-          ),
+          // chessmen: no donate link in the header (UX phase 1)
+          (!isAppealUser).option(topnav),
           ctx.blind.option(h2("Navigation"))
         ),
         div(cls := "site-buttons")(
           warnNoAutoplay,
-          (!isAppealUser).option(clinput),
+          // chessmen: no player search and no team requests in the header (UX phase 1)
           privileges,
-          teamRequests(ctx.teamNbRequests),
           if isAppealUser then
             postForm(action := routes.Auth.logout):
               submitButton(cls := "button button-red link")(trans.site.logOut())
@@ -337,7 +336,7 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
             ctx.me
               .map: me =>
                 frag(
-                  me.enabled.yes.option(friendBox),
+                  // chessmen: no online-friends box (no social features)
                   allNotifications(challenges, notifications),
                   dasher(me)
                 )

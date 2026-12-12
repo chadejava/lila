@@ -1,14 +1,16 @@
+// chessmen: Inter is the chess.men UI font (Noto Sans for other scripts); headings and
+// buttons use a medium weight instead of thin Roboto (UX redesign phase 1)
 %base-font-fallback {
-  font-family: 'Noto Sans', sans-serif;
+  font-family: Inter, 'Noto Sans', sans-serif;
 }
 
 %base-font {
-  font-family: 'Noto Sans', sans-serif;
+  font-family: Inter, 'Noto Sans', sans-serif;
 }
 
 %roboto {
-  font-family: Roboto, sans-serif;
-  font-weight: 300;
+  font-family: Inter, 'Noto Sans', sans-serif;
+  font-weight: 500;
 }
 
 %chess-font {

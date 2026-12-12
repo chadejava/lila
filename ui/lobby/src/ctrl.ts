@@ -244,6 +244,25 @@ export default class LobbyController {
     this.flushHooks(true);
   };
 
+  // chessmen: home page presets and the "More time controls" panel (view/main.ts)
+  moreOpen = false;
+
+  toggleMore = () => {
+    this.moreOpen = !this.moreOpen;
+  };
+
+  // a guest's own seek, shown as the active preset
+  ownHook = (): Hook | undefined => this.hooks.hooks.find(h => h.action === 'cancel');
+
+  clickPreset = (id: string) => {
+    const own = this.ownHook();
+    if (own) {
+      this.clickHook(own.id); // cancel the waiting seek
+      if (own.clock === id) return;
+    }
+    this.clickPool(id);
+  };
+
   clickPool = (id: string) => {
     if (!this.me) {
       xhr.anonPoolSeek(this.pools.find(p => p.id === id)!).then(this.onHookCreate);

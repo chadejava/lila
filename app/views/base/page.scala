@@ -169,6 +169,10 @@ object page:
               "is3d" -> pref.is3d
             )
           )(p.transform(p.body)),
+          // chessmen: site footer (UX phase 1), not on game pages and full-screen pages
+          Option.unless(p.flags(PageFlags.noHeader) || p.flags(PageFlags.fullScreen) || playing):
+            lila.web.ui.ChessmenUi.footer(siteName)
+          ,
           bottomHtml,
           ctx.nonce.map(inlineJs(_, allModules)),
           modulesInit(allModules, ctx.nonce),
