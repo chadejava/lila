@@ -137,6 +137,25 @@ object ChessmenUi:
    * until then they are shown as under development. */
   private val providers = List("google" -> "Google", "lichess" -> "Lichess", "chesscom" -> "Chess.com")
 
+  /* Provider logos, used only to name the provider on its sign-in button (see COPYING.md):
+   * Google's "G" (Google sign-in branding), the Lichess knight (upstream lila public/logo/lichess.svg, may be used
+   * to refer to lichess.org), the Chess.com pawn (from the Chess.com logo used on Chacha's sites; temporary until
+   * an official square icon is added). */
+  private def providerLogo(key: String): Frag = key match
+    case "google" =>
+      raw(
+        """<svg class="cm-login__logo-img" viewBox="0 0 48 48" aria-hidden="true">""" +
+          """<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>""" +
+          """<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>""" +
+          """<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>""" +
+          """<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>"""
+      )
+    case "lichess" =>
+      raw(
+        """<svg class="cm-login__logo-img" viewBox="0 0 50 50" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-linejoin="round" d="M38.956.5c-3.53.418-6.452.902-9.286 2.984C5.534 1.786-.692 18.533.68 29.364 3.493 50.214 31.918 55.785 41.329 41.7c-7.444 7.696-19.276 8.752-28.323 3.084S-.506 27.392 4.683 17.567C9.873 7.742 18.996 4.535 29.03 6.405c2.43-1.418 5.225-3.22 7.655-3.187l-1.694 4.86 12.752 21.37c-.439 5.654-5.459 6.112-5.459 6.112-.574-1.47-1.634-2.942-4.842-6.036-3.207-3.094-17.465-10.177-15.788-16.207-2.001 6.967 10.311 14.152 14.04 17.663 3.73 3.51 5.426 6.04 5.795 6.756 0 0 9.392-2.504 7.838-8.927L37.4 7.171z"/></svg>"""
+      )
+    case _ => img(cls := "cm-login__logo-img", src := "/assets/images/chessmen/provider-chesscom.png", alt := "")
+
   private val loginQuestions: List[(String, Frag)] = List(
     "Why do you need my chess account?" -> frag(
       "We use your playing strength to find you opponents of similar strength, and to choose practice ",
@@ -187,15 +206,15 @@ object ChessmenUi:
           div(cls := "cm-login__buttons")(
             providers.map: (key, name) =>
               if available then
-                a(cls := s"button cm-login__provider cm-login__provider--$key", href := s"/auth/chessmen/start?provider=$key")(
-                  s"Continue with $name"
+                a(cls := s"cm-login__provider cm-login__provider--$key", href := s"/auth/chessmen/start?provider=$key")(
+                  providerLogo(key),
+                  span(s"Continue with $name")
                 )
               else
-                button(
-                  cls := s"button button-metal cm-login__provider cm-login__provider--$key",
-                  tpe := "button",
-                  st.disabled
-                )(s"Continue with $name")
+                button(cls := s"cm-login__provider cm-login__provider--$key", tpe := "button", st.disabled)(
+                  providerLogo(key),
+                  span(s"Continue with $name")
+                )
           ),
           (!available).option(p(cls := "cm-login__wip")(underDevelopment("login"))),
           p(cls := "cm-login__guest")("Or ", a(href := "/")("keep playing as a guest"), ".")

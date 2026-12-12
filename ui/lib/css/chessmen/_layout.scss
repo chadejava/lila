@@ -956,12 +956,41 @@ main.page-menu .page-menu__content h2 {
     max-width: 360px;
   }
 
-  &__provider.button {
+  // neutral sign-in buttons with the provider's logo on the left
+  &__provider {
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 12px;
     min-height: 48px;
+    padding: 0 20px;
+    background: $c-bg-low;
+    border: 1px solid $c-border;
+    border-radius: var(--cm-radius-sm);
+    color: $c-font;
     font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      color: $c-font;
+      border-color: var(--cm-accent);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
+
+  &__logo-img {
+    display: block;
+    width: 22px;
+    height: 22px;
+    flex: 0 0 auto;
+    object-fit: contain;
   }
 
   &__wip {
