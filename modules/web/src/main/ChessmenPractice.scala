@@ -1,0 +1,57 @@
+package lila.web
+
+import chess.format.Fen
+
+/* chessmen: practice positions ("Play this winning position").
+ *
+ * Integration point: for now a fixed list, one position per day. Later the positions, their
+ * human difficulty and the opponent choice come from the chess.men system (product owner)
+ * through the API; only `ofTheDay` and the case class need to change.
+ *
+ * The three measurements stay independent (Product Direction §5):
+ * - evaluation: objective result of the position (here: endgame tablebase),
+ * - difficulty: how hard it is for a human (None until the product owner's system exists),
+ * - opponent strength: chosen when playing, not part of the position.
+ *
+ * Every position below was checked with the Lichess endgame tablebase API
+ * (tablebase.lichess.ovh) on 2026-12-12: win for the side to move. */
+object ChessmenPractice:
+
+  enum Goal:
+    case Win, Draw, Save
+
+  case class Position(
+      id: String,
+      name: String,
+      fen: Fen.Full,
+      goal: Goal,
+      evaluation: String, // as shown to the player
+      evaluationSource: String,
+      difficulty: Option[Int] // human difficulty, product owner's classification
+  ):
+    def color: chess.Color = chess.Color.fromWhite(fen.value.split(' ').lift(1).forall(_ != "b"))
+    def objective: String =
+      val side = color.fold("White", "Black")
+      goal match
+        case Goal.Win => s"$side to move and win."
+        case Goal.Draw => s"$side to move and hold the draw."
+        case Goal.Save => s"$side to move and save the game."
+    def board: Fen.Board = Fen.Board(fen.value.takeWhile(_ != ' '))
+    // existing feature: analysis board "practice with computer", Stockfish in the browser
+    def playUrl: String = s"/analysis/${fen.value.replace(" ", "_")}#practice"
+
+  private def win(id: String, name: String, fen: String) =
+    Position(id, name, Fen.Full(fen), Goal.Win, "Winning", "endgame tablebase", None)
+
+  val winning: Vector[Position] = Vector(
+    win("lucena", "Rook and pawn: the Lucena position", "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1"),
+    win("kqk", "Queen against a lone king", "8/8/8/4k3/8/8/8/3QK3 w - - 0 1"),
+    win("krk", "Rook against a lone king", "8/8/8/4k3/8/8/8/R3K3 w - - 0 1"),
+    win("kbnk", "Bishop and knight against a lone king", "8/8/8/4k3/8/8/8/2BNK3 w - - 0 1"),
+    win("kpk", "King and pawn: take the opposition", "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1"),
+    win("kbbk", "Two bishops against a lone king", "8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1"),
+    win("kqkp", "Queen against a pawn on the seventh rank", "8/8/8/8/1k6/8/1p6/4K2Q w - - 0 1")
+  )
+
+  def ofTheDay(date: java.time.LocalDate = java.time.LocalDate.now): Position =
+    winning((date.toEpochDay % winning.size).toInt)

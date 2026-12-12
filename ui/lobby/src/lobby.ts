@@ -5,6 +5,7 @@ import * as xhr from 'lib/xhr';
 
 import type { LobbyOpts } from './interfaces';
 import main from './main';
+import { startCountups } from './view/countup';
 
 export function initModule(opts: LobbyOpts) {
   opts.appElement = document.querySelector('.lobby__app') as HTMLElement;
@@ -70,4 +71,5 @@ export function initModule(opts: LobbyOpts) {
   });
 
   const lobbyCtrl = main(opts);
+  startCountups(); // chessmen: "under development" timers on the home page
 }

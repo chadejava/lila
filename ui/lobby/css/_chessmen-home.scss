@@ -383,3 +383,231 @@
     margin: 0;
   }
 }
+
+/* ---------- practice: winning position of the day (flagship) ---------- */
+
+.cm-eyebrow {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cm-highlight);
+}
+
+.cm-flagship {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+
+  @media (max-width: at-most($small)) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  &__board {
+    display: block;
+    width: 100%;
+    max-width: 340px;
+    border-radius: var(--cm-radius);
+    overflow: hidden;
+    border: 1px solid $c-border;
+
+    @media (max-width: at-most($small)) {
+      max-width: 420px;
+      margin: 0 auto;
+    }
+
+    .mini-board {
+      width: 100%;
+    }
+  }
+
+  h2 {
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    margin: 0 0 8px;
+
+    @media (max-width: at-most($x-small)) {
+      font-size: 24px;
+    }
+  }
+
+  &__lead {
+    font-size: 18px;
+    color: $c-font-dim;
+    margin: 0 0 16px;
+  }
+
+  &__objective {
+    margin: 0 0 20px;
+
+    strong {
+      font-weight: 600;
+    }
+
+    span {
+      color: $c-font-dim;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    margin-top: 24px;
+  }
+
+  &__hint {
+    font-size: 15px;
+    color: $c-font-dim;
+  }
+}
+
+.cm-button-lg.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 24px;
+  font-size: 17px;
+
+  .cm-icon {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+  }
+}
+
+// three independent measurements: evaluation, human difficulty, opponent
+.cm-measures {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  background: $c-bg-low;
+  border: 1px solid $c-border;
+  border-radius: var(--cm-radius);
+
+  > div {
+    display: grid;
+    grid-template-columns: 11em minmax(0, 1fr);
+    gap: 4px 12px;
+
+    @media (max-width: at-most($x-small)) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  dt {
+    font-size: 15px;
+    color: $c-font-dim;
+  }
+
+  dd {
+    margin: 0;
+
+    strong {
+      font-weight: 600;
+    }
+  }
+
+  &__note {
+    color: $c-font-dim;
+    font-size: 15px;
+  }
+
+  &__more {
+    margin-top: 4px;
+    font-size: 15px;
+    color: $c-font-dim;
+  }
+}
+
+/* ---------- "under development" placeholders ---------- */
+
+.cm-wip {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 14px;
+  color: $c-font-dim;
+
+  &__icon .cm-icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.cm-countup {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: $c-font;
+}
+
+.cm-more-practice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+
+  @media (max-width: at-most($x-small)) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+.cm-wip-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 88px;
+  padding: 20px 24px;
+  background: transparent;
+  border: 1px dashed $c-border;
+  border-radius: var(--cm-radius-lg);
+  color: $c-font;
+
+  @media (max-width: at-most($x-small)) {
+    padding: 16px;
+  }
+
+  .cm-option__icon {
+    background: $c-bg-low;
+    color: $c-font-dim;
+  }
+
+  .cm-wip {
+    margin-top: 6px;
+  }
+}
+
+/* ---------- tools ---------- */
+
+.cm-tools {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0 0 4px;
+  }
+
+  &__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+    }
+  }
+}

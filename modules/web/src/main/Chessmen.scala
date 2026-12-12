@@ -130,8 +130,16 @@ object Chessmen:
     config.getOptional[String]("chessmen.alias-secret") match
       case Some(secret) => lila.core.chessmen.setAliasSecret(secret)
       case None => lila.log("chessmen").warn("No chessmen.alias-secret: player aliases change at restart")
+    aiOn = config.getOptional[Boolean]("chessmen.ai-opponent").getOrElse(false)
     lila.log("chessmen").info(s"Hidden features: ${hidden.toList.sorted.mkString(", ")}")
+    lila.log("chessmen").info(s"Computer opponent (fishnet): $aiOn")
     lila.log("chessmen").info(s"Anonymous players: ${lila.core.chessmen.anonymous}")
+
+  /* Server-side computer opponent ("Play against the computer"). Needs fishnet (Stockfish);
+   * until it runs, the home page shows the feature as under development.
+   * Config: chessmen.ai-opponent = true */
+  @volatile private var aiOn = false
+  def aiOpponent: Boolean = aiOn
 
   def isHidden(feature: String): Boolean = hidden(feature)
   def shown(feature: String): Boolean = !hidden(feature)

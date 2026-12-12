@@ -479,3 +479,22 @@ html:not(.transp) body {
 main.page-menu .page-menu__content h2 {
   border-bottom-color: $c-border;
 }
+
+// planned menu entries ("Soon"): not links
+#topnav .cm-nav-soon-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 10px 12px;
+  color: $c-font-dim;
+  font-size: 15px;
+  cursor: default;
+
+  @include mq-topnav-hidden {
+    min-height: 44px;
+    padding: 0 20px 0 36px;
+    font-size: 16px;
+  }
+}

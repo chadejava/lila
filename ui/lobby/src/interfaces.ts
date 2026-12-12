@@ -51,6 +51,8 @@ export interface LobbyOpts {
   showRatings: boolean;
   data: LobbyData;
   bots?: boolean;
+  aiOpponent?: boolean; // chessmen: server-side computer opponent (fishnet) available
+  aiWipSince?: string; // chessmen: "under development" since (ISO instant)
 }
 
 export interface LobbyMe {

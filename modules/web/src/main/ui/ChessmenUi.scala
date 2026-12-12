@@ -4,6 +4,7 @@ package ui
 import lila.core.i18n.Translate
 import lila.ui.*
 import lila.ui.ScalatagsTemplate.{ *, given }
+import lila.ui.ChessHelper.chessgroundMini
 import lila.core.i18n.I18nKey as trans
 
 /* chessmen: UX redesign phase 1 (docs/UX_PHASE1.md in the lila-fork notes).
@@ -26,6 +27,12 @@ object ChessmenUi:
     "link" -> """<path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13"/><path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11"/><path d="m9 15 6-6"/>""",
     "bot" -> """<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>""",
     "graduation-cap" -> """<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>""",
+    "trophy" -> """<path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/>""",
+    "life-buoy" -> """<circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/>""",
+    "scale" -> """<path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/>""",
+    "wrench" -> """<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/>""",
+    "clock" -> """<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>""",
+    "play" -> """<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>""",
     "shield-check" -> """<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>"""
   )
 
@@ -76,13 +83,95 @@ object ChessmenUi:
     ("30+0", trans.site.classical, "hourglass")
   )
 
+  /* ---------- "Under development" placeholders with a count-up ----------
+   * Features that are planned but not built are shown as such (Product Direction §13), with
+   * the time since they were put on the list; ui/lobby/src/view/countup.ts keeps it ticking. */
+  case class Wip(label: String, since: java.time.Instant)
+
+  val wip: Map[String, Wip] = Map(
+    "difficulty" -> Wip("Position difficulty", java.time.Instant.parse("2026-12-12T12:30:00Z")),
+    "opponents" -> Wip("Opponent strengths", java.time.Instant.parse("2026-12-12T12:30:00Z")),
+    "save" -> Wip("Save this losing position", java.time.Instant.parse("2026-12-12T12:30:00Z")),
+    "hold" -> Wip("Hold this drawn position", java.time.Instant.parse("2026-12-12T12:30:00Z")),
+    "ai" -> Wip("Play against the computer", java.time.Instant.parse("2026-12-12T12:30:00Z"))
+  )
+
+  def countupText(since: java.time.Instant): String =
+    val s = math.max(0L, java.time.Duration.between(since, java.time.Instant.now).getSeconds)
+    f"${s / 86400}%d d ${s % 86400 / 3600}%02d:${s % 3600 / 60}%02d:${s % 60}%02d"
+
+  def underDevelopment(key: String): Frag =
+    wip.get(key).fold(frag()): w =>
+      span(cls := "cm-wip")(
+        span(cls := "cm-wip__icon")(icon("clock")),
+        span("Under development "),
+        span(cls := "cm-countup", attr("data-since") := w.since.toString, title := s"Since ${w.since}")(
+          countupText(w.since)
+        )
+      )
+
+  /* ---------- Practice (primary experience) ---------- */
+
+  def practiceFlagship(pos: lila.web.ChessmenPractice.Position) =
+    st.section(id := "practice", cls := "cm-card cm-flagship", aria("labelledby") := "cm-flagship-title")(
+      a(cls := "cm-flagship__board", href := pos.playUrl, aria.label := s"Play this position: ${pos.name}")(
+        chessgroundMini(pos.board, pos.color)(div)
+      ),
+      div(cls := "cm-flagship__body")(
+        p(cls := "cm-eyebrow")("Winning position of the day"),
+        h2(id := "cm-flagship-title")("Play this winning position"),
+        p(cls := "cm-flagship__lead")("You have the advantage. Can you convert it into a win?"),
+        p(cls := "cm-flagship__objective")(strong(pos.objective), " ", span(pos.name)),
+        dl(cls := "cm-measures")(
+          div(
+            dt("Starting evaluation"),
+            dd(strong(pos.evaluation), span(cls := "cm-measures__note")(s" (${pos.evaluationSource})"))
+          ),
+          div(
+            dt("Position difficulty"),
+            dd(pos.difficulty.fold(underDevelopment("difficulty"))(d => strong(d.toString)))
+          ),
+          div(
+            dt("Opponent"),
+            dd(
+              strong("Computer: Stockfish, full strength"),
+              span(cls := "cm-measures__note")(" (runs in your browser)"),
+              div(cls := "cm-measures__more")("Choice of opponent strength: ", underDevelopment("opponents"))
+            )
+          )
+        ),
+        div(cls := "cm-flagship__actions")(
+          a(cls := "button cm-button-lg", href := pos.playUrl)(icon("play"), "Play this position"),
+          span(cls := "cm-flagship__hint")("A new position every day. You can keep playing after a mistake.")
+        )
+      )
+    )
+
+  def practiceMore =
+    st.section(cls := "cm-more-practice", aria.label := "More practice")(
+      wipCard("life-buoy", "Save this losing position", "You are worse. Find the defence.", "save"),
+      wipCard("scale", "Hold this drawn position", "Equal material, tricky defence. Hold the draw.", "hold")
+    )
+
+  private def wipCard(iconName: String, title: String, text: String, key: String) =
+    div(cls := "cm-wip-card", aria("disabled") := "true")(
+      span(cls := "cm-option__icon")(icon(iconName)),
+      span(cls := "cm-option__text")(
+        span(cls := "cm-option__title")(title),
+        span(cls := "cm-option__sub")(text),
+        underDevelopment(key)
+      )
+    )
+
+  /* ---------- Play a game ---------- */
+
   /* The play card. `content` is the lobby app placeholder, or a message when the player
    * cannot start a game (current game, playban). */
   def playCard(content: Frag) =
-    st.section(cls := "cm-card cm-play", aria("labelledby") := "cm-play-title")(
+    st.section(id := "play", cls := "cm-card cm-play", aria("labelledby") := "cm-play-title")(
       div(cls := "cm-card__head")(
-        h2(id := "cm-play-title")("Play anonymously."),
-        p("Find an opponent of similar playing strength.")
+        h2(id := "cm-play-title")("Play a game"),
+        p("Anonymous games against a person of similar playing strength.")
       ),
       content
     )
@@ -105,10 +194,12 @@ object ChessmenUi:
       )
     )
 
-  def secondaryPlaceholder(using Translate) =
+  /* Challenge a friend, play against the computer. Rendered again by ui/lobby/src/view/table.ts. */
+  def secondaryPlaceholder(aiOpponent: Boolean)(using Translate) =
     div(cls := "lobby__table cm-secondary")(
       optionCard("link", trans.site.challengeAFriend(), "Share a link or scan a QR code."),
-      optionCard("bot", "Play against AI", "Practice against computer opponents.")
+      if aiOpponent then optionCard("bot", "Play against the computer", "Choose its strength and play.")
+      else wipCard("bot", "Play against the computer", "Choose its strength and play.", "ai")
     )
 
   private def optionCard(iconName: String, title: Frag, text: String) =
@@ -120,12 +211,17 @@ object ChessmenUi:
       )
     )
 
-  def practiceCard =
-    st.section(cls := "cm-card cm-practice", aria("labelledby") := "cm-practice-title")(
-      span(cls := "cm-practice__icon")(icon("graduation-cap")),
-      div(
-        h2(id := "cm-practice-title")("Improve your chess.", span(cls := "cm-badge")("Coming soon")),
-        p("Structured training and endgame practice will be available here.")
+  /* ---------- Tools ---------- */
+
+  def toolsCard(using Translate) =
+    st.section(cls := "cm-card cm-tools", aria("labelledby") := "cm-tools-title")(
+      span(cls := "cm-option__icon")(icon("wrench")),
+      div(cls := "cm-tools__body")(
+        h2(id := "cm-tools-title")("Chess tools"),
+        div(cls := "cm-tools__links")(
+          a(href := "/analysis")(trans.site.analysis()),
+          a(href := "/editor")(trans.site.boardEditor())
+        )
       )
     )
 

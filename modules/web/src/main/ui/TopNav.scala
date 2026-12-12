@@ -10,24 +10,32 @@ final class TopNav(helpers: Helpers):
   private def linkTitle(url: String, name: Frag)(using ctx: Context) =
     if ctx.blind then h3(name) else a(href := url)(name)
 
-  /* chessmen: chess.men navigation (UX redesign phase 1): Play, Practice, Tools.
-   * Only implemented destinations are links; Practice is shown as coming soon.
+  /* chessmen: chess.men navigation: Practice, Play, Tools (Product Direction §3).
+   * Only implemented destinations are links; planned ones are marked "Soon".
    * The upstream menu (tournaments, puzzles, learn, watch, community) is in git history. */
   def apply(seesClassMenu: Boolean, hasDgt: Boolean)(using ctx: Context) =
     val chevron = span(cls := "cm-nav-chevron")(ChessmenUi.icon("chevron-down"))
+    def soon(text: Frag) = span(cls := "cm-nav-soon-item", aria("disabled") := "true")(
+      text,
+      span(cls := "cm-badge")("Soon")
+    )
+    val home = langHref("/")
     st.nav(id := "topnav", cls := "hover", aria.label := "Main")(
       st.section(
-        linkTitle(langHref("/"), frag(span(trans.site.play()), chevron)),
+        linkTitle(s"$home#practice", frag(span(trans.site.practice()), chevron)),
         div(role := "group")(
-          a(href := langHref("/"))(trans.site.quickPairing()),
-          a(href := s"${langHref("/")}?any#friend")(trans.site.challengeAFriend()),
-          a(href := s"${langHref("/")}?any#ai")(trans.site.playAgainstComputer())
+          a(href := s"$home#practice")("Winning position of the day"),
+          soon("Save a losing position"),
+          soon("Hold a drawn position")
         )
       ),
-      st.section(cls := "cm-nav-soon")(
-        span(cls := "cm-nav-item", aria("disabled") := "true")(
-          trans.site.practice(),
-          span(cls := "cm-badge")("Soon")
+      st.section(
+        linkTitle(s"$home#play", frag(span(trans.site.play()), chevron)),
+        div(role := "group")(
+          a(href := s"$home#play")(trans.site.quickPairing()),
+          a(href := s"$home?any#friend")(trans.site.challengeAFriend()),
+          if Chessmen.aiOpponent then a(href := s"$home?any#ai")(trans.site.playAgainstComputer())
+          else soon(trans.site.playAgainstComputer())
         )
       ),
       st.section(
