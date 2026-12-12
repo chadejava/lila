@@ -376,14 +376,15 @@ object ChessmenUi:
   val philosophy =
     st.section(cls := "cm-philosophy", aria("labelledby") := "cm-philosophy-title")(
       h2(id := "cm-philosophy-title", cls := "cm-eyebrow")("Our philosophy"),
+      // Chacha 2026-12-12
       p(cls := "cm-philosophy__lead")(
-        "We are not building Artificial Intelligence to demonstrate how strong it is."
+        "We believe chess should be about the game, not your identity, rating, or reputation. ",
+        "Play the board, not your opponent."
       ),
       p(cls := "cm-philosophy__accent")(
-        "We are using Artificial Intelligence to help humans become stronger."
+        "We use Artificial Intelligence not to prove how strong machines can be, but to help humans become stronger."
       ),
       div(cls := "cm-philosophy__mottos")(
-        p("Play the board, not your opponent."),
         p("Train your brain, not your engine.")
       )
     )
