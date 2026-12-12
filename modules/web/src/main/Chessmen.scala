@@ -106,6 +106,7 @@ object Chessmen:
       "/ads",
       "/thanks",
       "/changelog",
+      "/lag",
       "/InstantChess.com"
     ),
     // in-game chat between players (decision 2026-12-11); no URLs, only the chat box

@@ -4,7 +4,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const pages = [{ key: 'source', title: 'Source code', file: 'source.md' }];
+const pages = [
+  { key: 'about', title: 'About chess.men', file: 'about.md' },
+  { key: 'source', title: 'Source code', file: 'source.md' },
+];
 
 const dir = path.join(process.cwd(), 'chessmen', 'cms');
 
