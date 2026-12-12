@@ -270,10 +270,9 @@ final class Round(
       env.round.proxyRepo
         .povIfPresent(gameId, color)
         .orElse(env.game.gameRepo.pov(gameId, color))
-    ): pov =>
-      // chessmen: no live mini board of a running game for others when anonymous
-      if lila.core.chessmen.anonymous && pov.game.playable then notFound
-      else Snippet(views.game.mini(pov))
+        // chessmen: no live mini board of a running game for others when anonymous
+        .map(_.filter(pov => !(lila.core.chessmen.anonymous && pov.game.playable)))
+    )(pov => Snippet(views.game.mini(pov)))
 
   def miniFullId(fullId: GameFullId) = Open:
     FoundSnip(env.round.proxyRepo.povIfPresent(fullId).orElse(env.game.gameRepo.pov(fullId))): pov =>
