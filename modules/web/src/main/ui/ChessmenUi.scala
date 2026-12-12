@@ -98,7 +98,7 @@ object ChessmenUi:
     "hold" -> Wip("Hold this drawn position", java.time.Instant.parse("2026-12-12T12:05:00Z")),
     "ai" -> Wip("Play against the computer", java.time.Instant.parse("2026-12-12T12:05:00Z")),
     "support" -> Wip("Support chess.men payment link", java.time.Instant.parse("2026-12-12T13:20:00Z")),
-    "monthly" -> Wip("Monthly support (PayPal subscriptions)", java.time.Instant.parse("2026-12-12T13:40:00Z"))
+    "monthly" -> Wip("Monthly support (PayPal subscriptions)", java.time.Instant.parse("2026-12-12T13:20:00Z"))
   )
 
   def countupText(since: java.time.Instant): String =
