@@ -26,50 +26,28 @@ sealed trait PieceSetObject:
 
 object PieceSet extends PieceSetObject:
 
+  // chessmen: only sets whose license allows commercial use (see COPYING.md and MODIFICATIONS.md).
+  // Removed: non-commercial (CC BY-NC-SA, "personal non commercial use") and unclear licenses.
   val all = List(
     PieceSet("cburnett", Featured.Yes),
     PieceSet("merida", Featured.Yes),
-    PieceSet("alpha", Featured.Yes),
     PieceSet("pirouetti"),
     PieceSet("chessnut"),
-    PieceSet("chess7"),
-    PieceSet("reillycraig"),
-    PieceSet("companion", Featured.Yes),
-    PieceSet("riohacha"),
     PieceSet("kosal", Featured.Yes),
-    PieceSet("leipzig"),
     PieceSet("fantasy"),
     PieceSet("spatial"),
     PieceSet("celtic"),
-    PieceSet("california"),
-    PieceSet("caliente", Featured.Yes),
     PieceSet("pixel"),
     PieceSet("firi"),
     PieceSet("rhosgfx", Featured.Yes),
-    PieceSet("maestro", Featured.Yes),
-    PieceSet("fresca", Featured.Yes),
-    PieceSet("cardinal", Featured.Yes),
-    PieceSet("gioco", Featured.Yes),
-    PieceSet("tatiana"),
-    PieceSet("staunty", Featured.Yes),
-    PieceSet("cooke"),
-    PieceSet("monarchy", Featured.Yes),
     PieceSet("papercut"),
-    PieceSet("minimal-warmth"),
     PieceSet("governor"),
-    PieceSet("dubrovny", Featured.Yes),
     PieceSet("shahi-ivory-brown"),
-    PieceSet("icpieces"),
     PieceSet("mpchess", Featured.Yes),
     PieceSet("kiwen-suwi"),
     PieceSet("totoy"),
-    PieceSet("chessboart"),
-    PieceSet("horsey", Featured.Yes),
-    PieceSet("anarcandy", Featured.Yes),
-    PieceSet("xkcd"),
     PieceSet("shapes"),
-    PieceSet("letter"),
-    PieceSet("disguised")
+    PieceSet("letter")
   )
 
 object PieceSet3d extends PieceSetObject:
@@ -84,6 +62,6 @@ object PieceSet3d extends PieceSetObject:
     PieceSet("Glass"),
     PieceSet("Trimmed", Featured.Yes),
     PieceSet("Experimental", Featured.Yes),
-    PieceSet("Staunton", Featured.Yes),
+    // chessmen: "Staunton" removed (author and license unclear, see COPYING.md)
     PieceSet("CubesAndPi", Featured.Yes)
   )

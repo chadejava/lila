@@ -1,0 +1,20 @@
+# Modifications
+
+This is a **modified version of lila**, the free/libre chess server behind lichess.org
+(https://github.com/lichess-org/lila), copyright (c) 2012-2026 the lila authors.
+
+It is modified by Chacha Nugroho for the chess.men playground, starting 2026-12-11.
+The modified program stays under the GNU Affero General Public License v3 or later (see `LICENSE`).
+Third-party assets keep their own licenses (see `COPYING.md`).
+
+- Modified source: https://github.com/chadejava/lila, branch `chessmen`
+- WebSocket server: https://github.com/chadejava/lila-ws, branch `chessmen`
+- Every change is in the git history of the `chessmen` branch. Changed code is marked with `chessmen:` comments.
+
+## List of modifications
+
+| Date | Change | Files |
+|---|---|---|
+| 2026-12-11 | Removed piece sets, a board and sound sets that are non-commercial or have no clear license from the selectable lists (the files are still in `public/` but no longer offered) | `modules/pref/src/main/PieceSet.scala`, `Theme.scala`, `SoundSet.scala` |
+| 2026-12-11 | Source code links ("/source" page) point to this fork and its `chessmen` branch | `modules/web/src/main/ui/SitePages.scala`, `ui/bits/src/bits.ts` |
+| 2026-12-11 | Added this file and the content of the "/source" page | `MODIFICATIONS.md`, `chessmen/cms/` |

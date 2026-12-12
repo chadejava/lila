@@ -190,7 +190,9 @@ function relayForm() {
   showSource();
 }
 
-const githubRepoRoot = 'https://github.com/lichess-org/lila';
+// chessmen: AGPL source offer points to the fork that is actually running
+const githubRepoRoot = 'https://github.com/chadejava/lila';
+const githubRepoBranch = 'chessmen';
 
 function setAssetInfo() {
   $('#asset-version-date').text(site.info.date);
@@ -200,7 +202,7 @@ function setAssetInfo() {
     .find('pre')
     .text(site.info.commit.slice(0, 7));
   $('#asset-version-upcoming')
-    .attr('href', githubRepoRoot + '/compare/' + site.info.commit + '...master')
+    .attr('href', githubRepoRoot + '/compare/' + site.info.commit + '...' + githubRepoBranch)
     .attr('target', '_blank')
     .find('pre')
     .text('...');

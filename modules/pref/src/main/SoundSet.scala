@@ -19,11 +19,7 @@ object SoundSet:
     new SoundSet("nes", "NES"),
     new SoundSet("sfx", "SFX"),
     new SoundSet("futuristic", "Futuristic"),
-    new SoundSet("lisp", "Lisp"),
-    new SoundSet("thud", "Thud"),
-    new SoundSet("woodland", "WoodLand"),
-    new SoundSet("robot", "Robot"),
-    new SoundSet("music", "Pentatonic"),
+    // chessmen: lisp (CC BY-NC-SA) and thud, woodland, robot, music (no free license in COPYING.md) removed
     speech
   )
 

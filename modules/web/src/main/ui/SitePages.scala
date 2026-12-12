@@ -208,7 +208,9 @@ final class SitePages(helpers: Helpers):
           }
         )
 
-  private val repoRoot = "https://github.com/lichess-org/lila"
+  // chessmen: AGPL source offer points to the fork that is actually running
+  private val repoRoot = "https://github.com/chadejava/lila"
+  private val repoBranch = "chessmen"
 
   def source(pageTitle: String, rendered: Frag, version: Option[WebConfig.LilaVersion])(using
       Context
@@ -236,7 +238,7 @@ final class SitePages(helpers: Helpers):
                     td(span(a(href := s"$repoRoot/commits/${v.commit}"):
                       pre(v.commit.take(7)))),
                     td(
-                      a(href := s"$repoRoot/compare/${v.commit}...master", title := "Upcoming changes")(
+                      a(href := s"$repoRoot/compare/${v.commit}...$repoBranch", title := "Upcoming changes")(
                         pre("...")
                       )
                     )
