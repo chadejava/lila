@@ -1,6 +1,7 @@
 package lila.web
 package ui
 
+import lila.core.i18n.Translate
 import lila.ui.*
 import lila.ui.ScalatagsTemplate.{ *, given }
 import lila.core.i18n.I18nKey as trans
