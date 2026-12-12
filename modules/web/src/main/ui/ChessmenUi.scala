@@ -86,14 +86,15 @@ object ChessmenUi:
   /* ---------- "Under development" placeholders with a count-up ----------
    * Features that are planned but not built are shown as such (Product Direction §13), with
    * the time since they were put on the list; ui/lobby/src/view/countup.ts keeps it ticking. */
+  // since: when the feature was put on the list (Product Direction received 2026-12-12 07:05 EST)
   case class Wip(label: String, since: java.time.Instant)
 
   val wip: Map[String, Wip] = Map(
-    "difficulty" -> Wip("Position difficulty", java.time.Instant.parse("2026-12-12T12:30:00Z")),
-    "opponents" -> Wip("Opponent strengths", java.time.Instant.parse("2026-12-12T12:30:00Z")),
-    "save" -> Wip("Save this losing position", java.time.Instant.parse("2026-12-12T12:30:00Z")),
-    "hold" -> Wip("Hold this drawn position", java.time.Instant.parse("2026-12-12T12:30:00Z")),
-    "ai" -> Wip("Play against the computer", java.time.Instant.parse("2026-12-12T12:30:00Z"))
+    "difficulty" -> Wip("Position difficulty", java.time.Instant.parse("2026-12-12T12:05:00Z")),
+    "opponents" -> Wip("Opponent strengths", java.time.Instant.parse("2026-12-12T12:05:00Z")),
+    "save" -> Wip("Save this losing position", java.time.Instant.parse("2026-12-12T12:05:00Z")),
+    "hold" -> Wip("Hold this drawn position", java.time.Instant.parse("2026-12-12T12:05:00Z")),
+    "ai" -> Wip("Play against the computer", java.time.Instant.parse("2026-12-12T12:05:00Z"))
   )
 
   def countupText(since: java.time.Instant): String =
@@ -134,9 +135,9 @@ object ChessmenUi:
           div(
             dt("Opponent"),
             dd(
-              strong("Computer: Stockfish, full strength"),
+              strong("Computer: Stockfish, casual or strong"),
               span(cls := "cm-measures__note")(" (runs in your browser)"),
-              div(cls := "cm-measures__more")("Choice of opponent strength: ", underDevelopment("opponents"))
+              div(cls := "cm-measures__more")("Opponents by playing strength: ", underDevelopment("opponents"))
             )
           )
         ),
