@@ -27,7 +27,8 @@ object ChessmenPractice:
       goal: Goal,
       evaluation: String, // as shown to the player
       evaluationSource: String,
-      difficulty: Option[Int] // human difficulty, product owner's classification
+      difficulty: Option[Int], // human difficulty, product owner's classification
+      apiId: Option[Int] = None // a position of the chess.men practice API (chess.college collection)
   ):
     def color: chess.Color = chess.Color.fromWhite(fen.value.split(' ').lift(1).forall(_ != "b"))
     def objective: String =
@@ -37,8 +38,11 @@ object ChessmenPractice:
         case Goal.Draw => s"$side to move and hold the draw."
         case Goal.Save => s"$side to move and save the game."
     def board: Fen.Board = Fen.Board(fen.value.takeWhile(_ != ' '))
-    // existing feature: analysis board "practice with computer", Stockfish in the browser
-    def playUrl: String = s"/analysis/${fen.value.replace(" ", "_")}#practice"
+    // API positions: our practice page, played against the chess.college tablebase (ChessmenPracticeApi).
+    // Built-in positions: the analysis board "practice with computer", Stockfish in the browser.
+    def playUrl: String = apiId.fold(s"/analysis/${fen.value.replace(" ", "_")}#practice")(id => s"/position/$id")
+    def aiPlayer: String =
+      if apiId.isDefined then "chess.college tablebase, perfect play" else "Stockfish engine, casual or strong"
 
   private def win(id: String, name: String, fen: String) =
     Position(id, name, Fen.Full(fen), Goal.Win, "Winning", "endgame tablebase", None)
@@ -52,6 +56,23 @@ object ChessmenPractice:
     win("kbbk", "Two bishops against a lone king", "8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1"),
     win("kqkp", "Queen against a pawn on the seventh rank", "8/8/8/8/1k6/8/1p6/4K2Q w - - 0 1")
   )
+
+  /* A position of the API answer ("position" object of PRACTICE_API.md). None if it cannot be read. */
+  def fromApi(js: play.api.libs.json.JsObject): Option[Position] =
+    for
+      id <- (js \ "id").asOpt[Int]
+      fen <- (js \ "fen").asOpt[String]
+      if fen.nonEmpty
+    yield Position(
+      id = s"api-$id",
+      name = (js \ "topic").asOpt[String].filter(_.nonEmpty).getOrElse("Endgame"),
+      fen = Fen.Full(fen),
+      goal = Goal.Win,
+      evaluation = (js \ "evaluation" \ "text").asOpt[String].getOrElse("Winning"),
+      evaluationSource = (js \ "evaluation" \ "source").asOpt[String].getOrElse("endgame tablebase"),
+      difficulty = (js \ "difficulty").asOpt[Int],
+      apiId = id.some
+    )
 
   def ofTheDay(date: java.time.LocalDate = java.time.LocalDate.now): Position =
     winning((date.toEpochDay % winning.size).toInt)

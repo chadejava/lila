@@ -6,7 +6,7 @@ import lila.app.UiEnv.{ *, given }
 import lila.app.mashup.Preload.Homepage
 import lila.web.ui.lobby
 
-def home(homepage: Homepage)(using ctx: Context) =
+def home(homepage: Homepage, practice: lila.web.ChessmenPractice.Position)(using ctx: Context) =
   import homepage.*
   lobby
     .page(siteName)
@@ -47,7 +47,7 @@ def home(homepage: Homepage)(using ctx: Context) =
         )
       )(
         cm.hero,
-        cm.practiceFlagship(lila.web.ChessmenPractice.ofTheDay()),
+        cm.practiceFlagship(practice),
         cm.practiceMore,
         cm.playCard(
           currentGame

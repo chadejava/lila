@@ -34,6 +34,12 @@ final class Env(
 
   val static = wire[StaticContent]
 
+  // chessmen: practice positions from the chess.men practice API (config chessmen.practice-api, https only)
+  val chessmenPractice = ChessmenPracticeApi(
+    ws,
+    appConfig.getOptional[String]("chessmen.practice-api").filter(_.startsWith("https://"))
+  )
+
   lazy val emailError = wire[EmailError]
 
   lazy val t3AuthMonitor = T3AuthMonitor()

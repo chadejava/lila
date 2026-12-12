@@ -1,6 +1,8 @@
 package lila.web
 package ui
 
+import play.api.libs.json.{ JsObject, Json }
+
 import lila.core.i18n.Translate
 import lila.ui.*
 import lila.ui.ScalatagsTemplate.{ *, given }
@@ -198,15 +200,17 @@ object ChessmenUi:
           div(
             dt("AI Player"),
             dd(
-              strong("Stockfish engine, casual or strong"),
-              span(cls := "cm-measures__note")(" (runs in your browser)"),
+              strong(pos.aiPlayer),
+              pos.apiId.isEmpty.option(span(cls := "cm-measures__note")(" (runs in your browser)")),
               div(cls := "cm-measures__more")("Choice of AI Playing Strength: ", underDevelopment("opponents"))
             )
           )
         ),
         div(cls := "cm-flagship__actions")(
           a(cls := "button cm-button-lg", href := pos.playUrl)(icon("play"), "Play this position"),
-          span(cls := "cm-flagship__hint")("A new position every day. You can keep playing after a mistake.")
+          span(cls := "cm-flagship__hint"):
+            if pos.apiId.isDefined then "Every move you make is played: no hints, play it out."
+            else "A new position every day. You can keep playing after a mistake."
         )
       )
     )
@@ -226,6 +230,55 @@ object ChessmenUi:
         underDevelopment(key)
       )
     )
+
+  /* ---------- Practice page (/position/:id): played against the chess.men practice API ----------
+   * The board is driven by ui/bits/src/bits.chessmenPractice.ts; moves go to lila (/position/move),
+   * which forwards them to the API. Visitors play it out: no hints, no evaluation during the game. */
+  def practicePage(pos: lila.web.ChessmenPractice.Position, apiPosition: JsObject) =
+    Page("Play this winning position")
+      .js(
+        PageModule(
+          "bits.chessmenPractice",
+          Json.obj("position" -> apiPosition, "moveUrl" -> "/position/move")
+        )
+      ):
+        main(cls := "cm-practice-page")(
+          div(cls := "cm-practice-page__board")(div(cls := "cg-wrap is2d cm-practice-board")),
+          div(cls := "cm-practice-page__side")(
+            p(cls := "cm-eyebrow")("Winning position"),
+            h1(cls := "cm-practice-page__title")("Play this winning position"),
+            p(cls := "cm-flagship__objective")(strong(pos.objective), " ", span(pos.name)),
+            dl(cls := "cm-measures")(
+              div(
+                dt("Starting evaluation"),
+                dd(strong(pos.evaluation), span(cls := "cm-measures__note")(s" (${pos.evaluationSource})"))
+              ),
+              div(
+                dt("Position difficulty"),
+                dd(pos.difficulty.fold(underDevelopment("difficulty"))(d => strong(d.toString)))
+              ),
+              div(
+                dt("AI Player"),
+                dd(
+                  strong(pos.aiPlayer),
+                  div(cls := "cm-measures__more")("Choice of AI Playing Strength: ", underDevelopment("opponents"))
+                )
+              )
+            ),
+            p(cls := "cm-practice-page__status", role := "status", aria("live") := "polite")("Your move."),
+            st.section(cls := "cm-practice-page__moves", aria.label := "Moves")(
+              h2(cls := "cm-practice-page__moves-title")("Moves"),
+              ol(cls := "cm-practice-page__movelist")
+            ),
+            div(cls := "cm-practice-page__actions")(
+              button(cls := "button button-metal cm-practice-restart", tpe := "button")("Restart"),
+              a(cls := "button cm-practice-next", href := s"/position/next?exclude=${~pos.apiId}")(
+                "Next position"
+              )
+            ),
+            p(cls := "cm-flagship__hint")("Every move you make is played: no hints, play it out.")
+          )
+        )
 
   /* ---------- Play a game ---------- */
 

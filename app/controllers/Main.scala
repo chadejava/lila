@@ -33,6 +33,30 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
   def lag = Open:
     Ok.page(views.site.ui.lag)
 
+  /* chessmen: practice page, played against the chess.men practice API (PRACTICE_API.md).
+   * lila only forwards: the browser never calls the API, and lila holds no credential for it. */
+  def practicePosition(id: Int) = Open:
+    env.web.chessmenPractice
+      .position(id)
+      .map(_.flatMap(js => lila.web.ChessmenPractice.fromApi(js).map(_ -> js)))
+      .flatMap:
+        case Some((pos, js)) => Ok.page(lila.web.ui.ChessmenUi.practicePage(pos, js))
+        case None => Redirect("/#practice") // unknown id, or the API is resting
+
+  def practiceNext(exclude: Int) = Open:
+    env.web.chessmenPractice
+      .random(exclude)
+      .map:
+        _.flatMap(js => (js \ "id").asOpt[Int]).fold(Redirect("/#practice"))(id => Redirect(s"/position/$id"))
+
+  def practiceMove = AnonBodyOf(parse.tolerantText): body =>
+    if body.length > 8000 then BadRequest(jsonError("Too many moves."))
+    else
+      env.web.chessmenPractice
+        .move(body)
+        .map: (status, json) =>
+          Status(status)(json).as(JSON)
+
   // chessmen: "Support chess.men" form (one-time amount) -> PayPal.me link with that amount in USD
   def supportPaypal = Anon:
     lila.web.Chessmen.supportUrl match
