@@ -35,6 +35,9 @@
   .site-icon {
     display: none;
     font-size: 24px;
+    // chessmen: the icon is an image (our logo), sized like the old font glyph
+    width: 1.15em;
+    height: 1.15em;
 
     @media (min-height: at-least($tall)) {
       font-size: 36px;

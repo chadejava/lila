@@ -218,8 +218,9 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
   val dataAssetUrl = attr("data-asset-url") := netConfig.baseUrl
   val dataAssetVersion = attr("data-asset-version")
 
+  // chessmen: full-area mask (was the Lichess horse head) for the ring spinner
   val spinnerMask = raw:
-    """<svg width="0" height="0"><mask id="spinner-mask"><path fill="#fff" stroke="#fff" stroke-linejoin="round" d="M38.956.5c-3.53.418-6.452.902-9.286 2.984C5.534 1.786-.692 18.533.68 29.364 3.493 50.214 31.918 55.785 41.329 41.7c-7.444 7.696-19.276 8.752-28.323 3.084C3.959 39.116-.506 27.392 4.683 17.567 9.873 7.742 18.996 4.535 29.03 6.405c2.43-1.418 5.225-3.22 7.655-3.187l-1.694 4.86 12.752 21.37c-.439 5.654-5.459 6.112-5.459 6.112-.574-1.47-1.634-2.942-4.842-6.036-3.207-3.094-17.465-10.177-15.788-16.207-2.001 6.967 10.311 14.152 14.04 17.663 3.73 3.51 5.426 6.04 5.795 6.756 0 0 9.392-2.504 7.838-8.927L37.4 7.171z"/></mask></svg>"""
+    """<svg width="0" height="0"><mask id="spinner-mask"><rect x="-2" y="-2" width="54" height="54" fill="#fff"/></mask></svg>"""
 
   val networkAlert = a(id := "network-status", cls := "link text", dataIcon := Icon.ChasingArrows)
 
@@ -310,7 +311,8 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
           a(cls := "site-title", href := langHref("/"), testId("site-title"))(
             if ctx.kid.yes then span(title := trans.site.kidMode.txt(), cls := "kiddo")(":)")
             else ctx.isBot.option(botImage),
-            div(cls := "site-icon", dataIcon := Icon.Logo),
+            // chessmen: logo image instead of the Lichess icon-font glyph
+            img(cls := "site-icon", src := "/assets/logo/lichess-favicon.svg", alt := ""),
             div(cls := "site-name")(siteNameFrag)
           ),
           (!isAppealUser).option(

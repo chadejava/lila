@@ -88,7 +88,7 @@ translation/source/puzzleTheme.xml | the lila authors and contributors | [CC0 1.
 <!-- prettier-ignore -->
 Files | Author(s) | License
 --- | --- | ---
-public/logo, public/favicon.ico, public/apple-touch-icon.png | sadsnake1 | Only use to refer to lichess.org
+public/logo, public/favicon.ico, public/apple-touch-icon.png | chess.men (temporary text logo, made with `chessmen/bin/make_logo.py` from Noto Sans, Apache 2.0) | Only use to refer to chess.men. The Lichess logo by sadsnake1 that was here has been removed (it may only be used to refer to lichess.org)
 public/piece/alpha | Eric Bentzen | "free for personal non commercial use" (see [zip](http://www.enpassant.dk/chess/downl/alpha.zip))
 public/piece/chess7 | [Style-7](http://www.styleseven.com/) | "freeware"
 public/piece/companion | David L. Brown | ["freeware"](http://www.enpassant.dk/chess/fonteng.htm#GC)

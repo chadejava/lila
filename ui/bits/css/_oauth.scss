@@ -33,6 +33,14 @@
     margin-bottom: 1rem;
   }
 
+  // chessmen: logo image (was the Lichess icon-font glyph, see &__logo--font)
+  &__logo {
+    display: block;
+    width: 8em;
+    height: 8em;
+    margin: 0 auto 1rem;
+  }
+
   &__access-text {
     text-align: center;
     color: $c-font-dim;

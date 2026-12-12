@@ -1,7 +1,8 @@
 /* circular loader */
-$len1: 33.96;
-$len2: 42.6;
-$len3: 104.31;
+// chessmen: arc lengths of the ring spinner (was the Lichess horse-head outline)
+$len1: 25.95;
+$len2: 32.56;
+$len3: 79.72;
 $total_len: $len1 + $len2 + $len3;
 
 @keyframes mask1 {

@@ -20,8 +20,9 @@ final class AuthorizeUi(helpers: Helpers)(
     given Translate = oauthClientLanguage
     val otherUserRequested = prompt.userId.filterNot(me.is(_)).map(lightUserFallback)
     val cssClass = customUi.map(_.cssClass)
+    // chessmen: our logo image instead of the Lichess icon-font glyph
     val logo = customUi.map(customLogo) |
-      iconTag(Icon.Logo)(alt := s"$siteName logo" /* chessmen */, cls := "oauth__logo--font")
+      img(src := "/assets/logo/lichess-favicon.svg", alt := s"$siteName logo", cls := "oauth__logo")
     Page(signedClient.fold("Authorization")(c => s"Allow ${c.displayName}"))
       .css("bits.oauth")
       .js(Esm("bits.oauth"))
