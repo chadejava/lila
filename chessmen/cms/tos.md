@@ -63,7 +63,7 @@ The absence of automated cheating detection does not constitute permission to en
 
 Chess.men may provide AI Players (automated, computer-controlled players) of different playing strengths.
 
-AI Players may intentionally play imperfect moves, simulate human-like mistakes, or provide opportunities for players to recover from their own mistakes.
+AI Players may favor moves that appear visually natural, strategically logical, or consistent with human reasoning, even when they are not objectively the strongest moves. This creates a more human-like playing experience and may provide opportunities for players to recover from their own mistakes.
 
 Such behavior is part of our educational philosophy.
 
