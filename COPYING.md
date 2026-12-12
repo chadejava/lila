@@ -28,7 +28,7 @@ public/font/lichess.chess.{sfd,woff,woff2} | the [pgn4web](http://pgn4web.casasc
 Noto Sans in public/font | [Google](https://fonts.google.com/specimen/Noto+Sans) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 Roboto in public/font | [Christian Robertson](https://fonts.google.com/specimen/Roboto) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 public/font/inter-latin.woff2, public/font/inter-latin-ext.woff2 (Inter, chess.men UI font) | [The Inter Project Authors](https://github.com/rsms/inter) (subsets from [Fontsource](https://fontsource.org/fonts/inter)) | [SIL Open Font License 1.1](https://openfontlicense.org)
-Provider logos on the chess.men sign-in buttons (`ChessmenUi.providerLogo`, `public/images/chessmen/provider-chesscom.png`): Google "G", Lichess knight, Chess.com pawn | Google LLC, the Lichess logo by sadsnake1, Chess.com LLC | Trademarks of their owners, used only to name the sign-in provider on its button
+Provider logos on the chess.men sign-in buttons (`ChessmenUi.providerLogo`, `public/images/chessmen/provider-chesscom-pawn.png`): Google "G", Lichess knight, Chess.com pawn | Google LLC, the Lichess logo by sadsnake1, Chess.com LLC | Trademarks of their owners, used only to name the sign-in provider on its button
 Outline icons in `modules/web/src/main/ui/ChessmenUi.scala` and `ui/lobby/src/view/chessmenIcons.ts` | [Lucide](https://lucide.dev) contributors | [ISC](https://lucide.dev/license)
 Segment7 in public/font | [Cedders](https://www.fontspace.com/cedders) | [SIL Open Font License](https://www.fontspace.com/help#license-17)
 public/piece/horsey, public/images/emoji/horsey.webp | cham, michael1241 | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
