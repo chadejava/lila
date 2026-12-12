@@ -172,7 +172,7 @@ object ChessmenUi:
     st.section(id := "play", cls := "cm-card cm-play", aria("labelledby") := "cm-play-title")(
       div(cls := "cm-card__head")(
         h2(id := "cm-play-title")("Play a game"),
-        p("Find a human opponent of similar playing strength.")
+        p("Find an opponent of similar playing strength.")
       ),
       content
     )
