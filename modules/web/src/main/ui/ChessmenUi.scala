@@ -170,13 +170,20 @@ object ChessmenUi:
     )
   )
 
-  def loginPage(available: Boolean)(using Translate) =
+  private def loginError(code: String): String = code match
+    case "cancelled" => "Sign-in was cancelled. You can try again, or keep playing as a guest."
+    case "no-email" =>
+      "We could not get a verified email address from that account. With Chess.com, please allow sharing your email."
+    case _ => "Sign-in did not work this time. Please try again."
+
+  def loginPage(available: Boolean, error: Option[String] = None)(using Translate) =
     Page("Sign in to chess.men"):
       main(cls := "cm-login")(
         div(cls := "cm-login__card cm-card")(
           logoIcon("cm-login__logo"),
           h1(cls := "cm-login__title")("Sign in to chess.men"),
           p(cls := "cm-login__lead")("Use an account you already have. No new password."),
+          error.map(e => p(cls := "cm-login__error", role := "alert")(loginError(e))),
           div(cls := "cm-login__buttons")(
             providers.map: (key, name) =>
               if available then

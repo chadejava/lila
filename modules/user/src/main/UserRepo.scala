@@ -110,6 +110,21 @@ final class UserRepo(c: Coll)(using Executor) extends lila.core.user.UserRepo(c)
   def usernamesByIds(ids: List[UserId]): Fu[List[UserName]] =
     coll.distinctEasy[UserName, List](F.username, inIds(ids), _.sec)
 
+  /* chessmen: an account signed in through Raynoe (Google, Lichess or Chess.com): the name is the chess.men
+   * number, no email (it stays in Chess Stream) and no usable password (empty hash: password sign-in fails). */
+  def createWithoutEmail(name: UserName, lang: Option[LangTag] = None): Fu[Option[User]] =
+    existsPri(name).not.flatMapz:
+      val doc = newUser(
+        name,
+        HashedPassword(Array.empty),
+        EmailAddress("none@chess.men"),
+        blind = false,
+        mustConfirmEmail = false,
+        lang,
+        KidMode.No
+      ) -- F.email ++ ("len" -> BSONInteger(name.value.length))
+      coll.insert.one(doc) >> byId(name.id)
+
   def createdAtById(id: UserId): Fu[Option[Instant]] =
     coll.primitiveOne[Instant](bid(id), F.createdAt)
 

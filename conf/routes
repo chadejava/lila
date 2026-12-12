@@ -927,6 +927,8 @@ GET   /$lang<\w\w\w?>/app              controllers.Main.appLang(lang: Language)
 GET   /lag                             controllers.Main.lag
 GET   /support-paypal                  controllers.Main.supportPaypal
 GET   /favicon.ico                     controllers.Main.favicon
+GET   /auth/chessmen/start             controllers.Auth.chessmenStart(provider: String)
+GET   /auth/chessmen/callback          controllers.Auth.chessmenCallback
 GET   /apple-touch-icon.png            controllers.Main.appleTouchIcon
 GET   /position/next                   controllers.Main.practiceNext(exclude: Int ?= 0, goal: String ?= "win")
 GET   /position/random                 controllers.Main.practiceRandom(exclude: Int ?= 0, goal: String ?= "win")

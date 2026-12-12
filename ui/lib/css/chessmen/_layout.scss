@@ -1010,3 +1010,15 @@ main.page-menu .page-menu__content h2 {
     color: $c-font-dim;
   }
 }
+
+.cm-login__error {
+  width: 100%;
+  max-width: 360px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid $c-bad;
+  border-radius: var(--cm-radius-sm);
+  color: $c-font;
+  background: color-mix(in srgb, $c-bad 12%, transparent);
+  font-size: 15px;
+}

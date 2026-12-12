@@ -97,11 +97,62 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
           // ?password=1 (test accounts on dev) while the provider sign-in is being built
           val page =
             if lila.web.Chessmen.providerLoginPage && get("password").isEmpty
-            then lila.web.ui.ChessmenUi.loginPage(lila.web.Chessmen.raynoeLoginUrl.isDefined)
+            then lila.web.ui.ChessmenUi.loginPage(lila.web.Chessmen.raynoeLoginUrl.isDefined, get("error"))
             else views.auth.login(form)
           Ok.page(page)
             .map(_.withCanonical(routes.Auth.login))
             .map(env.security.lilaCookie.ensure)
+
+  /* chessmen: sign-in with Google, Lichess or Chess.com through Raynoe (docs/LOGIN_DESIGN.md).
+   * start: a random state, kept in a short-lived cookie of this browser, and off to Raynoe.
+   * callback: Raynoe's signed pass must match that state; then the account named with the chess.men number
+   * is found or created (no email, no password) and signed in. lila holds only Raynoe's public key. */
+  def chessmenStart(provider: String) = Open:
+    lila.web.Chessmen.raynoeLoginUrl match
+      case Some(raynoe) if Set("google", "lichess", "chesscom")(provider) =>
+        val state = lila.web.ChessmenLogin.newState
+        val back = s"${env.net.baseUrl}/auth/chessmen/callback"
+        val url = s"$raynoe/chessmen/login?provider=$provider&return=${java.net.URLEncoder
+            .encode(back, "UTF-8")}&state=$state"
+        Redirect(url).withCookies(
+          Cookie(
+            lila.web.ChessmenLogin.stateCookie,
+            state,
+            maxAge = 1200.some, // Raynoe: a sign-in must come back within 20 minutes
+            path = "/auth/chessmen",
+            secure = env.net.baseUrl.value.startsWith("https"),
+            httpOnly = true,
+            sameSite = Cookie.SameSite.Lax.some
+          )
+        )
+      case _ => Redirect(routes.Auth.login)
+
+  def chessmenCallback = Open:
+    val state = ctx.req.cookies.get(lila.web.ChessmenLogin.stateCookie).so(_.value)
+    val done = DiscardingCookie(lila.web.ChessmenLogin.stateCookie, path = "/auth/chessmen")
+    def back(error: String): Fu[Result] =
+      fuccess(Redirect(s"${routes.Auth.login.url}?error=$error").discardingCookies(done))
+    (get("error"), get("pass")) match
+      case (Some(error), _) =>
+        back(if Set("cancelled", "no-email")(error) then error else "provider")
+      case (_, Some(pass)) if get("state").contains(state) =>
+        lila.web.ChessmenLogin.check(pass, state) match
+          case Left(why) =>
+            lila.log("chessmen").warn(s"Provider sign-in refused: $why")
+            back("provider")
+          case Right(number) =>
+            val name = UserName(number)
+            env.user.repo
+              .byId(name.id)
+              .flatMap:
+                case Some(user) => fuccess(user.some)
+                case None => env.user.repo.createWithoutEmail(name)
+              .flatMap:
+                case Some(user) if user.enabled.yes =>
+                  authenticateUser(user, IsPwned.No, remember = true, Redirect(routes.Lobby.home).some)
+                    .map(_.discardingCookies(done))
+                case _ => back("provider")
+      case _ => back("provider")
 
   def authenticate = OpenBody:
     NoCrawlers:

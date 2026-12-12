@@ -134,6 +134,10 @@ object Chessmen:
     support = config.getOptional[String]("chessmen.support-url").filter(_.startsWith("https://"))
     providerLogin = config.getOptional[Boolean]("chessmen.login.providers").getOrElse(false)
     raynoeLogin = config.getOptional[String]("chessmen.login.raynoe-url").filter(_.startsWith("https://"))
+    ChessmenLogin.load(
+      config.getOptional[String]("chessmen.login.key-id"),
+      config.getOptional[String]("chessmen.login.public-key")
+    )
     lila.log("chessmen").info(s"Hidden features: ${hidden.toList.sorted.mkString(", ")}")
     lila.log("chessmen").info(s"Computer opponent (fishnet): $aiOn")
     lila.log("chessmen").info(s"Anonymous players: ${lila.core.chessmen.anonymous}")
@@ -150,7 +154,8 @@ object Chessmen:
   @volatile private var providerLogin = false
   @volatile private var raynoeLogin: Option[String] = None
   def providerLoginPage: Boolean = providerLogin
-  def raynoeLoginUrl: Option[String] = raynoeLogin
+  // the buttons work only with both the start URL and Raynoe's public key
+  def raynoeLoginUrl: Option[String] = raynoeLogin.filter(_ => ChessmenLogin.configured)
 
   /* "Support chess.men" payment link (PayPal), config chessmen.support-url = "https://..." */
   @volatile private var support: Option[String] = None
