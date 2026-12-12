@@ -24,7 +24,7 @@ Anonymity does not mean playing against opponents of completely different streng
 
 Our goal is to use existing chess ratings privately to match players of comparable playing strength, without revealing their identities or ratings to each other.
 
-You can also challenge someone directly by sharing a game link or practice against human-like AI opponents.
+You can also challenge someone directly by sharing a game link or practice with human-like Artificial Intelligence.
 
 ## Learn, Practice, Improve
 

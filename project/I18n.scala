@@ -51,7 +51,21 @@ object I18n:
             case _ =>
         }
     }
+    // chessmen: English terminology (chessmen/i18n-en.json) replaces the upstream English wording
+    if locale.startsWith("en") then
+      englishTerms.foreach: (k, v) =>
+        if result.containsKey(k) then result.put(k, v)
     result
+
+  // chessmen: "key": "value" pairs of chessmen/i18n-en.json (flat object of strings, keys starting with _ ignored)
+  private lazy val englishTerms: List[(String, String)] =
+    val f = new File("chessmen/i18n-en.json")
+    if !f.isFile then Nil
+    else
+      """"([^"_][^"]*)"\s*:\s*"((?:[^"\\]|\\.)*)"""".r
+        .findAllMatchIn(IO.read(f))
+        .map(m => m.group(1) -> m.group(2).replace("\\\"", "\"").replace("\\\\", "\\"))
+        .toList
 
   private def unescapeQuotes(s: String) =
     rebrand(s.replace("\\\"", "\"").replace("\\'", "'"))

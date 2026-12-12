@@ -25,7 +25,7 @@ const renderPlayer = ({ data, study }: AnalyseCtrl, color: Color): VNode => {
     : h(
         'span',
         name ||
-          (ai && 'Stockfish level ' + ai) ||
+          (ai && 'AI Player · Playing Level ' + ai) || // chessmen: was 'Stockfish level '
           (study && findTag(study.data.chapter.tags, color)) ||
           'Anonymous',
       );

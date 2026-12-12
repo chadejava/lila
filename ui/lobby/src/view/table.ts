@@ -9,7 +9,8 @@ import { icon } from './main';
 
 // chessmen: two equal cards under the play card. The lobby game button moved to
 // "More time controls" (custom game); player and game counters are not shown.
-// Without a server-side computer opponent (fishnet), that card is "under development".
+// Without a server-side AI Player (fishnet), that card is "under development".
+// Wording: docs/UX_TERMINOLOGY.md ("Play with Artificial Intelligence", never "against the computer").
 type CardInfo = { gameType: 'friend' | 'ai'; icon: IconName; title: string; text: string; disabled: boolean };
 
 export default function table(ctrl: LobbyController) {
@@ -24,8 +25,8 @@ export default function table(ctrl: LobbyController) {
   const ai: CardInfo = {
     gameType: 'ai',
     icon: 'bot',
-    title: 'Play against the computer',
-    text: 'Choose its strength and play.',
+    title: 'Play with Artificial Intelligence',
+    text: 'Choose an AI Playing Strength and play.',
     disabled: busy,
   };
   return hl('div.lobby__table.cm-secondary', [

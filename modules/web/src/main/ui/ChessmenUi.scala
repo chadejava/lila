@@ -93,10 +93,10 @@ object ChessmenUi:
 
   val wip: Map[String, Wip] = Map(
     "difficulty" -> Wip("Position difficulty", java.time.Instant.parse("2026-12-12T12:05:00Z")),
-    "opponents" -> Wip("Opponent strengths", java.time.Instant.parse("2026-12-12T12:05:00Z")),
+    "opponents" -> Wip("AI Playing Strength", java.time.Instant.parse("2026-12-12T12:05:00Z")),
     "save" -> Wip("Save this losing position", java.time.Instant.parse("2026-12-12T12:05:00Z")),
     "hold" -> Wip("Hold this drawn position", java.time.Instant.parse("2026-12-12T12:05:00Z")),
-    "ai" -> Wip("Play against the computer", java.time.Instant.parse("2026-12-12T12:05:00Z")),
+    "ai" -> Wip("Play with Artificial Intelligence", java.time.Instant.parse("2026-12-12T12:05:00Z")),
     "support" -> Wip("Support chess.men payment link", java.time.Instant.parse("2026-12-12T13:20:00Z")),
     "monthly" -> Wip("Monthly support (PayPal subscriptions)", java.time.Instant.parse("2026-12-12T13:20:00Z"))
   )
@@ -196,11 +196,11 @@ object ChessmenUi:
             dd(pos.difficulty.fold(underDevelopment("difficulty"))(d => strong(d.toString)))
           ),
           div(
-            dt("Opponent"),
+            dt("AI Player"),
             dd(
-              strong("Computer: Stockfish, casual or strong"),
+              strong("Stockfish engine, casual or strong"),
               span(cls := "cm-measures__note")(" (runs in your browser)"),
-              div(cls := "cm-measures__more")("Opponents by playing strength: ", underDevelopment("opponents"))
+              div(cls := "cm-measures__more")("Choice of AI Playing Strength: ", underDevelopment("opponents"))
             )
           )
         ),
@@ -262,8 +262,8 @@ object ChessmenUi:
   def secondaryPlaceholder(aiOpponent: Boolean)(using Translate) =
     div(cls := "lobby__table cm-secondary")(
       optionCard("link", trans.site.challengeAFriend(), "Share a link or scan a QR code."),
-      if aiOpponent then optionCard("bot", "Play against the computer", "Choose its strength and play.")
-      else wipCard("bot", "Play against the computer", "Choose its strength and play.", "ai")
+      if aiOpponent then optionCard("bot", "Play with Artificial Intelligence", "Choose an AI Playing Strength and play.")
+      else wipCard("bot", "Play with Artificial Intelligence", "Choose an AI Playing Strength and play.", "ai")
     )
 
   private def optionCard(iconName: String, title: Frag, text: String) =
