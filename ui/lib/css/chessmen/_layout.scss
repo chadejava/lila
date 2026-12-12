@@ -99,7 +99,8 @@ html:not(.transp) body {
   height: $site-header-height;
   max-width: none;
   align-items: center;
-  padding: 0 max(16px, calc((100vw - 1200px) / 2));
+  // aligned with the 1100px page content (16px inner padding)
+  padding: 0 max(16px, calc((100vw - #{$cm-content-max}) / 2 + 16px));
   background: $c-bg-page;
   border-bottom: 1px solid $c-border;
   font-size: 16px;
@@ -472,4 +473,9 @@ html:not(.transp) body {
 .page-menu__content.page {
   font-size: 16px;
   line-height: 1.65;
+}
+
+// headings of content pages: subtle border instead of the upstream gold line
+main.page-menu .page-menu__content h2 {
+  border-bottom-color: $c-border;
 }

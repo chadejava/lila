@@ -79,4 +79,5 @@ html:not(.light) {
   --c-metal-top-hover: #2e4153;
   --c-metal-bottom-hover: #2e4153;
   --c-pool-button: var(--cm-surface);
+  --c-accent: var(--cm-highlight); // active tabs and highlights (upstream: orange)
 }

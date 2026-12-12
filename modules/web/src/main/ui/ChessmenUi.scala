@@ -65,7 +65,7 @@ object ChessmenUi:
 
   def hero =
     st.section(cls := "cm-hero")(
-      h1(cls := "cm-hero__title")("Play the board,", br, "not your opponent."),
+      h1(cls := "cm-hero__title")("Play the board, ", br, "not your opponent."),
       p(cls := "cm-hero__sub")("Leave your chess identity behind.")
     )
 
