@@ -61,5 +61,6 @@ def home(homepage: Homepage)(using ctx: Context) =
         ),
         cm.secondaryPlaceholder(lila.web.Chessmen.aiOpponent),
         cm.toolsCard,
+        cm.philosophy,
         cm.privacyNote
       )

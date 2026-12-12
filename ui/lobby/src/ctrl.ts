@@ -76,7 +76,9 @@ export default class LobbyController {
     this.sort = this.me ? this.stores.sort.get() : 'time';
 
     const locationHash = location.hash.replace('#', '');
-    if (['ai', 'friend', 'hook'].includes(locationHash)) {
+    // chessmen: no AI setup while the AI Player (fishnet) is under development
+    if (locationHash === 'ai' && !opts.aiOpponent) history.replaceState(null, '', '/');
+    else if (['ai', 'friend', 'hook'].includes(locationHash)) {
       const forceOptions: ForceSetupOptions = {};
       const urlParams = new URLSearchParams(location.search);
       const friendUser = urlParams.get('user') ?? undefined;
