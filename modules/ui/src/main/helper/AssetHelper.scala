@@ -12,6 +12,7 @@ trait AssetHelper:
   export lila.ui.Esm
 
   def netBaseUrl: BaseUrl
+  def siteName: String // chessmen: configured site name (net.site.name), for templates
   def routeUrl: RouteUrl
   def assetFullUrl(path: String): Url
   def assetPath(path: String): Path

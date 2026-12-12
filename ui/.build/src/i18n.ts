@@ -175,8 +175,23 @@ function xmlAttr(attrs: string, name: string): string {
   return value;
 }
 
+// chessmen: show our site name (chessmen/brand.txt) instead of Lichess / lichess.org in every language.
+// Word forms with endings (e.g. "Lichessin") are replaced whole. Same rule as project/I18n.scala.
+let brandName: string | undefined;
+const brandRe = /(?<!\p{L})(?:[Ll]ichess|LICHESS)(?:\.org)?\p{Ll}*/gu;
+function rebrand(text: string): string {
+  brandName ??= (() => {
+    try {
+      return fs.readFileSync(join(env.rootDir, 'chessmen', 'brand.txt'), 'utf8').trim();
+    } catch {
+      return 'Lichess';
+    }
+  })();
+  return text.replace(brandRe, () => brandName!);
+}
+
 function xmlText(text: string): string {
-  return text
+  return rebrand(text)
     .trim()
     .replace(/&(apos|gt|lt|quot);/g, (_, entity: string) => xmlEntities[entity])
     .replaceAll('&amp;', '&')

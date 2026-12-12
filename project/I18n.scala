@@ -54,7 +54,16 @@ object I18n:
     result
 
   private def unescapeQuotes(s: String) =
-    s.replace("\\\"", "\"").replace("\\'", "'")
+    rebrand(s.replace("\\\"", "\"").replace("\\'", "'"))
+
+  // chessmen: show our site name (chessmen/brand.txt) instead of Lichess / lichess.org in every language.
+  // Word forms with endings (e.g. "Lichessin") are replaced whole.
+  private lazy val brandName =
+    val f = new File("chessmen/brand.txt")
+    if f.isFile then IO.read(f).trim else "Lichess"
+  private val brandRegex = """(?<!\p{L})(?:[Ll]ichess|LICHESS)(?:\.org)?\p{javaLowerCase}*""".r
+  private def rebrand(s: String) =
+    brandRegex.replaceAllIn(s, java.util.regex.Matcher.quoteReplacement(brandName))
 
   private def toKey(e: scala.xml.Node, db: String) =
     if db == "site" then e.\("@name").toString

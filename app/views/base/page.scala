@@ -80,7 +80,8 @@ object page:
           favicons,
           (p.flags(PageFlags.noRobots) || !netConfig.crawlable).option(noRobots),
           noTranslate,
-          p.openGraph.map(lila.web.ui.OpenGraph.render),
+          // chessmen: og:site_name from config instead of the "lichess.org" default
+          p.openGraph.map(og => lila.web.ui.OpenGraph.render(og.copy(siteName = siteName))),
           atomLinkTag.tupled(p.atomLink | dailyNewsAtom),
           pref.isTransparentBg
             .option(pref.bgImgUrl)

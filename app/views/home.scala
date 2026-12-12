@@ -65,7 +65,7 @@ def home(homepage: Homepage)(using ctx: Context) =
           ,
           views.clas.ui.lobby(classes),
           if userTimeline.nonEmpty then views.timeline.lobby(userTimeline)
-          else lobby.about
+          else lobby.about(siteName)
         ),
         currentGame
           .map(c => lobby.currentGameInfo(c.pov, c.opponent))
@@ -92,5 +92,5 @@ def home(homepage: Homepage)(using ctx: Context) =
           views.tournament.ui.enterable(tours),
           simuls.nonEmpty.option(views.simul.ui.allCreated(simuls, withName = false))
         ),
-        lobby.aboutLinks
+        lobby.aboutLinks(siteName)
       )
