@@ -74,7 +74,7 @@ case class Hook(
       "i" -> (if clock.incrementSeconds > 0 then 1 else 0)
     )
     // chessmen: no username or rating in the lobby list when players are anonymous
-    .add("prov" -> (perf.so(_.provisional) && !lila.core.chessmen.anonymous))
+    .add("prov" -> (perf.so(_.provisional).yes && !lila.core.chessmen.anonymous))
     .add("u" -> user.map(_.username).ifTrue(!lila.core.chessmen.anonymous))
     .add("rating" -> rating.ifTrue(!lila.core.chessmen.anonymous))
     .add("ra" -> rated.yes.option(1))
