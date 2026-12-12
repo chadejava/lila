@@ -33,6 +33,7 @@ object ChessmenUi:
     "wrench" -> """<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/>""",
     "clock" -> """<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>""",
     "play" -> """<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>""",
+    "heart-handshake" -> """<path d="M19.414 14.414C21 12.828 22 11.5 22 9.5a5.5 5.5 0 0 0-9.591-3.676.6.6 0 0 1-.818.001A5.5 5.5 0 0 0 2 9.5c0 2.3 1.5 4 3 5.5l5.535 5.362a2 2 0 0 0 2.879.052 2.12 2.12 0 0 0-.004-3 2.124 2.124 0 1 0 3-3 2.124 2.124 0 0 0 3.004 0 2 2 0 0 0 0-2.828l-1.881-1.882a2.41 2.41 0 0 0-3.409 0l-1.71 1.71a2 2 0 0 1-2.828 0 2 2 0 0 1 0-2.828l2.823-2.762"/>""",
     "shield-check" -> """<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>"""
   )
 
@@ -96,7 +97,8 @@ object ChessmenUi:
     "save" -> Wip("Save this losing position", java.time.Instant.parse("2026-12-12T12:05:00Z")),
     "hold" -> Wip("Hold this drawn position", java.time.Instant.parse("2026-12-12T12:05:00Z")),
     "ai" -> Wip("Play against the computer", java.time.Instant.parse("2026-12-12T12:05:00Z")),
-    "support" -> Wip("Support chess.men payment link", java.time.Instant.parse("2026-12-12T13:20:00Z"))
+    "support" -> Wip("Support chess.men payment link", java.time.Instant.parse("2026-12-12T13:20:00Z")),
+    "monthly" -> Wip("Monthly support (PayPal subscriptions)", java.time.Instant.parse("2026-12-12T13:40:00Z"))
   )
 
   def countupText(since: java.time.Instant): String =
@@ -115,20 +117,61 @@ object ChessmenUi:
 
   /* ---------- Support chess.men ---------- */
 
-  /* Contribution box under the /support page text (CMS key "support"). Not a donation:
-   * chess.men is not a non-profit (Chacha, 2026-12-12). No account or badge is linked to it. */
+  /* Contribution box under the /support page text (CMS key "support"), design by the UX
+   * architect. Not a donation: chess.men is not a non-profit (Chacha, 2026-12-12). No account or
+   * badge is linked to it. One-time amounts go through Main.supportPaypal to the PayPal.me link
+   * (config chessmen.support-url); monthly needs PayPal subscriptions: under development. */
   def supportBox(url: Option[String]) =
     st.section(cls := "cm-support", aria.label := "Contribute")(
-      h2("Contribute"),
+      div(cls := "cm-support__head")(
+        span(cls := "cm-support__icon")(icon("heart-handshake")),
+        h2("Every move matters."),
+        p(cls := "cm-support__accent")("Every contribution helps."),
+        p(cls := "cm-support__sub")("Help an independent chess playground grow.")
+      ),
       url match
-        case Some(link) =>
-          frag(
-            p("Contributions are handled by PayPal. You do not need a chess.men account."),
-            a(cls := "button cm-button-lg", href := link, targetBlank, rel := "noopener")(
-              "Support chess.men with PayPal"
+        case None => p(cls := "cm-support__wip")(underDevelopment("support"))
+        case Some(_) =>
+          form(cls := "cm-support__form", action := "/support/paypal", method := "get")(
+            div(cls := "cm-support__freq", role := "group", aria.label := "Frequency")(
+              span(cls := "cm-support__seg cm-support__seg--on", aria("current") := "true")("One-time"),
+              span(cls := "cm-support__seg cm-support__seg--off", aria("disabled") := "true")(
+                "Monthly",
+                underDevelopment("monthly")
+              )
+            ),
+            st.fieldset(cls := "cm-support__amounts")(
+              legend(cls := "cm-support__legend")("Amount (USD)"),
+              List(3, 5, 10, 25).map: a =>
+                label(cls := "cm-support__amount")(
+                  input(
+                    tpe := "radio",
+                    name := "amount",
+                    value := a.toString,
+                    (a == 10).option(st.checked)
+                  ),
+                  span(s"$$$a")
+                )
+            ),
+            input(
+              cls := "cm-support__custom",
+              tpe := "number",
+              name := "custom",
+              min := "1",
+              max := "10000",
+              step := "1",
+              placeholder := "Custom amount (USD)",
+              aria.label := "Custom amount in US dollars"
+            ),
+            button(cls := "button cm-support__submit", tpe := "submit")("Support chess.men"),
+            p(cls := "cm-support__note")(
+              "Voluntary support. No competitive privileges. You pay on PayPal; no chess.men account needed."
             )
           )
-        case None => p(underDevelopment("support"))
+      ,
+      p(cls := "cm-support__foot")(
+        "Can't contribute financially? Playing, sharing and providing feedback also help us grow."
+      )
     )
 
   /* ---------- Practice (primary experience) ---------- */

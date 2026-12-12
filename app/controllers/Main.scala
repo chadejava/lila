@@ -33,6 +33,14 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
   def lag = Open:
     Ok.page(views.site.ui.lag)
 
+  // chessmen: "Support chess.men" form (one-time amount) -> PayPal.me link with that amount in USD
+  def supportPaypal = Anon:
+    lila.web.Chessmen.supportUrl match
+      case None => Redirect("/support")
+      case Some(base) =>
+        val amount = getInt("custom").orElse(getInt("amount")).filter(a => a >= 1 && a <= 10000)
+        Redirect(amount.fold(base)(a => s"${base.stripSuffix("/")}/${a}USD"))
+
   def app = Open(serveApp)
   def appLang = LangPage(routes.Main.app)(serveApp)
   def mobile = Anon(MovedPermanently(routes.Main.app.url))

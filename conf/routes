@@ -925,6 +925,7 @@ GET   /app-store                       controllers.Main.redirectToAppStore
 GET   /swag                            controllers.Main.redirectToSwag
 GET   /$lang<\w\w\w?>/app              controllers.Main.appLang(lang: Language)
 GET   /lag                             controllers.Main.lag
+GET   /support/paypal                  controllers.Main.supportPaypal
 GET   /get-fishnet                     controllers.Main.getFishnet
 GET   /costs                           controllers.Main.costs
 GET   /InstantChess.com                controllers.Main.instantChess

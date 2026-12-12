@@ -523,29 +523,176 @@ main.page-menu .page-menu__content h2 {
   color: $c-font;
 }
 
-/* ---------- Support chess.men: contribution box ---------- */
+/* ---------- Support chess.men: contribution box (UX architect mockup) ---------- */
 
 .cm-support {
   margin-top: 32px;
-  padding: 24px;
-  background: $c-bg-low;
+  padding: 32px 24px 24px;
+  background: $c-bg-page;
   border: 1px solid $c-border;
   border-radius: var(--cm-radius-lg);
+  text-align: center;
 
-  h2 {
-    margin: 0 0 8px;
-    border: none;
+  @media (max-width: at-most($x-small)) {
+    padding: 24px 16px 16px;
   }
 
-  p {
+  &__icon {
+    display: inline-flex;
+    color: var(--cm-highlight);
+
+    .cm-icon {
+      width: 48px;
+      height: 48px;
+    }
+  }
+
+  h2 {
+    margin: 8px 0 4px;
+    border: none;
+    font-size: 30px;
+    font-weight: 600;
+  }
+
+  &__accent {
+    margin: 0 0 8px;
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--cm-highlight);
+  }
+
+  &__sub {
+    margin: 0 0 24px;
+    color: $c-font-dim;
+  }
+
+  &__wip {
     margin: 0 0 16px;
   }
 
-  .cm-button-lg.button {
-    display: inline-flex;
+  &__form {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    background: $c-bg-box;
+    border: 1px solid $c-border;
+    border-radius: var(--cm-radius-lg);
+  }
+
+  &__freq {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  &__seg {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    min-height: 48px;
-    padding: 0 24px;
+    justify-content: center;
+    gap: 2px;
+    min-height: 52px;
+    padding: 6px 8px;
+    border-radius: var(--cm-radius-sm);
     font-size: 17px;
+
+    &--on {
+      background: var(--cm-accent-fill);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    &--off {
+      background: $c-bg-low;
+      color: $c-font-dim;
+
+      .cm-wip {
+        font-size: 12px;
+      }
+    }
+  }
+
+  &__amounts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    border: none;
+    margin: 0;
+    padding: 0;
+
+    @media (max-width: at-most($x-small)) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  &__legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  &__amount {
+    position: relative;
+    cursor: pointer;
+
+    input {
+      position: absolute;
+      opacity: 0;
+      inset: 0;
+    }
+
+    span {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 56px;
+      background: $c-bg-low;
+      border: 1px solid $c-border;
+      border-radius: var(--cm-radius-sm);
+      font-size: 22px;
+      font-weight: 600;
+      color: $c-font;
+    }
+
+    input:checked + span {
+      border: 2px solid var(--cm-highlight);
+      background: var(--cm-accent-surface);
+    }
+
+    input:focus-visible + span {
+      outline: 2px solid var(--cm-highlight);
+      outline-offset: 2px;
+    }
+  }
+
+  &__custom {
+    min-height: 52px;
+    padding: 0 16px;
+    background: $c-bg-page;
+    border: 1px solid $c-border;
+    border-radius: var(--cm-radius-sm);
+    color: $c-font;
+    font-size: 17px;
+  }
+
+  &__submit.button {
+    min-height: 56px;
+    font-size: 18px;
+  }
+
+  &__note {
+    margin: 0;
+    font-size: 15px;
+    color: $c-font-dim;
+  }
+
+  &__foot {
+    margin: 20px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid $c-border;
+    font-size: 15px;
+    color: $c-font-dim;
   }
 }
