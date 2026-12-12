@@ -793,3 +793,59 @@ main.page-menu .page-menu__content h2 {
     }
   }
 }
+
+/* ---------- shared by the home page and the practice page ---------- */
+
+.cm-eyebrow {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cm-highlight);
+}
+
+// three independent measurements: evaluation, human difficulty, opponent
+.cm-measures {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  background: $c-bg-low;
+  border: 1px solid $c-border;
+  border-radius: var(--cm-radius);
+
+  > div {
+    display: grid;
+    grid-template-columns: 11em minmax(0, 1fr);
+    gap: 4px 12px;
+
+    @media (max-width: at-most($x-small)) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  dt {
+    font-size: 15px;
+    color: $c-font-dim;
+  }
+
+  dd {
+    margin: 0;
+
+    strong {
+      font-weight: 600;
+    }
+  }
+
+  &__note {
+    color: $c-font-dim;
+    font-size: 15px;
+  }
+
+  &__more {
+    margin-top: 4px;
+    font-size: 15px;
+    color: $c-font-dim;
+  }
+}
