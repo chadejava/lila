@@ -132,7 +132,7 @@ object ChessmenUi:
       url match
         case None => p(cls := "cm-support__wip")(underDevelopment("support"))
         case Some(_) =>
-          form(cls := "cm-support__form", action := "/support/paypal", method := "get")(
+          form(cls := "cm-support__form", action := "/support-paypal", method := "get")(
             div(cls := "cm-support__freq", role := "group", aria.label := "Frequency")(
               span(cls := "cm-support__seg cm-support__seg--on", aria("current") := "true")("One-time"),
               span(cls := "cm-support__seg cm-support__seg--off", aria("disabled") := "true")(
