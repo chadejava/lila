@@ -605,3 +605,15 @@
     border-color: var(--cm-highlight);
   }
 }
+
+// "Save this losing position" / "Hold this drawn position": links styled like the play cards
+a.cm-option--link {
+  color: $c-font;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: $c-font;
+    border-color: var(--cm-accent);
+  }
+}

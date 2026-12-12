@@ -112,8 +112,6 @@ object ChessmenUi:
   val wip: Map[String, Wip] = Map(
     "difficulty" -> Wip("Position difficulty", java.time.Instant.parse("2026-12-12T12:05:00Z")),
     "opponents" -> Wip("AI Playing Strength", java.time.Instant.parse("2026-12-12T12:05:00Z")),
-    "save" -> Wip("Save this losing position", java.time.Instant.parse("2026-12-12T12:05:00Z")),
-    "hold" -> Wip("Hold this drawn position", java.time.Instant.parse("2026-12-12T12:05:00Z")),
     "ai" -> Wip("Play with Artificial Intelligence", java.time.Instant.parse("2026-12-12T12:05:00Z")),
     "support" -> Wip("Support chess.men payment link", java.time.Instant.parse("2026-12-12T13:20:00Z")),
     "monthly" -> Wip("Monthly support (PayPal subscriptions)", java.time.Instant.parse("2026-12-12T13:20:00Z"))
@@ -245,10 +243,30 @@ object ChessmenUi:
       )
     )
 
+  // built 2026-12-12 (were "under development"): a random drawn / losing position from the collection
   def practiceMore =
     st.section(cls := "cm-more-practice", aria.label := "More practice")(
-      wipCard("life-buoy", "Save this losing position", "You are worse. Find the defence.", "save"),
-      wipCard("scale", "Hold this drawn position", "Equal material, tricky defence. Hold the draw.", "hold")
+      linkCard(
+        "life-buoy",
+        "Save this losing position",
+        "You are worse. Defend as long as you can.",
+        "/position/next?goal=save"
+      ),
+      linkCard(
+        "scale",
+        "Hold this drawn position",
+        "Equal chances, tricky defence. Hold the draw.",
+        "/position/next?goal=draw"
+      )
+    )
+
+  private def linkCard(iconName: String, title: String, text: String, url: String) =
+    a(cls := "cm-option cm-option--link", href := url)(
+      span(cls := "cm-option__icon")(icon(iconName)),
+      span(cls := "cm-option__text")(
+        span(cls := "cm-option__title")(title),
+        span(cls := "cm-option__sub")(text)
+      )
     )
 
   private def wipCard(iconName: String, title: String, text: String, key: String) =
@@ -265,7 +283,7 @@ object ChessmenUi:
    * The board is driven by ui/bits/src/bits.chessmenPractice.ts; moves go to lila (/position/move),
    * which forwards them to the API. Visitors play it out: no hints, no evaluation during the game. */
   def practicePage(pos: lila.web.ChessmenPractice.Position, apiPosition: JsObject) =
-    Page("Play this winning position")
+    Page(pos.title)
       .js(
         PageModule(
           "bits.chessmenPractice",
@@ -275,8 +293,8 @@ object ChessmenUi:
         main(cls := "cm-practice-page")(
           div(cls := "cm-practice-page__board")(div(cls := "cg-wrap is2d cm-practice-board")),
           div(cls := "cm-practice-page__side")(
-            p(cls := "cm-eyebrow")("Winning position"),
-            h1(cls := "cm-practice-page__title")("Play this winning position"),
+            p(cls := "cm-eyebrow")(pos.kind),
+            h1(cls := "cm-practice-page__title")(pos.title),
             p(cls := "cm-flagship__objective")(strong(pos.objective), " ", span(pos.name)),
             dl(cls := "cm-measures")(
               div(
@@ -302,7 +320,7 @@ object ChessmenUi:
             ),
             div(cls := "cm-practice-page__actions")(
               button(cls := "button button-metal cm-practice-restart", tpe := "button")("Restart"),
-              a(cls := "button cm-practice-next", href := s"/position/next?exclude=${~pos.apiId}")(
+              a(cls := "button cm-practice-next", href := s"/position/next?goal=${pos.goalKey}&exclude=${~pos.apiId}")(
                 "Next position"
               )
             ),

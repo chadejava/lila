@@ -47,16 +47,16 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
         case Some((pos, js)) => Ok.page(lila.web.ui.ChessmenUi.practicePage(pos, js))
         case None => Redirect("/#practice") // unknown id, or the API is resting
 
-  def practiceNext(exclude: Int) = Open:
+  def practiceNext(exclude: Int, goal: String) = Open:
     env.web.chessmenPractice
-      .random(exclude)
+      .random(exclude, goal)
       .map:
         _.flatMap(js => (js \ "id").asOpt[Int]).fold(Redirect("/#practice"))(id => Redirect(s"/position/$id"))
 
   // home card refresh: another random position as JSON (the browser never calls the API itself)
-  def practiceRandom(exclude: Int) = Anon:
+  def practiceRandom(exclude: Int, goal: String) = Anon:
     env.web.chessmenPractice
-      .random(exclude)
+      .random(exclude, goal)
       .map:
         _.fold(NotFound(jsonError("No position.")))(js => Ok(Json.obj("position" -> js)))
 

@@ -25,8 +25,8 @@ final class TopNav(helpers: Helpers):
         linkTitle(s"$home#practice", frag(span(trans.site.practice()), chevron)),
         div(role := "group")(
           a(href := s"$home#practice")("Winning position of the day"),
-          soon("Save a losing position"),
-          soon("Hold a drawn position")
+          a(href := "/position/next?goal=save")("Save a losing position"),
+          a(href := "/position/next?goal=draw")("Hold a drawn position")
         )
       ),
       st.section(

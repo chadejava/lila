@@ -28,15 +28,29 @@ object ChessmenPractice:
       evaluation: String, // as shown to the player
       evaluationSource: String,
       difficulty: Option[Int], // human difficulty, product owner's classification
-      apiId: Option[Int] = None // a position of the chess.men practice API (chess.college collection)
+      apiId: Option[Int] = None, // a position of the chess.men practice API (chess.college collection)
+      objectiveText: Option[String] = None // the API's objective (with its move counts)
   ):
     def color: chess.Color = chess.Color.fromWhite(fen.value.split(' ').lift(1).forall(_ != "b"))
-    def objective: String =
+    def objective: String = objectiveText.getOrElse:
       val side = color.fold("White", "Black")
       goal match
         case Goal.Win => s"$side to move and win."
         case Goal.Draw => s"$side to move and hold the draw."
         case Goal.Save => s"$side to move and save the game."
+    // page and card titles per goal (Product Direction: winning, drawn and losing positions)
+    def title: String = goal match
+      case Goal.Win => "Play this winning position"
+      case Goal.Draw => "Hold this drawn position"
+      case Goal.Save => "Save this losing position"
+    def kind: String = goal match
+      case Goal.Win => "Winning position"
+      case Goal.Draw => "Drawn position"
+      case Goal.Save => "Losing position"
+    def goalKey: String = goal match
+      case Goal.Win => "win"
+      case Goal.Draw => "draw"
+      case Goal.Save => "save"
     def board: Fen.Board = Fen.Board(fen.value.takeWhile(_ != ' '))
     // API positions: our practice page, played against the chess.college tablebase (ChessmenPracticeApi).
     // Built-in positions: the analysis board "practice with computer", Stockfish in the browser.
@@ -68,12 +82,18 @@ object ChessmenPractice:
       id = s"api-$id",
       name = (js \ "topic").asOpt[String].filter(_.nonEmpty).getOrElse("Endgame"),
       fen = Fen.Full(fen),
-      goal = Goal.Win,
+      goal = goalOf((js \ "goal").asOpt[String]),
       evaluation = (js \ "evaluation" \ "text").asOpt[String].getOrElse("Winning"),
       evaluationSource = "endgames collection", // not the API's technical source name
       difficulty = (js \ "difficulty").asOpt[Int],
-      apiId = id.some
+      apiId = id.some,
+      objectiveText = (js \ "objective").asOpt[String].filter(_.nonEmpty)
     )
+
+  private def goalOf(key: Option[String]): Goal = key match
+    case Some("draw") => Goal.Draw
+    case Some("save") => Goal.Save
+    case _ => Goal.Win
 
   def ofTheDay(date: java.time.LocalDate = java.time.LocalDate.now): Position =
     winning((date.toEpochDay % winning.size).toInt)

@@ -17,7 +17,10 @@ final class ChessmenPracticeApi(ws: StandaloneWSClient, endpoint: Option[String]
 
   def enabled = endpoint.isDefined
 
-  def random(exclude: Int): Fu[Option[JsObject]] = getPosition(s"action=random&exclude=$exclude")
+  /* goal: "win" (default), "draw" (hold a drawn position) or "save" (defend a lost one) */
+  def random(exclude: Int, goal: String = "win"): Fu[Option[JsObject]] =
+    val g = if goal == "draw" || goal == "save" then goal else "win"
+    getPosition(s"action=random&goal=$g&exclude=$exclude")
 
   def position(id: Int): Fu[Option[JsObject]] = getPosition(s"action=position&id=$id")
 
