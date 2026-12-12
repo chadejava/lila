@@ -24,6 +24,8 @@ sealed trait ThemeObject:
 object Theme extends ThemeObject:
 
   val all = List(
+    // chessmen: chess.men board first, so it is the default (was "brown")
+    Theme("chessmen", "svg/chessmen.svg", Featured.Yes),
     Theme("brown", "brown.png", Featured.Yes), // 52/1 poll votes [for]/[against]
     Theme("wood", "wood.jpg"), // 14/20
     Theme("wood2", "wood2.jpg"), // 7/26

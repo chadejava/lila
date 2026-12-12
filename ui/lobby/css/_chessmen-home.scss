@@ -43,10 +43,6 @@
   }
 
   @media (max-width: at-most($x-small)) {
-    &__title br {
-      display: none;
-    }
-
     &__sub {
       font-size: 16px;
     }
