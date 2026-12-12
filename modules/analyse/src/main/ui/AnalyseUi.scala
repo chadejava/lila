@@ -64,7 +64,7 @@ final class AnalyseUi(helpers: Helpers)(val endpoints: AnalyseEndpoints):
                   pov.game.variant.variantTrans()
                 ),
                 Variant.list.all
-                  .filter(FromPosition != _)
+                  .filter(v => v.standard || v.chess960) // chessmen: was FromPosition != _ (other variants unsupported)
                   .map: v =>
                     a(
                       dataIcon := iconByVariant(v),
