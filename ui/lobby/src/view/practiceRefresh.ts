@@ -19,9 +19,11 @@ export function startPracticeRefresh(): void {
   let loading = false;
 
   const paused = () => hovered || focused || loading || document.hidden;
+  // seconds only ("60s"), so it never reads like one hour; "⏸" while paused (pointer over the card)
   const show = () => {
-    timer.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-    timer.classList.toggle('cm-refresh--paused', hovered || focused);
+    const pausedNow = hovered || focused;
+    timer.textContent = `${pausedNow ? '⏸ ' : ''}${left}s`;
+    timer.classList.toggle('cm-refresh--paused', pausedNow);
   };
 
   card.addEventListener('mouseenter', () => ((hovered = true), show()));

@@ -206,8 +206,9 @@ object ChessmenUi:
             span(
               cls := "cm-refresh",
               attr("data-id") := id.toString,
-              title := "A new position every minute. Point at the card to pause."
-            )("1:00")
+              title := "A new position every 60 seconds. Point at the card to pause.",
+              aria("label") := "A new position every 60 seconds"
+            )("60s")
         ),
         h2(id := "cm-flagship-title")("Play this winning position"),
         p(cls := "cm-flagship__lead")("You have the advantage. Can you convert it into a win?"),
