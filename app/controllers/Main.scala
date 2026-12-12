@@ -33,6 +33,10 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
   def lag = Open:
     Ok.page(views.site.ui.lag)
 
+  // chessmen: browsers and iPhones ask for these at the site root; the files live in /assets
+  def favicon = Anon(MovedPermanently("/assets/favicon.ico"))
+  def appleTouchIcon = Anon(MovedPermanently("/assets/apple-touch-icon.png"))
+
   /* chessmen: practice page, played against the chess.men practice API (PRACTICE_API.md).
    * lila only forwards: the browser never calls the API, and lila holds no credential for it. */
   def practicePosition(id: Int) = Open:

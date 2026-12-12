@@ -67,7 +67,8 @@ object ChessmenUi:
     st.footer(cls := "cm-footer")(
       div(cls := "cm-footer__in")(
         div(cls := "cm-footer__brand")(
-          a(cls := "cm-footer__logo", href := "/")(logoIcon("cm-footer__icon"), wordmark(siteName)),
+          // the wordmark is one flex item: no gap between "chess" and ".men"
+          a(cls := "cm-footer__logo", href := "/")(logoIcon("cm-footer__icon"), span(wordmark(siteName))),
           p(
             "Powered by the open-source ",
             a(href := "https://github.com/lichess-org/lila", rel := "noopener")("Lichess project"),
