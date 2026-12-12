@@ -132,6 +132,8 @@ object Chessmen:
       case None => lila.log("chessmen").warn("No chessmen.alias-secret: player aliases change at restart")
     aiOn = config.getOptional[Boolean]("chessmen.ai-opponent").getOrElse(false)
     support = config.getOptional[String]("chessmen.support-url").filter(_.startsWith("https://"))
+    providerLogin = config.getOptional[Boolean]("chessmen.login.providers").getOrElse(false)
+    raynoeLogin = config.getOptional[String]("chessmen.login.raynoe-url").filter(_.startsWith("https://"))
     lila.log("chessmen").info(s"Hidden features: ${hidden.toList.sorted.mkString(", ")}")
     lila.log("chessmen").info(s"Computer opponent (fishnet): $aiOn")
     lila.log("chessmen").info(s"Anonymous players: ${lila.core.chessmen.anonymous}")
@@ -141,6 +143,14 @@ object Chessmen:
    * Config: chessmen.ai-opponent = true */
   @volatile private var aiOn = false
   def aiOpponent: Boolean = aiOn
+
+  /* Sign-in with Google, Lichess or Chess.com through Raynoe (docs/LOGIN_DESIGN.md in the lila-fork notes).
+   * chessmen.login.providers = true shows the chess.men sign-in page instead of the password form;
+   * chessmen.login.raynoe-url (Raynoe's start URL) turns its buttons on. Until then: under development. */
+  @volatile private var providerLogin = false
+  @volatile private var raynoeLogin: Option[String] = None
+  def providerLoginPage: Boolean = providerLogin
+  def raynoeLoginUrl: Option[String] = raynoeLogin
 
   /* "Support chess.men" payment link (PayPal), config chessmen.support-url = "https://..." */
   @volatile private var support: Option[String] = None

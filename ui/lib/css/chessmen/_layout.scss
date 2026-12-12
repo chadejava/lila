@@ -912,3 +912,101 @@ main.page-menu .page-menu__content h2 {
 .cm-footer__logo .cm-wordmark-tld {
   color: var(--cm-highlight);
 }
+
+/* ---------- sign-in page (Google, Lichess, Chess.com through Raynoe; no passwords) ---------- */
+
+.cm-login {
+  grid-area: main;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 32px 16px 0;
+  font-size: 16px;
+  line-height: 1.5;
+
+  &__card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  &__logo.cm-logo {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 12px;
+  }
+
+  &__title {
+    font-size: 28px;
+    font-weight: 600;
+    margin: 0 0 4px;
+  }
+
+  &__lead {
+    color: $c-font-dim;
+    margin: 0 0 24px;
+  }
+
+  &__buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 360px;
+  }
+
+  &__provider.button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  &__wip {
+    margin: 12px 0 0;
+  }
+
+  &__guest {
+    margin: 20px 0 0;
+    color: $c-font-dim;
+  }
+
+  &__faq {
+    margin-top: 32px;
+
+    h2 {
+      font-size: 20px;
+      font-weight: 600;
+      margin: 0 0 12px;
+    }
+  }
+
+  &__q {
+    border-top: 1px solid $c-border;
+
+    &:last-of-type {
+      border-bottom: 1px solid $c-border;
+    }
+
+    summary {
+      cursor: pointer;
+      padding: 14px 4px;
+      font-weight: 600;
+      list-style-position: inside;
+    }
+
+    p {
+      margin: 0 4px 16px;
+      color: $c-font-dim;
+    }
+  }
+
+  &__legal {
+    margin: 24px 0 0;
+    text-align: center;
+    font-size: 14px;
+    color: $c-font-dim;
+  }
+}

@@ -114,6 +114,7 @@ object ChessmenUi:
     "opponents" -> Wip("AI Playing Strength", java.time.Instant.parse("2026-12-12T12:05:00Z")),
     "ai" -> Wip("Play with Artificial Intelligence", java.time.Instant.parse("2026-12-12T12:05:00Z")),
     "support" -> Wip("Support chess.men payment link", java.time.Instant.parse("2026-12-12T13:20:00Z")),
+    "login" -> Wip("Sign-in with Google, Lichess and Chess.com", java.time.Instant.parse("2026-12-12T16:45:00Z")),
     "monthly" -> Wip("Monthly support (PayPal subscriptions)", java.time.Instant.parse("2026-12-12T13:20:00Z"))
   )
 
@@ -128,6 +129,79 @@ object ChessmenUi:
         span("Under development "),
         span(cls := "cm-countup", attr("data-since") := w.since.toString, title := s"Since ${w.since}")(
           countupText(w.since)
+        )
+      )
+
+  /* ---------- Sign-in page (docs/LOGIN_DESIGN.md): Google, Lichess, Chess.com through Raynoe ----------
+   * No passwords and no sign-up form. The buttons go to lila's start route (built with the Raynoe part);
+   * until then they are shown as under development. */
+  private val providers = List("google" -> "Google", "lichess" -> "Lichess", "chesscom" -> "Chess.com")
+
+  private val loginQuestions: List[(String, Frag)] = List(
+    "Why do you need my chess account?" -> frag(
+      "We use your playing strength to find you opponents of similar strength, and to choose practice ",
+      "positions and AI Players that suit you. We never show your chess account or its rating to anyone on ",
+      "chess.men. If you sign in with Google, we will ask you for your playing strength instead."
+    ),
+    "What do you receive from Google, Lichess or Chess.com?" -> frag(
+      "Your email address, to recognise you, and for Lichess and Chess.com your playing strength. Never your password."
+    ),
+    "Will you play or post on my Lichess or Chess.com account?" -> frag(
+      "No. chess.men only reads. It never plays, posts or changes anything on your account there."
+    ),
+    "Who sees my email address?" -> frag(
+      "Nobody on chess.men. Your opponents only see a random name for each game."
+    ),
+    "Why is there no chess.men password?" -> frag(
+      "So there is no password to forget or to steal. Google, Lichess or Chess.com protects your sign-in."
+    ),
+    "Can I sign in with another provider later?" -> frag(
+      "Yes. With the same email address you get the same chess.men account."
+    ),
+    "What is my username?" -> frag(
+      "chess.men gives you a number, for example 1001001001. You never have to choose a name, and other ",
+      "players never see it."
+    ),
+    "Do I need an account to play?" -> frag(
+      "No. You can play and practise as a guest. An account keeps your progress and lets us pair you by strength."
+    ),
+    "I use Chess.com. Anything to know?" -> frag(
+      "Please allow Chess.com to share your email address. Without it we cannot sign you in."
+    )
+  )
+
+  def loginPage(available: Boolean)(using Translate) =
+    Page("Sign in to chess.men"):
+      main(cls := "cm-login")(
+        div(cls := "cm-login__card cm-card")(
+          logoIcon("cm-login__logo"),
+          h1(cls := "cm-login__title")("Sign in to chess.men"),
+          p(cls := "cm-login__lead")("Use an account you already have. No new password."),
+          div(cls := "cm-login__buttons")(
+            providers.map: (key, name) =>
+              if available then
+                a(cls := s"button cm-login__provider cm-login__provider--$key", href := s"/auth/chessmen/start?provider=$key")(
+                  s"Continue with $name"
+                )
+              else
+                button(
+                  cls := s"button button-metal cm-login__provider cm-login__provider--$key",
+                  tpe := "button",
+                  st.disabled
+                )(s"Continue with $name")
+          ),
+          (!available).option(p(cls := "cm-login__wip")(underDevelopment("login"))),
+          p(cls := "cm-login__guest")("Or ", a(href := "/")("keep playing as a guest"), ".")
+        ),
+        st.section(cls := "cm-login__faq", aria.label := "Questions about signing in")(
+          h2("Questions"),
+          loginQuestions.map: (q, answer) =>
+            details(cls := "cm-login__q")(summary(q), p(answer))
+        ),
+        p(cls := "cm-login__legal")(
+          a(href := "/privacy")(trans.site.privacy()),
+          " · ",
+          a(href := "/terms-of-service")(trans.site.termsOfService())
         )
       )
 

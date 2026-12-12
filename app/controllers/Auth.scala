@@ -93,7 +93,13 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
         case None =>
           val prefillUsername = UserStrOrEmail(~switch.filter(_ != "1"))
           val form = api.loginFormFilled(prefillUsername)
-          Ok.page(views.auth.login(form))
+          // chessmen: sign-in with Google / Lichess / Chess.com (no passwords); the password form only with
+          // ?password=1 (test accounts on dev) while the provider sign-in is being built
+          val page =
+            if lila.web.Chessmen.providerLoginPage && get("password").isEmpty
+            then lila.web.ui.ChessmenUi.loginPage(lila.web.Chessmen.raynoeLoginUrl.isDefined)
+            else views.auth.login(form)
+          Ok.page(page)
             .map(_.withCanonical(routes.Auth.login))
             .map(env.security.lilaCookie.ensure)
 
