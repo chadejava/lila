@@ -1,0 +1,57 @@
+// chessmen: chess.men light palette (UX architect decision, 2026-12-12), replaces the upstream
+// light colours. Imported right after theme.light. Same layout and components as the dark theme.
+// Background #F5F7F8, surface #FFFFFF, secondary surface #E8EEF2, primary accent #277A62,
+// highlight surface #DDF1E8, text #182530, secondary text #526575, border #D4DDE4.
+// Contrast on #FFFFFF: text 15.6:1, secondary text 6.0:1, accent 5.2:1 (4.8:1 on the background).
+
+html.light {
+  --cm-bg: #f5f7f8;
+  --cm-card: #ffffff;
+  --cm-surface: #e8eef2;
+  --cm-accent: #277a62;
+  --cm-accent-fill: #277a62;
+  --cm-highlight: #277a62;
+  --cm-accent-surface: #ddf1e8;
+  --cm-text: #182530;
+  --cm-text-2: #526575;
+  --cm-border: #d4dde4;
+
+  --c-bg: #ffffff;
+  --c-bg-box: #ffffff;
+  --c-bg-high: #ffffff;
+  --c-page-input: #ffffff;
+  --c-bg-mid: #eef2f5;
+  --c-bg-low: #e8eef2;
+  --c-bg-popup: #ffffff;
+  --c-bg-page: #f5f7f8;
+  --c-bg-zebra: #f5f7f8;
+  --c-bg-zebra2: #e8eef2;
+  --c-bg-header-dropdown: #ffffff;
+  --c-bg-input: #ffffff;
+  --c-bg-variation: #eef2f5;
+  --c-body-gradient: #f5f7f8; // flat page background, no gradient
+  --c-font: #182530;
+  --c-header-dropdown: #182530;
+  --c-font-dim: #526575;
+  --c-font-dimmer: #5f7182;
+  --c-font-clear: #0f1a22;
+  --c-font-clearer: #000000;
+  --c-font-page: #526575;
+  --c-shade: #d4dde4;
+  --c-border: #d4dde4;
+  --c-border-page: #d4dde4;
+  --c-border-light: #b8c5cf;
+  --c-primary: #277a62;
+  --c-link: #277a62;
+  --c-link-dim: #277a62;
+  --c-link-clear: #2e8b70;
+  --c-link-hover: #1d5c4a;
+  --c-secondary: #277a62;
+  --c-dasher: #277a62;
+  --c-accent: #277a62;
+  --c-metal-top: #e8eef2;
+  --c-metal-bottom: #e8eef2;
+  --c-metal-top-hover: #dce5eb;
+  --c-metal-bottom-hover: #dce5eb;
+  --c-pool-button: #e8eef2;
+}

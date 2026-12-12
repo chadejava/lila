@@ -6,7 +6,6 @@
 $cm-header-height: 64px;
 $cm-header-height-mobile: 56px;
 $cm-content-max: 1100px;
-$cm-focus: 0 0 0 3px var(--cm-highlight);
 
 body {
   ---ui-roundness: 10px;
@@ -213,7 +212,7 @@ html:not(.transp) body {
         color: #fff;
 
         &:hover {
-          background: var(--cm-accent);
+          background: hsl(from var(--cm-accent-fill) h s calc(l - 4));
         }
       }
     }

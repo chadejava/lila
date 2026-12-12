@@ -14,7 +14,7 @@ $site-header-margin-extra: 1.3em;
 $site-header-outer-height: calc($site-header-height + $site-header-margin + var(---sticky-gap));
 $main-margin: var(---main-margin);
 $main-max-width: 1300px;
-$topnav-visible: 1020px; // where topnav menu & WWWWWWWWWWWWWWWWWWWW both fit at 100%
+$topnav-visible: 720px; // chessmen: was 1020px, the chess.men menu is short (UX decision 5)
 
 $xxx-small: 400px;
 $xx-small: 500px;

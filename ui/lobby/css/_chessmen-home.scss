@@ -148,16 +148,17 @@
 
   &:hover:not(:disabled) {
     border-color: var(--cm-accent);
-    background: color-mix(in srgb, var(--cm-accent) 12%, var(--c-bg-low));
+    background: color-mix(in srgb, var(--cm-accent-surface) 60%, var(--c-bg-low));
   }
 
   &.active {
     border-color: var(--cm-highlight);
-    background: color-mix(in srgb, var(--cm-accent) 18%, var(--c-bg-low));
+    background: var(--cm-accent-surface);
   }
 
-  &.dim {
-    opacity: 0.55;
+  // other presets while waiting: only the icon fades, text keeps AA contrast
+  &.dim .cm-icon-wrap {
+    opacity: 0.45;
   }
 
   &:disabled {
@@ -324,7 +325,7 @@
   width: 48px;
   height: 48px;
   border-radius: var(--cm-radius);
-  background: color-mix(in srgb, var(--cm-accent) 16%, transparent);
+  background: var(--cm-accent-surface);
   color: var(--cm-highlight);
 
   .cm-icon {

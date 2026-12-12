@@ -31,7 +31,10 @@
   --cm-accent: #2e8b70;
   // slightly darker accent for filled buttons with white text: 5.2:1 (#2E8B70 gives 4.2:1, below WCAG AA)
   --cm-accent-fill: #277a62;
+  // accent for foreground use: icons, focus outline, active borders (light theme: #277A62)
   --cm-highlight: #65c6a4;
+  // tinted surface behind accent icons and the active preset (light theme: #DDF1E8)
+  --cm-accent-surface: color-mix(in srgb, #2e8b70 18%, transparent);
   --cm-text: #f1f5f9;
   --cm-text-2: #94a3b8;
   --cm-border: #334155;
