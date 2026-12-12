@@ -1,0 +1,69 @@
+// chessmen: "Winning position of the day" card on the home page (ChessmenUi.practiceFlagship).
+// A one-minute countdown, then a new position from lila (/position/random), shown in place.
+// Paused while the pointer is over the card or the keyboard focus is in it: the player may be thinking.
+
+import { initMiniBoard } from 'lib/view';
+import * as xhr from 'lib/xhr';
+
+const period = 60;
+
+export function startPracticeRefresh(): void {
+  const card = document.querySelector<HTMLElement>('.cm-flagship');
+  const timer = card?.querySelector<HTMLElement>('.cm-refresh');
+  if (!card || !timer) return;
+
+  let id = timer.dataset.id || '0';
+  let left = period;
+  let hovered = false;
+  let focused = false;
+  let loading = false;
+
+  const paused = () => hovered || focused || loading || document.hidden;
+  const show = () => {
+    timer.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    timer.classList.toggle('cm-refresh--paused', hovered || focused);
+  };
+
+  card.addEventListener('mouseenter', () => ((hovered = true), show()));
+  card.addEventListener('mouseleave', () => ((hovered = false), show()));
+  card.addEventListener('focusin', () => ((focused = true), show()));
+  card.addEventListener('focusout', () => ((focused = card.contains(document.activeElement)), show()));
+
+  setInterval(() => {
+    if (paused()) return;
+    left--;
+    if (left <= 0) load();
+    show();
+  }, 1000);
+
+  async function load() {
+    loading = true;
+    try {
+      const { position } = await xhr.json(`/position/random?exclude=${id}`);
+      if (position?.fen) render(position);
+    } catch {
+      // the API is resting: keep the current position and try again next minute
+    }
+    left = period;
+    loading = false;
+    show();
+  }
+
+  function render(p: { id: number; fen: string; sideToMove: string; topic?: string; objective?: string }) {
+    id = String(p.id);
+    const url = `/position/${p.id}`;
+    card!.querySelectorAll<HTMLAnchorElement>('a[href^="/position/"]').forEach(a => (a.href = url));
+    const goal = card!.querySelector('.cm-flagship__goal');
+    if (goal && p.objective) goal.textContent = p.objective;
+    const name = card!.querySelector('.cm-flagship__name');
+    if (name) name.textContent = p.topic || 'Endgame';
+    const old = card!.querySelector<HTMLElement>('.cm-flagship__board .mini-board');
+    if (old) {
+      const board = document.createElement('div');
+      board.className = 'mini-board cg-wrap is2d';
+      board.setAttribute('data-state', `${p.fen.split(' ')[0]},${p.sideToMove === 'black' ? 'black' : 'white'},`);
+      old.replaceWith(board);
+      initMiniBoard(board);
+    }
+  }
+}

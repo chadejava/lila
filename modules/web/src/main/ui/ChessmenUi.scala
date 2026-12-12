@@ -184,10 +184,23 @@ object ChessmenUi:
         chessgroundMini(pos.board, pos.color)(div)
       ),
       div(cls := "cm-flagship__body")(
-        p(cls := "cm-eyebrow")("Winning position of the day"),
+        p(cls := "cm-eyebrow")(
+          "Winning position of the day",
+          // a new position every minute (ui/lobby/src/view/practiceRefresh.ts); paused while the card is hovered
+          pos.apiId.map: id =>
+            span(
+              cls := "cm-refresh",
+              attr("data-id") := id.toString,
+              title := "A new position every minute. Point at the card to pause."
+            )("1:00")
+        ),
         h2(id := "cm-flagship-title")("Play this winning position"),
         p(cls := "cm-flagship__lead")("You have the advantage. Can you convert it into a win?"),
-        p(cls := "cm-flagship__objective")(strong(pos.objective), " ", span(pos.name)),
+        p(cls := "cm-flagship__objective")(
+          strong(cls := "cm-flagship__goal")(pos.objective),
+          " ",
+          span(cls := "cm-flagship__name")(pos.name)
+        ),
         dl(cls := "cm-measures")(
           div(
             dt("Starting evaluation"),

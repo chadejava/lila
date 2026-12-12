@@ -49,6 +49,13 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
       .map:
         _.flatMap(js => (js \ "id").asOpt[Int]).fold(Redirect("/#practice"))(id => Redirect(s"/position/$id"))
 
+  // home card refresh: another random position as JSON (the browser never calls the API itself)
+  def practiceRandom(exclude: Int) = Anon:
+    env.web.chessmenPractice
+      .random(exclude)
+      .map:
+        _.fold(NotFound(jsonError("No position.")))(js => Ok(Json.obj("position" -> js)))
+
   def practiceMove = AnonBodyOf(parse.tolerantText): body =>
     if body.length > 8000 then BadRequest(jsonError("Too many moves."))
     else

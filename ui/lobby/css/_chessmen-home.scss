@@ -584,3 +584,24 @@
     }
   }
 }
+
+/* "Winning position of the day": one-minute countdown (paused while the card is hovered) */
+.cm-refresh {
+  display: inline-block;
+  margin-inline-start: 10px;
+  padding: 1px 8px;
+  border: 1px solid $c-border;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+  color: $c-font-dim;
+  vertical-align: middle;
+
+  &--paused {
+    color: var(--cm-highlight);
+    border-color: var(--cm-highlight);
+  }
+}

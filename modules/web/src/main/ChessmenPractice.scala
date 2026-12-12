@@ -42,10 +42,11 @@ object ChessmenPractice:
     // Built-in positions: the analysis board "practice with computer", Stockfish in the browser.
     def playUrl: String = apiId.fold(s"/analysis/${fen.value.replace(" ", "_")}#practice")(id => s"/position/$id")
     def aiPlayer: String =
-      if apiId.isDefined then "chess.college tablebase, perfect play" else "Stockfish engine, casual or strong"
+      // wording (Chacha 2026-12-12): never name chess.college or the tablebase, say "endgames collection"
+      if apiId.isDefined then "Perfect endgame play" else "Stockfish engine, casual or strong"
 
   private def win(id: String, name: String, fen: String) =
-    Position(id, name, Fen.Full(fen), Goal.Win, "Winning", "endgame tablebase", None)
+    Position(id, name, Fen.Full(fen), Goal.Win, "Winning", "endgames collection", None)
 
   val winning: Vector[Position] = Vector(
     win("lucena", "Rook and pawn: the Lucena position", "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1"),
@@ -69,7 +70,7 @@ object ChessmenPractice:
       fen = Fen.Full(fen),
       goal = Goal.Win,
       evaluation = (js \ "evaluation" \ "text").asOpt[String].getOrElse("Winning"),
-      evaluationSource = (js \ "evaluation" \ "source").asOpt[String].getOrElse("endgame tablebase"),
+      evaluationSource = "endgames collection", // not the API's technical source name
       difficulty = (js \ "difficulty").asOpt[Int],
       apiId = id.some
     )
