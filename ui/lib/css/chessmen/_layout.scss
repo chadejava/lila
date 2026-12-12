@@ -849,3 +849,37 @@ main.page-menu .page-menu__content h2 {
     color: $c-font-dim;
   }
 }
+
+// promotion choice on the practice page (queen, rook, bishop, knight on the promotion file)
+.cm-promotion {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: rgb(0 0 0 / 0.45);
+  cursor: pointer;
+
+  &__choice {
+    position: absolute;
+    width: 12.5%;
+    height: 12.5%;
+    padding: 0;
+    border: 2px solid var(--cm-border);
+    border-radius: 50%;
+    background: #f1f5f9;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background: #ddf1e8;
+      border-color: var(--cm-accent);
+    }
+
+    piece {
+      position: absolute;
+      inset: 6%;
+      width: 88%;
+      height: 88%;
+      background-size: cover;
+    }
+  }
+}

@@ -94,7 +94,58 @@ export function initModule(opts: PracticeOpts): void {
     if (busy || finished) return;
     const piece = cg.state.pieces.get(dest);
     const promotes = piece?.role === 'pawn' && (dest[1] === '8' || dest[1] === '1');
-    const uci = orig + dest + (promotes ? 'q' : ''); // promotion: always a queen
+    // promotion: the player always chooses (a queen can stalemate; a rook or knight may be the win)
+    const promo = promotes ? await choosePromotion(dest) : '';
+    if (promo === undefined) return sync(); // cancelled: the pawn goes back
+    await send(orig + dest + promo);
+  }
+
+  // queen, rook, bishop, knight over the board, on the promotion square's file; Escape or a click outside cancels
+  function choosePromotion(dest: Key): Promise<string | undefined> {
+    return new Promise(resolve => {
+      const roles: [string, string, string][] = [
+        ['q', 'queen', 'Queen'],
+        ['r', 'rook', 'Rook'],
+        ['b', 'bishop', 'Bishop'],
+        ['n', 'knight', 'Knight'],
+      ];
+      const file = dest.charCodeAt(0) - 97;
+      const col = player === 'white' ? file : 7 - file;
+      const box = document.createElement('div');
+      box.className = 'cm-promotion';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-label', 'Choose the promotion piece');
+      const done = (letter: string | undefined) => {
+        box.remove();
+        document.removeEventListener('keydown', onKey);
+        resolve(letter);
+      };
+      const onKey = (e: KeyboardEvent) => e.key === 'Escape' && done(undefined);
+      roles.forEach(([letter, role, label], i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cm-promotion__choice';
+        btn.style.left = `${col * 12.5}%`;
+        btn.style.top = `${i * 12.5}%`;
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
+        const pc = document.createElement('piece');
+        pc.className = `${role} ${player}`;
+        btn.appendChild(pc);
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          done(letter);
+        });
+        box.appendChild(btn);
+      });
+      box.addEventListener('click', () => done(undefined));
+      document.addEventListener('keydown', onKey);
+      boardEl.appendChild(box);
+      (box.querySelector('button') as HTMLButtonElement).focus();
+    });
+  }
+
+  async function send(uci: string) {
     const before = { pos: pos.clone(), sans: [...sans] };
     const last = play(uci);
     if (!last) return sync();
