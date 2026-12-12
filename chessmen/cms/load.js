@@ -8,6 +8,7 @@ const pages = [
   { key: 'about', title: 'About chess.men', file: 'about.md' },
   { key: 'privacy', title: 'Privacy Policy', file: 'privacy.md' },
   { key: 'source', title: 'Source code', file: 'source.md' },
+  { key: 'tos', title: 'Terms of Service', file: 'tos.md' },
 ];
 
 const dir = path.join(process.cwd(), 'chessmen', 'cms');
