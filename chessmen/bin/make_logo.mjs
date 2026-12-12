@@ -67,14 +67,27 @@ const page = (svgText, w, h) =>
   svgText.replace('<svg ', `<svg width="${w}" height="${h}" `) +
   `</div></body></html>`;
 
+// Chacha's favicon set (chessmen/logo/favicon, 2026-12-12): deep emerald icon on transparent. Its files are
+// copied as they are; the other sizes lila uses are rendered in the same style.
+const FAV = resolve('chessmen/logo/favicon');
+const copy = (from, to) => {
+  writeFileSync(to, readFileSync(join(FAV, from)));
+  console.log('copied', from, '->', to);
+};
+copy('favicon-32x32.png', join(OUT, 'lichess-favicon-32.png'));
+copy('android-chrome-192x192.png', join(OUT, 'lichess-favicon-192.png'));
+copy('android-chrome-512x512.png', join(OUT, 'lichess-favicon-512.png'));
+copy('apple-touch-icon.png', join(PUB, 'apple-touch-icon.png'));
+copy('favicon.ico', join(PUB, 'favicon.ico'));
+const plain = (fg, px) => page(svg(`<g transform="translate(-8 -8) scale(1.16)">${icon(fg)}</g>`), px, px);
+
 const jobs = [];
-for (const px of [32, 64, 128, 192, 256, 512, 1024])
-  jobs.push({ out: join(OUT, `lichess-favicon-${px}.png`), html: page(tile(NAVY, SOFT), px, px), w: px, h: px });
+for (const px of [64, 128, 256, 1024])
+  jobs.push({ out: join(OUT, `lichess-favicon-${px}.png`), html: plain(DEEP, px), w: px, h: px });
 jobs.push({ out: join(OUT, 'lichess-favicon-32-invert.png'), html: page(tile('#ffffff', DEEP), 32, 32), w: 32, h: 32 });
 jobs.push({ out: join(OUT, 'lichess-mono-128.png'), html: page(svg(icon('#000')), 128, 128), w: 128, h: 128 });
 jobs.push({ out: join(OUT, 'lichess-tile-wide.png'), html: wordmark(460, 340), w: 460, h: 340 });
-jobs.push({ out: join(PUB, 'apple-touch-icon.png'), html: page(tile(NAVY, SOFT, 0), 180, 180), w: 180, h: 180 });
-const ico = [16, 32, 48].map(px => ({ px, html: page(tile(NAVY, SOFT), px, px) }));
+const ico = []; // favicon.ico comes from Chacha's set
 
 const tmp = mkdtempSync(join(tmpdir(), 'cmlogo-'));
 const port = 9500 + Math.floor(Math.random() * 300);
@@ -121,7 +134,7 @@ for (const j of jobs) {
   console.log('wrote', j.out);
 }
 
-// favicon.ico: PNG images inside an ICO container (16, 32, 48)
+// favicon.ico: PNG images inside an ICO container (only when a size list is given above)
 const pngs = [];
 for (const i of ico) pngs.push({ px: i.px, data: await render(i.html, i.px, i.px) });
 const header = Buffer.alloc(6 + 16 * pngs.length);
@@ -139,8 +152,10 @@ pngs.forEach((p, i) => {
   header.writeUInt32LE(offset, e + 12);
   offset += p.data.length;
 });
-writeFileSync(join(PUB, 'favicon.ico'), Buffer.concat([header, ...pngs.map(p => p.data)]));
-console.log('wrote', join(PUB, 'favicon.ico'));
+if (pngs.length) {
+  writeFileSync(join(PUB, 'favicon.ico'), Buffer.concat([header, ...pngs.map(p => p.data)]));
+  console.log('wrote', join(PUB, 'favicon.ico'));
+}
 
 ws.close();
 chrome.kill();
