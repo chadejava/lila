@@ -8,7 +8,9 @@ final class SoundSet private (val key: String, val name: String):
 
 object SoundSet:
 
-  val default = new SoundSet("standard", "Standard")
+  // chessmen: default is SFX (AGPL). "standard" has no free license in COPYING.md and is not offered;
+  // saved "standard" preferences fall back to this default.
+  val default = new SoundSet("sfx", "SFX")
   val silent = new SoundSet("silent", "Silent")
   val speech = new SoundSet("speech", "Speech")
 
@@ -17,7 +19,6 @@ object SoundSet:
     default,
     new SoundSet("piano", "Piano"),
     new SoundSet("nes", "NES"),
-    new SoundSet("sfx", "SFX"),
     new SoundSet("futuristic", "Futuristic"),
     // chessmen: lisp (CC BY-NC-SA) and thud, woodland, robot, music (no free license in COPYING.md) removed
     speech

@@ -67,7 +67,7 @@ export default new (class implements SoundI {
     let dir = this.theme;
     if (this.theme === 'music' || this.isSpeech()) {
       if (['move', 'capture', 'check', 'checkmate'].includes(name)) return undefined;
-      dir = 'standard';
+      dir = 'sfx'; // chessmen: was 'standard' (no free license)
     }
     return this.url(`${dir}/${name[0].toUpperCase() + name.slice(1)}.mp3`);
   }

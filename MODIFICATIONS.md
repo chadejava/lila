@@ -18,3 +18,4 @@ Third-party assets keep their own licenses (see `COPYING.md`).
 | 2026-12-11 | Removed piece sets, a board and sound sets that are non-commercial or have no clear license from the selectable lists (the files are still in `public/` but no longer offered) | `modules/pref/src/main/PieceSet.scala`, `Theme.scala`, `SoundSet.scala` |
 | 2026-12-11 | Source code links ("/source" page) point to this fork and its `chessmen` branch | `modules/web/src/main/ui/SitePages.scala`, `ui/bits/src/bits.ts` |
 | 2026-12-11 | Added this file and the content of the "/source" page | `MODIFICATIONS.md`, `chessmen/cms/` |
+| 2026-12-11 | Default sound set is SFX; "standard" (no free license) is no longer offered | `modules/pref/src/main/SoundSet.scala`, `ui/site/src/sound.ts` |
