@@ -19,6 +19,7 @@ final class Env(
 )(using mode: play.api.Mode, scheduler: Scheduler)(using Executor):
 
   val config = WebConfig.loadFrom(appConfig)
+  Chessmen.load(appConfig) // chessmen: hidden features
   export config.pagerDuty as pagerDutyConfig
   export net.baseUrl
 

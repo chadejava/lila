@@ -6,6 +6,7 @@ import lila.app.UiEnv.{ *, given }
 import lila.app.mashup.Preload.Homepage
 import lila.core.perf.UserWithPerfs
 import lila.web.ui.lobby
+import lila.web.Chessmen.shown // chessmen: blocks of hidden features are left out
 
 def home(homepage: Homepage)(using ctx: Context) =
   import homepage.*
@@ -32,8 +33,9 @@ def home(homepage: Homepage)(using ctx: Context) =
       )
     ):
       given Option[UserWithPerfs] = homepage.me
-      val donateLink = lobby.donateLink
-      val swagLink = lila.recap.Recap.promotedYear.fold(lobby.swagLink)(lobby.recapLink)
+      val donateLink = shown("lichess").option(lobby.donateLink)
+      val swagLink =
+        shown("lichess").option(lila.recap.Recap.promotedYear.fold(lobby.swagLink)(lobby.recapLink))
       main(
         cls := List(
           "lobby" -> true,
@@ -42,14 +44,14 @@ def home(homepage: Homepage)(using ctx: Context) =
       )(
         div(cls := "lobby__side")(
           ctx.blind.option(h2(trans.nvui.featuredEvents())),
-          ctx.kid.no.option(views.streamer.bits.liveStreams(streams)),
+          (ctx.kid.no && shown("community")).option(views.streamer.bits.liveStreams(streams)),
           div(cls := "lobby__spotlights"):
-            val eventTags = events.map(views.event.spotlight)
-            val relayTags = views.relay.ui.spotlight(relays)
+            val eventTags = if shown("community") then events.map(views.event.spotlight) else Nil
+            val relayTags = if shown("broadcasts") then views.relay.ui.spotlight(relays) else Nil
             frag(
               eventTags,
               relayTags,
-              ctx.noBot.option:
+              (ctx.noBot && shown("tournaments")).option:
                 val nbManual = eventTags.size + relayTags.size
                 val simulBBB = simuls.find(isFeaturable(_) && nbManual < 4)
                 val nbForced = nbManual + simulBBB.size.toInt
@@ -63,8 +65,8 @@ def home(homepage: Homepage)(using ctx: Context) =
                 )
             )
           ,
-          views.clas.ui.lobby(classes),
-          if userTimeline.nonEmpty then views.timeline.lobby(userTimeline)
+          shown("community").option(views.clas.ui.lobby(classes)),
+          if userTimeline.nonEmpty && shown("players") then views.timeline.lobby(userTimeline)
           else lobby.about(siteName)
         ),
         currentGame
@@ -80,17 +82,19 @@ def home(homepage: Homepage)(using ctx: Context) =
         div(cls := "lobby__support")(donateLink, swagLink),
         div(cls := "lobby__tv")(
           donateLink,
-          featured.map(g => views.game.mini(Pov.naturalOrientation(g), tv = true))
+          featured.filter(_ => shown("watch")).map(g => views.game.mini(Pov.naturalOrientation(g), tv = true))
         ),
         div(cls := "lobby__puzzle")(
           swagLink,
-          puzzle.map(p => views.puzzle.bits.dailyLink(p)())
+          puzzle.filter(_ => shown("puzzles")).map(p => views.puzzle.bits.dailyLink(p)())
         ),
-        views.ublog.ui.homeCarousel(ublogPosts),
-        views.feed.lobbyUpdates(lastUpdates),
-        lobby.toursAndSimuls(
-          views.tournament.ui.enterable(tours),
-          simuls.nonEmpty.option(views.simul.ui.allCreated(simuls, withName = false))
-        ),
+        shown("community").option(views.ublog.ui.homeCarousel(ublogPosts)),
+        shown("community").option(views.feed.lobbyUpdates(lastUpdates)),
+        shown("tournaments").option:
+          lobby.toursAndSimuls(
+            views.tournament.ui.enterable(tours),
+            simuls.nonEmpty.option(views.simul.ui.allCreated(simuls, withName = false))
+          )
+        ,
         lobby.aboutLinks(siteName)
       )

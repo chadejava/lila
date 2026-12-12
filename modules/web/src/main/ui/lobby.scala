@@ -31,14 +31,23 @@ object lobby:
     div(cls := "lobby__about")(
       ctx.blind.option(h2(trans.site.about())),
       a(href := "/about")(trans.site.aboutX(siteName)),
-      a(href := "/faq")(trans.faq.faqAbbreviation()),
-      a(href := "/contact")(trans.contact.contact()),
-      a(href := "/app")(trans.site.mobileApp()),
+      // chessmen: Lichess FAQ, contact, app, ads and social links only when "lichess" is not hidden
+      lila.web.Chessmen.shown("lichess").option(
+        frag(
+          a(href := "/faq")(trans.faq.faqAbbreviation()),
+          a(href := "/contact")(trans.contact.contact()),
+          a(href := "/app")(trans.site.mobileApp())
+        )
+      ),
       a(href := "/terms-of-service")(trans.site.termsOfService()),
       a(href := "/privacy")(trans.site.privacy()),
       a(href := "/source")(trans.site.sourceCode()),
-      a(href := "/ads")(trans.site.blockAds()),
-      lila.web.ui.bits.connectLinks
+      lila.web.Chessmen.shown("lichess").option(
+        frag(
+          a(href := "/ads")(trans.site.blockAds()),
+          lila.web.ui.bits.connectLinks
+        )
+      )
     )
 
   val app = div(cls := "lobby__app")(

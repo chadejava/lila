@@ -18,7 +18,10 @@ def player(
     bookmarked: Boolean
 )(using ctx: Context) =
 
+  // chessmen: no chat between players when "chat" is hidden
+  val withChat = lila.web.Chessmen.shown("chat")
   val chatJson = chatOption
+    .filter(_ => withChat)
     .map(_.either)
     .map:
       case Left(c) =>
@@ -64,7 +67,7 @@ def player(
       main(cls := "round")(
         st.aside(cls := "round__side")(
           side(pov, data, tour.map(_.tourAndTeamVs), simul, bookmarked = bookmarked),
-          chatOption.map(_ => views.chat.frag)
+          chatOption.filter(_ => withChat).map(_ => views.chat.frag)
         ),
         ui.roundAppPreload(pov),
         div(cls := "round__underboard")(

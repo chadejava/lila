@@ -23,6 +23,7 @@ final class HttpFilter(
     else
       val startTime = nowMillis
       redirectWrongDomain(req)
+        .orElse(hiddenFeature(req)) // chessmen
         .map(fuccess)
         .getOrElse:
           val lilaReq = toLilaReq(using req)
@@ -102,6 +103,15 @@ final class HttpFilter(
   private def serveAssets(res: Fu[Result]) =
     res.dmap:
       _.withHeaders(assetsHeaders*)
+
+  // chessmen: URLs of hidden features (see Chessmen.scala). Pages go to the home page, the rest gets 404.
+  private def hiddenFeature(req: Req): Option[Result] =
+    Chessmen
+      .isHiddenPath(req.path)
+      .option:
+        if req.method == "GET" && !req.path.startsWith("/api/") && HTTPRequest.isRedirectable(using req)
+        then Results.Redirect("/")
+        else Results.NotFound("Not found")
 
   private def redirectWrongDomain(req: Req): Option[Result] = {
     req.host != net.domain.value &&
