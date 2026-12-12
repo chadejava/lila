@@ -250,7 +250,9 @@ html:not(.transp) body {
 
       div {
         top: calc(100% + 4px);
-        min-width: 14rem;
+        min-width: 16rem;
+        width: max-content;
+        white-space: nowrap;
         padding: 6px;
         border: 1px solid $c-border;
         border-radius: var(--cm-radius);
