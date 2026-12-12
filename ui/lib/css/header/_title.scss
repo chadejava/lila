@@ -59,9 +59,7 @@
       display: block;
     }
 
-    .site-icon {
-      display: none;
-    }
+    // chessmen: keep showing our logo next to the name (upstream hides the icon here)
   }
 
   @media (min-width: at-least($xx-large)) {
