@@ -1,7 +1,6 @@
 import { type VNode } from 'snabbdom';
 
-import { licon } from 'lib/licon';
-import { a, button, div, form, span } from 'lib/view';
+import { button, div, form, span } from 'lib/view';
 
 import { PaneCtrl } from './interfaces';
 import { header } from './util';
@@ -38,11 +37,7 @@ export class LangsCtrl extends PaneCtrl {
           ),
         ),
       ),
-      a('https://crowdin.com/project/lichess')(
-        '.help.text',
-        { 'data-icon': licon.Heart },
-        'Help translate Lichess',
-      ),
+      // chessmen: no "Help translate Lichess" link (Lichess brand, and it leads to the Lichess translation project)
     ]);
 
   private get data() {
