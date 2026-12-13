@@ -41,7 +41,7 @@ Kami berupaya hanya mengumpulkan informasi yang diperlukan untuk mengoperasikan,
 
 Chess.men dapat memungkinkan Anda masuk menggunakan layanan pihak ketiga yang didukung, termasuk Chess.com, Lichess, dan Google.
 
-Saat Anda mengizinkan sebuah otentikasi, kami dapat menerima informasi akun dan data lain yang diizinkan oleh otorisasi Anda.
+Saat Anda mengizinkan sebuah autentikasi, kami dapat menerima informasi akun dan data lain yang diizinkan oleh otorisasi Anda.
 
 Informasi ini dapat digunakan untuk mengautentikasi akun Anda, memperkirakan kekuatan bermain Anda, menyesuaikan pengalaman latihan Anda, dan meningkatkan pencarian lawan.
 

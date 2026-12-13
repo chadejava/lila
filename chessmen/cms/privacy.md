@@ -85,7 +85,7 @@ Disabling certain cookies or browser storage may affect your ability to use the 
 
 ## 8. Information sharing
 
-We do not intend to make your personal information available to other players as part of anonymous gameplay.
+We do not make your personal information available to other players as part of anonymous gameplay.
 
 Information may be processed by service providers necessary to operate the platform, including hosting, authentication, infrastructure, and security services.
 
