@@ -363,6 +363,8 @@ object ChessmenUi:
    * which forwards them to the API. Visitors play it out: no hints, no evaluation during the game. */
   def practicePage(pos: lila.web.ChessmenPractice.Position, apiPosition: JsObject)(using Translate) =
     Page(pos.title)
+      // chessmen: engine positions run Stockfish (WebAssembly) in the browser
+      .csp(csp => if pos.engine.isDefined then csp.withWebAssembly else csp)
       .js(
         PageModule(
           "bits.chessmenPractice",
