@@ -138,6 +138,10 @@ object Chessmen:
       config.getOptional[String]("chessmen.login.key-id"),
       config.getOptional[String]("chessmen.login.public-key")
     )
+    ChessmenServerApi.load(
+      config.getOptional[String]("chessmen.server-api.key-id"),
+      config.getOptional[String]("chessmen.server-api.public-key")
+    )
     lila.log("chessmen").info(s"Hidden features: ${hidden.toList.sorted.mkString(", ")}")
     lila.log("chessmen").info(s"Computer opponent (fishnet): $aiOn")
     lila.log("chessmen").info(s"Anonymous players: ${lila.core.chessmen.anonymous}")

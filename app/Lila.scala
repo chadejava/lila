@@ -138,6 +138,7 @@ final class LilaComponents(
   lazy val lobby: Lobby = wire[Lobby]
   lazy val jsBot: JsBot = wire[JsBot]
   lazy val main: Main = wire[Main]
+  lazy val chessmenApi: ChessmenApi = wire[ChessmenApi] // chessmen
   lazy val msg: Msg = wire[Msg]
   lazy val mod: Mod = wire[Mod]
   lazy val gameMod: GameMod = wire[GameMod]

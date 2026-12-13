@@ -930,6 +930,9 @@ GET   /favicon.ico                     controllers.Main.favicon
 GET   /auth/chessmen/start             controllers.Auth.chessmenStart(provider: String)
 GET   /auth/chessmen/callback          controllers.Auth.chessmenCallback
 GET   /apple-touch-icon.png            controllers.Main.appleTouchIcon
+# chessmen: server API for Chess Stream (signed requests, docs/COACHING_DESIGN.md §4)
+GET   /api/chessmen/ping               controllers.ChessmenApi.ping
+POST  /api/chessmen/ping               controllers.ChessmenApi.ping
 GET   /position/next                   controllers.Main.practiceNext(exclude: Int ?= 0, goal: String ?= "win")
 GET   /position/random                 controllers.Main.practiceRandom(exclude: Int ?= 0, goal: String ?= "win")
 POST  /position/move                   controllers.Main.practiceMove
