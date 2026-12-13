@@ -155,6 +155,9 @@ export default function () {
       loadCss({ key: 'dasher' });
       load();
     });
+    // chessmen: the settings button of the chess.men site links here with #settings: open the settings menu
+    if (location.hash === '#settings')
+      setTimeout(() => document.querySelector<HTMLElement>('#top .dasher .toggle')?.click(), 300);
   }
 
   {

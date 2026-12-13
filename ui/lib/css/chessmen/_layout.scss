@@ -250,7 +250,7 @@ html:not(.transp) body {
 
       div {
         top: calc(100% + 4px);
-        min-width: 16rem;
+        min-width: 224px; // px, not rem: lila's rem follows the window width; same as the chess.men site
         width: max-content;
         white-space: nowrap;
         padding: 6px;
@@ -929,6 +929,19 @@ main.page-menu .page-menu__content h2 {
   .cm-wordmark-tld,
   &:hover .cm-wordmark-tld {
     color: var(--cm-highlight);
+  }
+}
+
+// The same page frame as the chess.men C# site, so the header does not shift between the two sites
+// (docs/NAVIGATION.md): always a scrollbar, 8px wide (lila's 0.5rem follows the window width).
+html {
+  overflow-y: scroll;
+}
+
+@supports not (-moz-appearance: none) {
+  ::-webkit-scrollbar,
+  ::-webkit-scrollbar-corner {
+    width: 8px;
   }
 }
 
