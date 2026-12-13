@@ -21,6 +21,7 @@ const translations = {
     privacy: 'Kebijakan Privasi', // approved by Chacha 2026-12-12
     tos: 'Ketentuan Layanan', // approved by Chacha 2026-12-12
     support: 'Dukung chess.men', // approved by Chacha 2026-12-12
+    source: 'Kode Sumber', // approved by Chacha 2026-12-12
   },
 };
 
