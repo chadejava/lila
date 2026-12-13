@@ -94,7 +94,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                 computer = Settings.UserSelection.Everyone,
                 explorer = Settings.UserSelection.Everyone,
                 cloneable = Settings.UserSelection.Nobody,
-                shareable = Settings.UserSelection.Contributor,
+                shareable = Settings.UserSelection.Member, // students may keep the lesson PGN
                 chat = Settings.UserSelection.Nobody,
                 sticky = true.some,
                 description = false.some

@@ -360,6 +360,7 @@ function sideTrailerNodes(study: StudyCtrl): LooseVNodes {
         max: () => window.innerHeight,
         initialMaxHeight: () => window.innerHeight / 3,
       }),
-    hl('div.chat__members.none', { hook: onInsert(watchers) }),
+    // chessmen: no viewer list in coaching lessons (it shows account names and profile links)
+    !study.data.chessmenNames && hl('div.chat__members.none', { hook: onInsert(watchers) }),
   ];
 }
