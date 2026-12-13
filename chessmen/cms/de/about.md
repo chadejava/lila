@@ -53,3 +53,9 @@ Wir glauben, dass es beim Schach um das Spiel gehen sollte, nicht um Ihre Identi
 Wir setzen Künstliche Intelligenz nicht ein, um zu beweisen, wie stark Maschinen sein können, sondern um Menschen zu helfen, stärker zu werden.
 
 Trainieren Sie Ihren Kopf, nicht Ihre Engine.
+
+## Über unser Logo
+
+![Das chess.men-Logo]({{base_url}}/assets/images/chessmen/logo-about.svg)
+
+Vier Schachbrettfelder mit einer einzigen Spielfigur. Kein Gegner, keine Identität, nur die Stellung vor Ihnen.

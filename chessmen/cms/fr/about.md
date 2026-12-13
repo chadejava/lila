@@ -53,3 +53,9 @@ Nous pensons qu'aux échecs, ce qui doit compter, c'est le jeu, et non votre ide
 Nous utilisons l'Intelligence Artificielle non pas pour prouver à quel point les machines peuvent être fortes, mais pour aider les humains à devenir plus forts.
 
 Entraînez votre cerveau, pas votre moteur.
+
+## À propos de notre logo
+
+![Le logo de chess.men]({{base_url}}/assets/images/chessmen/logo-about.svg)
+
+Quatre cases d'échiquier et une seule pièce. Pas d'adversaire, pas d'identité : seulement la position devant vous.

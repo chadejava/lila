@@ -49,8 +49,24 @@ const translations = {
 
 const dir = path.join(process.cwd(), 'chessmen', 'cms');
 
+// Markdown images must be full https URLs on the site's own domain (lila's image whitelist),
+// so pages write {{base_url}} and we fill it in here: from CHESSMEN_BASE_URL, else from the
+// server's deploy config (../deploy/lila-*.conf, base_url = "..."), else the dev site.
+const baseUrl = (() => {
+  if (process.env.CHESSMEN_BASE_URL) return process.env.CHESSMEN_BASE_URL.replace(/\/$/, '');
+  const deploy = path.join(process.cwd(), '..', 'deploy');
+  try {
+    for (const name of fs.readdirSync(deploy).filter(n => /^lila-.*\.conf$/.test(n))) {
+      const m = fs.readFileSync(path.join(deploy, name), 'utf8').match(/base_url\s*=\s*"([^"]+)"/);
+      if (m) return m[1].replace(/\/$/, '');
+    }
+  } catch (_) {}
+  print('no base_url found, using https://dev.chess.men');
+  return 'https://dev.chess.men';
+})();
+
 const save = (key, language, title, file) => {
-  const markdown = fs.readFileSync(file, 'utf8');
+  const markdown = fs.readFileSync(file, 'utf8').replaceAll('{{base_url}}', baseUrl);
   const existing = db.cms_page.findOne({ key, language });
   if (existing) {
     db.cms_page.updateOne(

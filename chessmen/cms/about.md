@@ -53,3 +53,9 @@ We believe chess should be about the game, not your identity, rating, or reputat
 We use Artificial Intelligence not to prove how strong machines can be, but to help humans become stronger.
 
 Train your brain, not your engine.
+
+## About our logo
+
+![The chess.men logo]({{base_url}}/assets/images/chessmen/logo-about.svg)
+
+Four chessboard squares with a single playing piece. No opponent, no identity, just the position in front of you.

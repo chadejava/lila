@@ -53,3 +53,9 @@ Creemos que el ajedrez debe tratar del juego, no de su identidad, su Elo o su re
 Utilizamos la Inteligencia Artificial no para demostrar lo fuertes que pueden ser las máquinas, sino para ayudar a las personas a ser más fuertes.
 
 Entrene su cerebro, no su motor.
+
+## Acerca de nuestro logotipo
+
+![El logotipo de chess.men]({{base_url}}/assets/images/chessmen/logo-about.svg)
+
+Cuatro casillas de tablero con una sola pieza. Sin rival, sin identidad: solo la posición que tiene delante.
