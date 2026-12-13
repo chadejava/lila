@@ -55,3 +55,9 @@ Kami menggunakan Kecerdasan Buatan bukan untuk membuktikan seberapa kuat mesin d
 Latihlah otak Anda, bukan mesin catur Anda.
 
 **Mainkan papannya, bukan lawan Anda.**
+
+## Tentang logo kami
+
+![Logo chess.men]({{base_url}}/assets/images/chessmen/logo-about.svg)
+
+Empat petak papan catur dengan satu bidak. Tanpa lawan, tanpa identitas, hanya posisi di hadapan Anda.
