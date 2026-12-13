@@ -259,6 +259,17 @@ html:not(.transp) body {
         background: $c-bg-header-dropdown;
         box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
 
+        // invisible bridge over the gap above the menu: the mouse stays "on" the menu
+        // while it moves from the title down to the items, so the menu does not close
+        &::before {
+          content: '';
+          position: absolute;
+          left: 0;
+          right: 0;
+          top: -10px;
+          height: 10px;
+        }
+
         a {
           padding: 10px 12px;
           border-radius: var(--cm-radius-sm);
