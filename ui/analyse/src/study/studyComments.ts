@@ -16,9 +16,12 @@ export type AuthorObj = {
 };
 export type Author = AuthorObj | string;
 
-function authorDom(author: Author): string | VNode {
+function authorDom(author: Author, names?: Record<string, string>): string | VNode {
   if (!author) return 'Unknown';
   if (typeof author === 'string') return author;
+  // chessmen: in a coaching lesson, the name from chess.men, with no link to the account
+  const name = names?.[author.id];
+  if (name) return h('span.user-link.cm-lesson-name', name);
   return h('span.user-link.ulpt', { attrs: { 'data-href': profileUrl(author.id) } }, author.name);
 }
 
@@ -44,14 +47,15 @@ export function currentComments(ctrl: AnalyseCtrl, includingMine: boolean): VNod
           ? h('a.edit', {
               attrs: { 'data-icon': licon.Trash, title: 'Delete' },
               hook: bind('click', async () => {
-                if (await confirm('Delete ' + authorText(by) + "'s comment?")) {
+                const who = (isAuthorObj(by) && study.data.chessmenNames?.[by.id]) || authorText(by);
+                if (await confirm('Delete ' + who + "'s comment?")) {
                   study.commentForm.delete(chapter.id, ctrl.path, comment.id);
                   ctrl.redraw();
                 }
               }),
             })
           : null,
-        authorDom(by),
+        authorDom(by, study.data.chessmenNames),
         ...(node.san ? [' on ', h('span.node', nodeFullName(node))] : []),
         ': ',
         h('div.text', { hook: richHTML(comment.text) }),

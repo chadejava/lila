@@ -215,7 +215,13 @@ export function view(ctrl: StudyCtrl): VNode {
         const config = members.config() === member.user.id;
         return [
           hl('div', { key: member.user.id, class: { editing: config } }, [
-            hl('div.left', [statusIcon(member), userLink({ ...member.user, line: false })]),
+            hl('div.left', [
+              statusIcon(member),
+              // chessmen: in a coaching lesson, the name from chess.men, with no link to the account
+              data.chessmenNames?.[member.user.id]
+                ? hl('span.user-link.cm-lesson-name', data.chessmenNames[member.user.id])
+                : userLink({ ...member.user, line: false }),
+            ]),
             configButton(ctrl, member),
           ]),
           config && memberConfig(member),
@@ -223,6 +229,7 @@ export function view(ctrl: StudyCtrl): VNode {
       }),
     ),
     isOwner &&
+      !data.chessmenNames && // chessmen: lesson members are managed on chess.men
       ordered.length < members.max &&
       button('.add', { key: 'add', hook: bind('click', members.inviteForm.show) }, [
         icon(licon.PlusButton)(),

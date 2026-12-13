@@ -641,6 +641,8 @@ final class Study(
       if userSelection.forall(Settings.UserSelection.allows(_, study, authorizedMe)) then f
       else forbidden
     authorizedMe match
+      // chessmen: while Study is hidden, only private studies (coaching lessons, members only) can be opened
+      case _ if !study.isPrivate && lila.web.Chessmen.isHidden("study") => forbidden
       case _ if !study.isPrivate => withUserSelection
       case None => unauthorized
       case Some(me) if study.members.contains(me.value) => withUserSelection

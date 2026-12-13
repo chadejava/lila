@@ -881,7 +881,9 @@ final class StudyApi(
                 name = data.studyName | study.name,
                 flair = data.flair.flatMap(flairApi.find),
                 settings = settings,
-                visibility = data.visibility,
+                // chessmen: coaching lessons always stay private
+                visibility =
+                  if lila.core.chessmen.anonymous then hub.Visibility.`private` else data.visibility,
                 description = settings.description.option:
                   study.description.filter(_.nonEmpty) | "-"
               )

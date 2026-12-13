@@ -170,9 +170,22 @@ object Chessmen:
 
   private val langPrefix = """^/[a-z]{2,3}(?=/)""".r
 
+  /* Coaching lessons: private studies managed by Chess Stream (docs/COACHING_DESIGN.md §3.1) stay reachable
+   * while Study is hidden. Only the lesson page and what it needs; lists, search, topics, clone, embed stay hidden.
+   * Who may open a lesson is checked by Study itself (private: members only). */
+  private val lessonPaths = List(
+    """/study/\w{8}(/\w{8})?""",
+    """/study/\w{8}/\w{8}/config""",
+    """/study/\w{8}(/\w{8})?\.pgn""",
+    """/study/\w{8}/import-pgn""",
+    """/study/glyphs/[\w-]+\.json"""
+  ).map(_.r)
+  def isLessonPath(path: String): Boolean = lessonPaths.exists(_.matches(path))
+
   /* Also checks the path without a language prefix: "/de/tv" is "/tv". */
   def isHiddenPath(path: String): Boolean =
-    matches(path) || langPrefix.findFirstIn(path).exists(p => matches(path.drop(p.length)))
+    !isLessonPath(path) &&
+      (matches(path) || langPrefix.findFirstIn(path).exists(p => matches(path.drop(p.length))))
 
   private def matches(path: String) =
     hiddenPrefixes.exists: p =>

@@ -60,6 +60,7 @@ export interface StudyData {
   topics?: Topic[];
   admin: boolean;
   showRatings: boolean;
+  chessmenNames?: Record<string, string>; // chessmen: display names in coaching lessons, by user id
 }
 
 export interface StudyDataFromServer extends StudyData {

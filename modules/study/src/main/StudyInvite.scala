@@ -33,6 +33,8 @@ final private class StudyInvite(
       invitedUsername: UserStr,
       getIsPresent: UserId => Fu[Boolean]
   ): Fu[User] = for
+    // chessmen: members are granted only by Chess Stream (signed server API), never from the board
+    _ <- lila.core.chessmen.anonymous.so(fufail[Unit]("Members are managed by chess.men"))
     _ <- (study.nbMembers >= maxMembers).so(fufail[Unit](s"Max study members reached: $maxMembers"))
     inviter <- userApi.me(byUserId).orFail("No such inviter")
     _ = if inviter.marks.isolate then fufail("You cannot invite new members to the study")

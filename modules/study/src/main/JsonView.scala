@@ -11,7 +11,8 @@ import lila.tree.Node.Shape
 
 final class JsonView(
     studyRepo: StudyRepo,
-    lightUserApi: lila.core.user.LightUserApi
+    lightUserApi: lila.core.user.LightUserApi,
+    chessmenNames: ChessmenStudyNames
 )(using Executor):
 
   import JsonView.given
@@ -28,6 +29,7 @@ final class JsonView(
 
     for
       liked <- me.so(studyRepo.liked(study, _))
+      names <- chessmenNames.of(study.id) // chessmen: display names in coaching lessons (§4.4)
       relayPath = chapter.relay
         .filter(_.secondsSinceLastMove.exists(_ < 3600) || chapter.tags.outcome.isEmpty)
         .map(_.path)
@@ -67,6 +69,7 @@ final class JsonView(
       .add("chapters", previews)
       .add("description", study.description)
       .add("showRatings", pref.showRatings)
+      .add("chessmenNames", names.nonEmpty.option(JsObject(names.map((u, n) => u.value -> JsString(n)))))
 
   def chapterConfig(c: Chapter) =
     Json
