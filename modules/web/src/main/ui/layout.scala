@@ -315,7 +315,13 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
         div(cls := "site-title-nav")(
           (!isAppealUser).option(topnavToggle),
           // chessmen: the logo leads to the chess.men site home (shared by both sites), when configured
-          a(cls := "site-title", href := Chessmen.siteUrl.fold(langHref("/"))(_ + "/"), testId("site-title"))(
+          // signed in: through the hand-over, so the player arrives signed in on the chess.men site too
+          a(
+            cls := "site-title",
+            href := Chessmen.siteUrl.fold(langHref("/")): site =>
+              if ctx.isAuth && ChessmenHandover.canSend then "/auth/chessmen/to-site?next=/" else site + "/",
+            testId("site-title")
+          )(
             if ctx.kid.yes then span(title := trans.site.kidMode.txt(), cls := "kiddo")(":)")
             else ctx.isBot.option(botImage),
             // chessmen: logo image instead of the Lichess icon-font glyph

@@ -149,6 +149,22 @@ object Chessmen:
       config.getOptional[String]("chessmen.server-api.key-id"),
       config.getOptional[String]("chessmen.server-api.public-key")
     )
+    // sign-in hand-over with the chess.men C# site (ChessmenHandover); site names as at Raynoe
+    ChessmenHandover.load(
+      self = loginSite,
+      site = config
+        .getOptional[String]("chessmen.handover.site-name")
+        .map(_.trim)
+        .filter(_.matches("[a-z]{2,20}"))
+        .orElse(environment match
+          case Env.Dev => Some("web")
+          case Env.Stage => None
+          case Env.Prod => Some("home")),
+      inKid = config.getOptional[String]("chessmen.handover.site-key-id"),
+      inPem = config.getOptional[String]("chessmen.handover.site-public-key"),
+      outKid = config.getOptional[String]("chessmen.handover.key-id"),
+      outPem = config.getOptional[String]("chessmen.handover.private-key")
+    )
     lila.log("chessmen").info(s"Environment: ${env.key}, chess.men site: ${siteUrl.getOrElse("none")}")
     lila.log("chessmen").info(s"Hidden features: ${hidden.toList.sorted.mkString(", ")}")
     lila.log("chessmen").info(s"Computer opponent (fishnet): $aiOn")

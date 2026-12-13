@@ -157,6 +157,44 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
                 case _ => back("provider")
       case _ => back("provider")
 
+  /* chessmen: sign-in hand-over with the chess.men C# site (lila.web.ChessmenHandover).
+   * In: the C# site sends a signed one-minute pass; the player arrives signed in with the same number.
+   * A different player already signed in here stays signed in (no silent switch of accounts). */
+  def chessmenHandover = Open:
+    val next = lila.web.ChessmenHandover.safeNext(get("next"))
+    get("pass") match
+      case _ if ctx.isAuth => Redirect(next)
+      case Some(pass) if lila.web.ChessmenHandover.canReceive =>
+        lila.web.ChessmenHandover.check(pass) match
+          case Left(why) =>
+            lila.log("chessmen").warn(s"Sign-in hand-over refused: $why")
+            Redirect(next)
+          case Right(number) =>
+            val name = UserName(number)
+            env.user.repo
+              .byId(name.id)
+              .flatMap:
+                case Some(user) => fuccess(user.some)
+                case None => env.user.repo.createWithoutEmail(name, none)
+              .flatMap:
+                case Some(user) if user.enabled.yes =>
+                  authenticateUser(user, IsPwned.No, remember = true, Redirect(next).some)
+                case _ => Redirect(next)
+      case _ => Redirect(next)
+
+  /* Out: a link to the C# site. A signed-in player gets a pass, so they arrive signed in there too. */
+  def chessmenToSite = Open:
+    val next = lila.web.ChessmenHandover.safeNext(get("next"))
+    lila.web.Chessmen.siteUrl match
+      case None => Redirect(next)
+      case Some(site) =>
+        val pass = ctx.me.flatMap(me => lila.web.ChessmenHandover.make(me.username.value))
+        pass match
+          case Some(p) =>
+            Redirect(s"$site/auth/handover?pass=$p&next=${java.net.URLEncoder.encode(next, "UTF-8")}")
+              .withHeaders("Cache-Control" -> "no-store", "Referrer-Policy" -> "no-referrer")
+          case None => Redirect(s"$site$next")
+
   def authenticate = OpenBody:
     NoCrawlers:
       Firewall:
