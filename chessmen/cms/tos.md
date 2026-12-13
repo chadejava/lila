@@ -53,7 +53,7 @@ When you let an engine do the thinking for you, you lose an opportunity to impro
 
 When playing against another person, we expect you to respect your opponent by playing without unauthorized external assistance.
 
-Chess.men does not operate a dedicated anti-cheating detection system. We rely primarily on personal responsibility, mutual respect, and the integrity of our players.
+Chess.men does not operate an engine-based cheat detection system. We rely primarily on personal responsibility, mutual respect, and the integrity of our players.
 
 We cannot guarantee that your opponents are playing without external assistance.
 
@@ -162,6 +162,10 @@ The latest version will be available on this page. Where required by applicable 
 ## 14. Contact
 
 For questions regarding these Terms of Service, please contact the chess.men administration through our designated contact channel.
+
+## A Friendly Reminder
+
+Chess is part of life, not life itself. Family, work, personal commitments, and safety should always come first. Use your time wisely. Never play chess while driving.
 
 ---
 

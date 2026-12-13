@@ -65,9 +65,9 @@ Aktivitas latihan pribadi Anda dimaksudkan untuk tetap bersifat pribadi.
 
 Permainan anonim dan tautan permainan yang dibagikan dapat diakses oleh orang lain, tergantung pada fitur yang Anda gunakan. Namun, platform kami dirancang untuk menghindari tertautnya permainan anonim dengan identitas pribadi Anda secara terbuka.
 
-## 6. Pemain AI
+## 6. Pemain Kecerdasan Buatan
 
-Chess.men dapat menggunakan Pemain AI (pemain otomatis yang dikendalikan kecerdasan buatan) dengan berbagai tingkat kekuatan bermain dalam pengalaman latihan dan permainan.
+Chess.men dapat menggunakan Pemain Kecerdasan Buatan (pemain otomatis yang dikendalikan kecerdasan buatan) dengan berbagai tingkat kekuatan bermain dalam pengalaman latihan dan permainan.
 
 Posisi dan langkah permainan dapat diproses oleh mesin catur atau layanan komputasi lain untuk menghasilkan langkah, mengevaluasi posisi, dan menyediakan pengalaman latihan.
 

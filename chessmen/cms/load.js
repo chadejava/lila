@@ -19,6 +19,7 @@ const translations = {
   id: {
     about: 'Tentang chess.men', // approved by Chacha 2026-12-12
     privacy: 'Kebijakan Privasi', // approved by Chacha 2026-12-12
+    tos: 'Ketentuan Layanan', // approved by Chacha 2026-12-12
   },
 };
 

@@ -41,7 +41,7 @@ Silakan baca [Kebijakan Privasi](/privacy) kami untuk informasi tentang bagaiman
 
 Chess.men mengambil pendekatan yang berbeda terhadap permainan yang jujur.
 
-Platform kami terutama dirancang untuk kemajuan pribadi dan kesenangan bermain, bukan untuk kompetisi, peringkat, atau reputasi publik.
+Tujuan utama platform kami dirancang untuk kemajuan pribadi dan kesenangan bermain, bukan untuk kompetisi, peringkat, atau reputasi publik.
 
 Kami mendorong para pemain untuk mengambil keputusan sendiri, menjelajahi posisi, membuat kesalahan, dan belajar dari kesalahan tersebut.
 
@@ -53,21 +53,21 @@ Saat Anda membiarkan mesin catur berpikir untuk Anda, Anda kehilangan kesempatan
 
 Saat bermain melawan orang lain, kami berharap Anda menghormati lawan Anda dengan bermain tanpa bantuan eksternal yang tidak diizinkan.
 
-Chess.men tidak mengoperasikan sistem pendeteksi kecurangan khusus. Kami terutama mengandalkan tanggung jawab pribadi, saling menghormati, dan integritas para pemain kami.
+Chess.men tidak mengoperasikan sistem pendeteksi kecurangan menggunakan Jin (Engine). Kami mengedepankan tanggung jawab pribadi, saling menghormati, dan integritas para pemain kami.
 
 Kami tidak dapat menjamin bahwa lawan Anda bermain tanpa bantuan eksternal.
 
-Tidak adanya sistem pendeteksi kecurangan otomatis tidak berarti izin untuk berperilaku curang atau kasar.
+Tidak adanya sistem pendeteksi kecurangan, tidak berarti izin untuk berperilaku curang atau kasar.
 
-## 5. Latihan dan Pemain AI
+## 5. Latihan dan Pemain Kecerdasan Buatan
 
-Chess.men dapat menyediakan Pemain AI (pemain otomatis yang dikendalikan kecerdasan buatan) dengan berbagai tingkat kekuatan bermain.
+Chess.men dapat menyediakan Pemain Kecerdasan Buatan (pemain otomatis yang dikendalikan kecerdasan buatan) dengan berbagai tingkat kekuatan bermain.
 
-Pemain AI dapat memilih langkah yang tampak wajar secara visual, logis secara strategis, atau sesuai dengan cara berpikir manusia, meskipun langkah tersebut secara objektif bukan langkah terkuat. Hal ini menciptakan pengalaman bermain yang lebih menyerupai manusia dan dapat memberi kesempatan kepada pemain untuk bangkit dari kesalahannya sendiri.
+Pemain Kecerdasan Buatan dapat memilih langkah yang tampak wajar secara visual, logis secara strategis, atau sesuai dengan cara berpikir manusia, meskipun langkah tersebut secara objektif bukan langkah terkuat. Hal ini menciptakan pengalaman bermain yang lebih menyerupai manusia dan dapat memberi kesempatan kepada pemain untuk bangkit dari kesalahannya sendiri.
 
 Perilaku seperti ini merupakan bagian dari filosofi pendidikan kami.
 
-Pengalaman latihan kami dapat mencakup:
+Pengalaman latihan kami mencakup:
 
 - Memenangkan posisi yang unggul.
 - Mempertahankan posisi yang sulit atau kalah.
@@ -75,9 +75,9 @@ Pengalaman latihan kami dapat mencakup:
 - Berlatih pembukaan dan babak akhir.
 - Bereksperimen dengan berbagai strategi.
 
-Pemain AI juga dapat ikut serta dalam pencarian lawan. Dalam hal ini, mereka adalah pemain otomatis, bukan manusia.
+Pemain Kecerdasan Buatan juga dapat ikut serta dalam pencarian lawan. Dalam hal ini, mereka adalah pemain otomatis, bukan manusia.
 
-Evaluasi mesin catur, Kekuatan Bermain AI, dan ukuran tingkat kesulitan posisi disediakan untuk tujuan pendidikan. Semua itu tidak dijamin mencerminkan kemampuan bermain atau hasil yang sebenarnya secara tepat.
+Evaluasi mesin catur, Kekuatan Bermain Kecerdasan Buatan, dan ukuran tingkat kesulitan posisi disediakan untuk tujuan pendidikan. Semua itu tidak dijamin mencerminkan kemampuan bermain atau hasil yang sebenarnya secara tepat.
 
 ## 6. Penggunaan yang diperbolehkan
 
@@ -162,6 +162,10 @@ Versi terbaru akan selalu tersedia di halaman ini. Apabila diwajibkan oleh hukum
 ## 14. Kontak
 
 Untuk pertanyaan mengenai Ketentuan Layanan ini, silakan hubungi pengelola chess.men melalui saluran kontak yang telah kami tentukan.
+
+## Pengingat Bersahabat
+
+Saran untuk semua: keluarga, pekerjaan, kewajiban agama, dan keselamatan dalam berkendara harus lebih diutamakan daripada bermain catur atau beraktivitas secara online. Gunakanlah waktu Anda dengan bijaksana.
 
 ---
 
