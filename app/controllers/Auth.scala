@@ -111,9 +111,9 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
     lila.web.Chessmen.raynoeLoginUrl match
       case Some(raynoe) if Set("google", "lichess", "chesscom")(provider) =>
         val state = lila.web.ChessmenLogin.newState
-        val back = s"${env.net.baseUrl}/auth/chessmen/callback"
-        val url = s"$raynoe/chessmen/login?provider=$provider&return=${java.net.URLEncoder
-            .encode(back, "UTF-8")}&state=$state"
+        // chessmen: only the site name goes to Raynoe; Raynoe looks up this site's return address itself
+        val site = lila.web.Chessmen.raynoeSite.so(identity)
+        val url = s"$raynoe/chessmen/login?provider=$provider&site=$site&state=$state"
         Redirect(url).withCookies(
           Cookie(
             lila.web.ChessmenLogin.stateCookie,

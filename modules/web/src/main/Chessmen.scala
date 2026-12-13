@@ -135,6 +135,12 @@ object Chessmen:
     support = config.getOptional[String]("chessmen.support-url").filter(_.startsWith("https://"))
     providerLogin = config.getOptional[Boolean]("chessmen.login.providers").getOrElse(false)
     raynoeLogin = config.getOptional[String]("chessmen.login.raynoe-url").filter(_.startsWith("https://"))
+    // Raynoe knows each site's return address by its name; the address itself never goes in the link
+    loginSite = config
+      .getOptional[String]("chessmen.login.site")
+      .map(_.trim)
+      .filter(_.matches("[a-z]{2,20}"))
+      .orElse(defaultLoginSite(environment))
     ChessmenLogin.load(
       config.getOptional[String]("chessmen.login.key-id"),
       config.getOptional[String]("chessmen.login.public-key")
@@ -193,7 +199,14 @@ object Chessmen:
   @volatile private var raynoeLogin: Option[String] = None
   def providerLoginPage: Boolean = providerLogin
   // the buttons work only with both the start URL and Raynoe's public key
-  def raynoeLoginUrl: Option[String] = raynoeLogin.filter(_ => ChessmenLogin.configured)
+  def raynoeLoginUrl: Option[String] = raynoeLogin.filter(_ => ChessmenLogin.configured && loginSite.isDefined)
+  /* this site's name at Raynoe (Raynoe setting ChessmenSites): "dev" or "play" by chessmen.env, or chessmen.login.site */
+  @volatile private var loginSite: Option[String] = None
+  def raynoeSite: Option[String] = loginSite
+  private def defaultLoginSite(env: Env): Option[String] = env match
+    case Env.Dev => Some("dev")
+    case Env.Prod => Some("play")
+    case Env.Stage => None
 
   /* "Support chess.men" payment link (PayPal), config chessmen.support-url = "https://..." */
   @volatile private var support: Option[String] = None
