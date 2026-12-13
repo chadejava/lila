@@ -118,8 +118,8 @@ async function writeJavascript(cat: string, locale?: string, xstat: fs.Stats | f
     : new Map<string, string | Plural>();
 
   const translations = new Map([...dicts.get(cat)!, ...localeSpecific]);
-  if (!locale || locale.startsWith('en')) applyEnglishTerms(cat, translations); // chessmen
   const lang = locale?.split('-')[0];
+  applyTerms(cat, translations, lang ?? 'en'); // chessmen
   const jsInit =
     cat !== 'site'
       ? ''
@@ -155,12 +155,11 @@ async function updated(cat: string, locale?: string): Promise<fs.Stats | false> 
   const xmlPath = locale ? join(env.i18nDestDir, cat, `${locale}.xml`) : join(env.i18nSrcDir, `${cat}.xml`);
   const jsPath = join(env.i18nJsDir, `${cat}.${locale ?? 'en-GB'}.js`);
   const [xml, js] = await Promise.allSettled([fs.promises.stat(xmlPath), fs.promises.stat(jsPath)]);
-  // chessmen: a changed chessmen/i18n-en.json rebuilds the English catalogs
+  // chessmen: a changed chessmen/i18n-<language>.json rebuilds the catalogs of that language
   if (
-    (!locale || locale.startsWith('en')) &&
     xml.status === 'fulfilled' &&
     js.status === 'fulfilled' &&
-    termsMtime() > js.value.mtimeMs
+    termsMtime(locale?.split('-')[0] ?? 'en') > js.value.mtimeMs
   )
     return xml.value;
   return xml.status === 'rejected' ||
@@ -199,26 +198,31 @@ function rebrand(text: string): string {
   return text.replace(brandRe, () => brandName!);
 }
 
-// chessmen: English terminology (chessmen/i18n-en.json, keys 'name' for site, 'cat:name' otherwise)
-// replaces the upstream English wording. Same file and rule as project/I18n.scala.
-let englishTerms: Record<string, string> | undefined;
-const termsPath = () => join(env.rootDir, 'chessmen', 'i18n-en.json');
-function termsMtime(): number {
+// chessmen: our terminology (chessmen/i18n-<language>.json, e.g. i18n-en.json, i18n-id.json; keys 'name'
+// for site, 'cat:name' otherwise) replaces the upstream wording of that language. Same files and rule as
+// project/I18n.scala. The English source is merged into every catalog, so `has` is true for real keys.
+const terms = new Map<string, Record<string, string>>();
+const termsPath = (lang: string) => join(env.rootDir, 'chessmen', `i18n-${lang}.json`);
+function termsMtime(lang: string): number {
   try {
-    return fs.statSync(termsPath()).mtimeMs;
+    return fs.statSync(termsPath(lang)).mtimeMs;
   } catch {
     return 0;
   }
 }
-function applyEnglishTerms(cat: string, translations: Map<string, string | Plural>): void {
-  englishTerms ??= (() => {
-    try {
-      return JSON.parse(fs.readFileSync(termsPath(), 'utf8'));
-    } catch {
-      return {};
-    }
-  })();
-  for (const [key, value] of Object.entries(englishTerms!)) {
+function applyTerms(cat: string, translations: Map<string, string | Plural>, lang: string): void {
+  if (!terms.has(lang))
+    terms.set(
+      lang,
+      (() => {
+        try {
+          return JSON.parse(fs.readFileSync(termsPath(lang), 'utf8'));
+        } catch {
+          return {};
+        }
+      })(),
+    );
+  for (const [key, value] of Object.entries(terms.get(lang)!)) {
     if (key.startsWith('_')) continue;
     const [kCat, name] = key.includes(':') ? key.split(':', 2) : ['site', key];
     if (kCat === cat && translations.has(name)) translations.set(name, value);
