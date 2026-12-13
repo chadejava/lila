@@ -377,7 +377,8 @@ object ChessmenUi:
               "practice.over",
               "practice.promotion",
               "practice.piece.",
-              "practice.outcome."
+              "practice.outcome.",
+              "practice.engineFailed"
             )
           )
         )
@@ -391,7 +392,13 @@ object ChessmenUi:
             dl(cls := "cm-measures")(
               div(
                 dt(t("practice.startingEvaluation")),
-                dd(strong(pos.evaluation), span(cls := "cm-measures__note")(s" (${pos.evaluationSource})"))
+                dd(
+                  strong(pos.evaluation),
+                  span(cls := "cm-measures__note")(s" (${pos.evaluationSource})"),
+                  // engine positions: the engine number, hidden until asked for
+                  pos.engineNumber.map: n =>
+                    details(cls := "cm-measures__engine")(summary(t("practice.engineNumber")), span(n))
+                )
               ),
               div(
                 dt(t("practice.difficulty")),
@@ -416,7 +423,7 @@ object ChessmenUi:
                 t("practice.next")
               )
             ),
-            p(cls := "cm-flagship__hint")(t("practice.hintApi"))
+            p(cls := "cm-flagship__hint")(t(if pos.engine.isDefined then "practice.hintEngine" else "practice.hintApi"))
           )
         )
 

@@ -22,6 +22,10 @@ object ChessmenPractice:
   enum Goal:
     case Win, Draw, Save
 
+  /* The engine check of an engine position (Chess Stream collection, PRACTICE_API.md "source":"engine"):
+   * for the side to move, score in centipawns or mate in N moves, and the search depth. */
+  case class EngineCheck(score: Option[Int], mate: Option[Int], depth: Option[Int])
+
   /* Texts are in the visitor's language (ChessmenText, conf/chessmen-text/). The API also sends English
    * texts; we use its codes (goal, sideToMove, topicKey) and fall back to its English only when needed. */
   case class Position(
@@ -32,7 +36,8 @@ object ChessmenPractice:
       difficulty: Option[Int], // human difficulty, product owner's classification
       apiId: Option[Int] = None, // a position of the chess.men practice API (chess.college collection)
       objectiveText: Option[String] = None, // the API's English objective (with its move counts)
-      topicKey: Option[String] = None
+      topicKey: Option[String] = None,
+      engine: Option[EngineCheck] = None // an engine position: played out against Stockfish in the browser
   ):
     def color: chess.Color = chess.Color.fromWhite(fen.value.split(' ').lift(1).forall(_ != "b"))
     def name(using Translate): String =
@@ -53,7 +58,15 @@ object ChessmenPractice:
     def kind(using Translate): String = ChessmenText(s"practice.kind.$goalKey")
     def evaluation(using Translate): String = ChessmenText(s"practice.eval.$goalKey")
     // wording (Chacha 2026-12-12): never name chess.college or the tablebase, say "endgames collection"
-    def evaluationSource(using Translate): String = ChessmenText("practice.evalSource")
+    def evaluationSource(using Translate): String =
+      ChessmenText(if engine.isDefined then "practice.evalSource.engine" else "practice.evalSource")
+    // the engine number, e.g. "+5.8 (depth 23)" or "mate in 13 (depth 78)"; shown on request (Chacha 2026-12-13)
+    def engineNumber(using Translate): Option[String] =
+      engine.flatMap: e =>
+        val value = e.mate
+          .map(m => ChessmenText("practice.engineMate", m.toString))
+          .orElse(e.score.map(cp => f"${if cp >= 0 then "+" else ""}${cp / 100.0}%.1f"))
+        value.map(v => e.depth.fold(v)(d => s"$v (${ChessmenText("practice.engineDepth", d.toString)})"))
     def goalKey: String = goal match
       case Goal.Win => "win"
       case Goal.Draw => "draw"
@@ -63,7 +76,9 @@ object ChessmenPractice:
     // Built-in positions: the analysis board "practice with computer", Stockfish in the browser.
     def playUrl: String = apiId.fold(s"/analysis/${fen.value.replace(" ", "_")}#practice")(id => s"/position/$id")
     def aiPlayer(using Translate): String =
-      ChessmenText(if apiId.isDefined then "practice.ai.api" else "practice.ai.builtin")
+      ChessmenText(
+        if engine.isDefined then "practice.ai.engine" else if apiId.isDefined then "practice.ai.api" else "practice.ai.builtin"
+      )
 
   private def win(id: String, name: String, fen: String) =
     Position(id, name, Fen.Full(fen), Goal.Win, None)
@@ -92,7 +107,14 @@ object ChessmenPractice:
       difficulty = (js \ "difficulty").asOpt[Int],
       apiId = id.some,
       objectiveText = (js \ "objective").asOpt[String].filter(_.nonEmpty),
-      topicKey = (js \ "topicKey").asOpt[String].filter(_.nonEmpty)
+      topicKey = (js \ "topicKey").asOpt[String].filter(_.nonEmpty),
+      engine = Option
+        .when((js \ "source").asOpt[String].contains("engine")):
+          EngineCheck(
+            score = (js \ "engine" \ "score").asOpt[Int],
+            mate = (js \ "engine" \ "mate").asOpt[Int],
+            depth = (js \ "engine" \ "depth").asOpt[Int]
+          )
     )
 
   private def goalOf(key: Option[String]): Goal = key match

@@ -859,6 +859,23 @@ main.page-menu .page-menu__content h2 {
     font-size: 15px;
     color: $c-font-dim;
   }
+
+  // engine positions: the engine number, hidden until the player opens it
+  &__engine {
+    margin-top: 4px;
+    font-size: 15px;
+    color: $c-font-dim;
+
+    summary {
+      cursor: pointer;
+      color: var(--cm-highlight);
+    }
+
+    span {
+      margin-inline-start: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+  }
 }
 
 // promotion choice on the practice page (queen, rook, bishop, knight on the promotion file)
