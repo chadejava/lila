@@ -67,7 +67,7 @@ Anonymous games and shared game links may be accessible to other people, dependi
 
 ## 6. AI Players
 
-Chess.men may use AI Players (automated, computer-controlled players) of different playing strengths in its practice and gameplay experiences.
+Chess.men may use AI Players (automated players controlled by Artificial Intelligence) of different playing strengths in its practice and gameplay experiences.
 
 Game positions and moves may be processed by chess engines or other computational services to generate moves, evaluate positions, and provide training experiences.
 
