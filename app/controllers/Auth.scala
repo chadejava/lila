@@ -140,13 +140,16 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
           case Left(why) =>
             lila.log("chessmen").warn(s"Provider sign-in refused: $why")
             back("provider")
-          case Right(number) =>
+          case Right((number, langHint)) =>
             val name = UserName(number)
+            // chessmen: the language hint from the provider's country flag counts only for a new account;
+            // after that the player's own choice in the language menu wins
+            val lang = langHint.filter(code => lila.i18n.LangList.allChoices.exists(_._1 == code)).map(scalalib.model.LangTag(_))
             env.user.repo
               .byId(name.id)
               .flatMap:
                 case Some(user) => fuccess(user.some)
-                case None => env.user.repo.createWithoutEmail(name)
+                case None => env.user.repo.createWithoutEmail(name, lang)
               .flatMap:
                 case Some(user) if user.enabled.yes =>
                   authenticateUser(user, IsPwned.No, remember = true, Redirect(routes.Lobby.home).some)

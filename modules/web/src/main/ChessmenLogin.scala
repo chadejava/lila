@@ -58,8 +58,10 @@ object ChessmenLogin:
     Option(used.putIfAbsent(nonce, exp)).isEmpty
 
   /* The chess.men number when the pass is valid: signature by a known key, not expired, nonce = the state
-   * kept in the visitor's browser, never used before. Left = why not (for the log, never shown in detail). */
-  def check(pass: String, expectedState: String): Either[String, String] =
+   * kept in the visitor's browser, never used before. Left = why not (for the log, never shown in detail).
+   * Right also carries the optional language hint "lang" (a lila language code such as "id-ID", from the
+   * player's country flag at Lichess or Chess.com), used only when the account is created. */
+  def check(pass: String, expectedState: String): Either[String, (String, Option[String])] =
     pass.split('.') match
       case Array(head, sig) =>
         val payload = scala.util.Try(Json.parse(Base64.getUrlDecoder.decode(head))).toOption.flatMap(_.asOpt[JsObject])
@@ -67,6 +69,7 @@ object ChessmenLogin:
         val exp = payload.flatMap(p => (p \ "exp").asOpt[Long])
         val nonce = payload.flatMap(p => (p \ "nonce").asOpt[String])
         val key = payload.flatMap(p => (p \ "kid").asOpt[String]).flatMap(keys.get)
+        val lang = payload.flatMap(p => (p \ "lang").asOpt[String]).filter(_.matches("[a-z]{2,3}-[A-Z]{2}"))
         if payload.isEmpty then Left("unreadable pass")
         else if key.isEmpty then Left("unknown key")
         else if !verify(key.get, head, sig) then Left("bad signature")
@@ -74,7 +77,7 @@ object ChessmenLogin:
         else if !nonce.contains(expectedState) || expectedState.isEmpty then Left("state does not match")
         else if !number.exists(_.matches("[0-9]{6,15}")) then Left("bad number")
         else if !markUsed(nonce.get, exp.get) then Left("already used")
-        else Right(number.get)
+        else Right(number.get -> lang)
       case _ => Left("unreadable pass")
 
   private def verify(key: PublicKey, head: String, sig: String): Boolean =
