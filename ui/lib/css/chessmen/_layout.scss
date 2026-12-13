@@ -99,7 +99,8 @@ html:not(.transp) body {
   max-width: none;
   align-items: center;
   // aligned with the 1100px page content (16px inner padding)
-  padding: 0 max(16px, calc((100vw - #{$cm-content-max}) / 2 + 16px));
+  // 100% (the page width without the scrollbar), not 100vw: centred exactly like the chess.men site
+  padding: 0 max(16px, calc((100% - #{$cm-content-max}) / 2 + 16px));
   background: $c-bg-page;
   border-bottom: 1px solid $c-border;
   font-size: 16px;
@@ -933,11 +934,8 @@ main.page-menu .page-menu__content h2 {
 }
 
 // The same page frame as the chess.men C# site, so the header does not shift between the two sites
-// (docs/NAVIGATION.md): always a scrollbar, 8px wide (lila's 0.5rem follows the window width).
-html {
-  overflow-y: scroll;
-}
-
+// (docs/NAVIGATION.md): always a scrollbar (lila's body already has overflow-y: scroll), 8px wide
+// (lila's 0.5rem follows the window width).
 @supports not (-moz-appearance: none) {
   ::-webkit-scrollbar,
   ::-webkit-scrollbar-corner {
