@@ -17,22 +17,22 @@ final class ChessmenStudyNames(coll: AsyncColl)(using Executor):
     coll:
       _.update
         .one(
-          $id(id(studyId, userId)),
-          $doc("s" -> studyId, "u" -> userId, "n" -> name.trim.take(60)),
+          bid(id(studyId, userId)),
+          bdoc("s" -> studyId, "u" -> userId, "n" -> name.trim.take(60)),
           upsert = true
         )
         .void
 
   def remove(studyId: StudyId, userId: UserId): Funit =
-    coll(_.delete.one($id(id(studyId, userId))).void)
+    coll(_.delete.one(bid(id(studyId, userId))).void)
 
   def removeStudy(studyId: StudyId): Funit =
-    coll(_.delete.one($doc("s" -> studyId)).void)
+    coll(_.delete.one(bdoc("s" -> studyId)).void)
 
   /* userId -> display name, for one study */
   def of(studyId: StudyId): Fu[Map[UserId, String]] =
     coll:
-      _.find($doc("s" -> studyId), $doc("u" -> true, "n" -> true, "_id" -> false).some)
+      _.find(bdoc("s" -> studyId), bdoc("u" -> true, "n" -> true, "_id" -> false).some)
         .cursor[Bdoc]()
         .listAll()
         .map:
