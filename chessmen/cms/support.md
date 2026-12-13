@@ -10,7 +10,7 @@ That is the experience we are building.
 
 ## A small project with a big vision
 
-Chess.men is currently developed and maintained primarily by one person, with the hope of welcoming volunteers who share the same vision.
+Chess.men is currently developed and maintained primarily by one person together with a few volunteers, with the hope of welcoming more volunteers who share the same vision.
 
 We are not backed by a large corporation or investment firm. Behind this website are countless hours of development, experimentation, testing, and a genuine passion for chess.
 
@@ -18,7 +18,7 @@ Building a website is one thing. Keeping it running, improving it, and making it
 
 ## Where your contribution helps
 
-Your support can help us cover:
+Your support can help cover our operating costs:
 
 - Server hosting and infrastructure.
 - Chess engine and computing resources.
@@ -26,6 +26,7 @@ Your support can help us cover:
 - New practice and training experiences.
 - Security, reliability, and performance.
 - The long-term sustainability of chess.men.
+- Our volunteer admins, who work together tirelessly.
 
 Every contribution, regardless of its size, helps us move forward.
 
@@ -35,11 +36,11 @@ Chess.men would not exist without the extraordinary work of the Lichess open-sou
 
 We are deeply grateful to everyone who has contributed to that project. We believe in the spirit of open-source software and make our corresponding source code available in accordance with its licensing requirements.
 
-Contributions to chess.men support the independent operation and development of chess.men. If you wish to support Lichess directly, we encourage you to visit lichess.org.
+Contributions to chess.men support the independent operation and development of chess.men.
 
-## No competitive advantage
+## No direct benefit
 
-Supporting chess.men does not make you a stronger player, give you a higher rating, or provide an advantage over your opponents.
+Supporting chess.men does not make you a stronger player, give you higher privileges, or provide an advantage over other users.
 
 A contribution is simply an expression of appreciation and support for what we are building.
 
