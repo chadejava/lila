@@ -65,11 +65,22 @@ object ChessmenUi:
   // our texts are in conf/chessmen-text/<language>.json (lila.web.ChessmenText)
   private def t(key: String, args: Any*)(using Translate): String = lila.web.ChessmenText(key, args*)
 
-  /* a text with "{0}" where a link (or other markup) goes */
-  private def withFrag(text: String, inner: Frag): Frag =
-    text.split("\\{0\\}", 2) match
-      case Array(before, after) => frag(before, inner, after)
-      case _ => frag(text, " ", inner)
+  /* a text with "{0}", "{1}"... where links (or other markup) go */
+  private def withFrag(text: String, inners: Frag*): Frag =
+    val out = List.newBuilder[Frag]
+    var rest = text
+    """\{(\d)\}""".r.findFirstMatchIn(rest) match
+      case None => frag(frag(text), inners.map(i => frag(" ", i)))
+      case _ =>
+        var m = """\{(\d)\}""".r.findFirstMatchIn(rest)
+        while m.isDefined do
+          val found = m.get
+          out += frag(rest.take(found.start))
+          out += inners.lift(found.group(1).toInt).getOrElse(frag())
+          rest = rest.drop(found.end)
+          m = """\{(\d)\}""".r.findFirstMatchIn(rest)
+        out += frag(rest)
+        frag(out.result())
 
   /* Site footer: every page except game pages, zen mode and embeds (views/base/page.scala). */
   def footer(siteName: String)(using Translate) =
@@ -77,13 +88,7 @@ object ChessmenUi:
       div(cls := "cm-footer__in")(
         div(cls := "cm-footer__brand")(
           // the wordmark is one flex item: no gap between "chess" and ".men"
-          a(cls := "cm-footer__logo", href := "/")(logoIcon("cm-footer__icon"), span(wordmark(siteName))),
-          p(
-            withFrag(
-              t("footer.poweredBy"),
-              a(href := "https://github.com/lichess-org/lila", rel := "noopener")(t("footer.lichessProject"))
-            )
-          )
+          a(cls := "cm-footer__logo", href := "/")(logoIcon("cm-footer__icon"), span(wordmark(siteName)))
         ),
         st.nav(cls := "cm-footer__links", aria.label := t("footer.aria"))(
           a(href := "/about")(trans.site.about()),
@@ -92,8 +97,13 @@ object ChessmenUi:
           a(href := "/source")(trans.site.sourceCode()),
           a(href := "/support")(t("footer.support"))
         ),
+        // one line (Chacha 2026-12-12)
         p(cls := "cm-footer__license")(
-          withFrag(t("footer.license"), a(href := "/source")("GNU Affero General Public License"))
+          withFrag(
+            t("footer.line"),
+            a(href := "https://github.com/lichess-org/lila", rel := "noopener")(t("footer.lichessProject")),
+            a(href := "/source")("GNU Affero General Public License")
+          )
         )
       )
     )

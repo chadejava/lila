@@ -4,10 +4,9 @@
   "slogan": "Play the board, not your opponent.",
   "hero.sub": "Leave your chess identity behind.",
 
-  "footer.poweredBy": "Powered by the open-source {0}.",
   "footer.lichessProject": "Lichess project",
   "footer.support": "Support chess.men",
-  "footer.license": "Free software under the {0}. Not affiliated with lichess.org.",
+  "footer.line": "Powered by the open-source {0}. Free software under the {1}. Not affiliated with Lichess.",
   "footer.aria": "Footer",
 
   "wip.underDevelopment": "Under development",

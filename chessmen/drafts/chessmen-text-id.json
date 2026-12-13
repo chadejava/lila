@@ -4,10 +4,9 @@
   "slogan": "Mainkan papannya, bukan lawan Anda.",
   "hero.sub": "Tinggalkan identitas catur Anda.",
 
-  "footer.poweredBy": "Didukung oleh {0} sumber terbuka.",
   "footer.lichessProject": "proyek Lichess",
   "footer.support": "Dukung chess.men",
-  "footer.license": "Perangkat lunak bebas di bawah {0}. Tidak berafiliasi dengan lichess.org.",
+  "footer.line": "Didukung oleh {0} sumber terbuka. Perangkat lunak bebas di bawah {1}. Tidak berafiliasi dengan Lichess.",
   "footer.aria": "Kaki halaman",
 
   "wip.underDevelopment": "Sedang dikembangkan",

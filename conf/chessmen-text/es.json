@@ -4,10 +4,9 @@
   "slogan": "Juegue al tablero, no a su rival.",
   "hero.sub": "Deje atrás su identidad ajedrecística.",
 
-  "footer.poweredBy": "Basado en el {0} de código abierto.",
   "footer.lichessProject": "proyecto Lichess",
   "footer.support": "Apoye a chess.men",
-  "footer.license": "Software libre bajo la {0}. Sin relación con lichess.org.",
+  "footer.line": "Basado en el {0} de código abierto. Software libre bajo la {1}. Sin afiliación con Lichess.",
   "footer.aria": "Pie de página",
 
   "wip.underDevelopment": "En desarrollo",

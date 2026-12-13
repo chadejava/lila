@@ -4,10 +4,9 @@
   "slogan": "Jouez l'échiquier, pas votre adversaire.",
   "hero.sub": "Laissez derrière vous votre identité d'échecs.",
 
-  "footer.poweredBy": "Propulsé par le {0} open source.",
   "footer.lichessProject": "projet Lichess",
   "footer.support": "Soutenir chess.men",
-  "footer.license": "Logiciel libre sous {0}. Sans lien avec lichess.org.",
+  "footer.line": "Propulsé par le {0} open source. Logiciel libre sous la {1}. Non affilié à Lichess.",
   "footer.aria": "Pied de page",
 
   "wip.underDevelopment": "En cours de développement",

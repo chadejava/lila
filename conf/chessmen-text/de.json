@@ -4,10 +4,9 @@
   "slogan": "Spielen Sie das Brett, nicht Ihren Gegner.",
   "hero.sub": "Lassen Sie Ihre Schachidentität hinter sich.",
 
-  "footer.poweredBy": "Basiert auf dem {0}.",
   "footer.lichessProject": "Open-Source-Projekt Lichess",
   "footer.support": "chess.men unterstützen",
-  "footer.license": "Freie Software unter der {0}. Nicht mit lichess.org verbunden.",
+  "footer.line": "Basiert auf dem {0}. Freie Software unter der {1}. Nicht mit Lichess verbunden.",
   "footer.aria": "Fußzeile",
 
   "wip.underDevelopment": "In Entwicklung",
