@@ -62,6 +62,15 @@ object ChessmenUi:
       case i if i > 0 => frag(siteName.take(i), span(cls := "cm-wordmark-tld")(siteName.drop(i)))
       case _ => frag(siteName)
 
+  // our texts are in conf/chessmen-text/<language>.json (lila.web.ChessmenText)
+  private def t(key: String, args: Any*)(using Translate): String = lila.web.ChessmenText(key, args*)
+
+  /* a text with "{0}" where a link (or other markup) goes */
+  private def withFrag(text: String, inner: Frag): Frag =
+    text.split("\\{0\\}", 2) match
+      case Array(before, after) => frag(before, inner, after)
+      case _ => frag(text, " ", inner)
+
   /* Site footer: every page except game pages, zen mode and embeds (views/base/page.scala). */
   def footer(siteName: String)(using Translate) =
     st.footer(cls := "cm-footer")(
@@ -70,30 +79,29 @@ object ChessmenUi:
           // the wordmark is one flex item: no gap between "chess" and ".men"
           a(cls := "cm-footer__logo", href := "/")(logoIcon("cm-footer__icon"), span(wordmark(siteName))),
           p(
-            "Powered by the open-source ",
-            a(href := "https://github.com/lichess-org/lila", rel := "noopener")("Lichess project"),
-            "."
+            withFrag(
+              t("footer.poweredBy"),
+              a(href := "https://github.com/lichess-org/lila", rel := "noopener")(t("footer.lichessProject"))
+            )
           )
         ),
-        st.nav(cls := "cm-footer__links", aria.label := "Footer")(
+        st.nav(cls := "cm-footer__links", aria.label := t("footer.aria"))(
           a(href := "/about")(trans.site.about()),
           a(href := "/privacy")(trans.site.privacy()),
           a(href := "/terms-of-service")(trans.site.termsOfService()),
           a(href := "/source")(trans.site.sourceCode()),
-          a(href := "/support")("Support chess.men")
+          a(href := "/support")(t("footer.support"))
         ),
         p(cls := "cm-footer__license")(
-          "Free software under the ",
-          a(href := "/source")("GNU Affero General Public License"),
-          ". Not affiliated with lichess.org."
+          withFrag(t("footer.license"), a(href := "/source")("GNU Affero General Public License"))
         )
       )
     )
 
-  def hero =
+  def hero(using Translate) =
     st.section(cls := "cm-hero")(
-      h1(cls := "cm-hero__title")("Play the board, not your opponent."),
-      p(cls := "cm-hero__sub")("Leave your chess identity behind.")
+      h1(cls := "cm-hero__title")(t("slogan")),
+      p(cls := "cm-hero__sub")(t("hero.sub"))
     )
 
   private val presets = List(
@@ -106,28 +114,29 @@ object ChessmenUi:
   /* ---------- "Under development" placeholders with a count-up ----------
    * Features that are planned but not built are shown as such (Product Direction §13), with
    * the time since they were put on the list; ui/lobby/src/view/countup.ts keeps it ticking. */
-  // since: when the feature was put on the list (Product Direction received 2026-12-12 07:05 EST)
-  case class Wip(label: String, since: java.time.Instant)
+  // since: when the feature was put on the list (Product Direction received 2026-12-12 07:05 EST).
+  // The feature name is the text "wip.<key>".
+  case class Wip(since: java.time.Instant)
 
   val wip: Map[String, Wip] = Map(
-    "difficulty" -> Wip("Position difficulty", java.time.Instant.parse("2026-12-12T12:05:00Z")),
-    "opponents" -> Wip("AI Playing Strength", java.time.Instant.parse("2026-12-12T12:05:00Z")),
-    "ai" -> Wip("Play with Artificial Intelligence", java.time.Instant.parse("2026-12-12T12:05:00Z")),
-    "support" -> Wip("Support chess.men payment link", java.time.Instant.parse("2026-12-12T13:20:00Z")),
-    "login" -> Wip("Sign-in with Google, Lichess and Chess.com", java.time.Instant.parse("2026-12-12T16:45:00Z")),
-    "monthly" -> Wip("Monthly support (PayPal subscriptions)", java.time.Instant.parse("2026-12-12T13:20:00Z"))
+    "difficulty" -> Wip(java.time.Instant.parse("2026-12-12T12:05:00Z")),
+    "opponents" -> Wip(java.time.Instant.parse("2026-12-12T12:05:00Z")),
+    "ai" -> Wip(java.time.Instant.parse("2026-12-12T12:05:00Z")),
+    "support" -> Wip(java.time.Instant.parse("2026-12-12T13:20:00Z")),
+    "login" -> Wip(java.time.Instant.parse("2026-12-12T16:45:00Z")),
+    "monthly" -> Wip(java.time.Instant.parse("2026-12-12T13:20:00Z"))
   )
 
   def countupText(since: java.time.Instant): String =
     val s = math.max(0L, java.time.Duration.between(since, java.time.Instant.now).getSeconds)
     f"${s / 86400}%d d ${s % 86400 / 3600}%02d:${s % 3600 / 60}%02d:${s % 60}%02d"
 
-  def underDevelopment(key: String): Frag =
+  def underDevelopment(key: String)(using Translate): Frag =
     wip.get(key).fold(frag()): w =>
-      span(cls := "cm-wip")(
+      span(cls := "cm-wip", title := t(s"wip.$key"))(
         span(cls := "cm-wip__icon")(icon("clock")),
-        span("Under development "),
-        span(cls := "cm-countup", attr("data-since") := w.since.toString, title := s"Since ${w.since}")(
+        span(t("wip.underDevelopment"), " "),
+        span(cls := "cm-countup", attr("data-since") := w.since.toString, title := t("wip.since", w.since))(
           countupText(w.since)
         )
       )
@@ -156,73 +165,42 @@ object ChessmenUi:
       )
     case _ => img(cls := "cm-login__logo-img", src := "/assets/images/chessmen/provider-chesscom-v2.png", alt := "")
 
-  private val loginQuestions: List[(String, Frag)] = List(
-    "Why do you need my chess account?" -> frag(
-      "We use your playing strength to find you opponents of similar strength, and to choose practice ",
-      "positions and AI Players that suit you. We never show your chess account or its rating to anyone on ",
-      "chess.men. If you sign in with Google, we will ask you for your playing strength instead."
-    ),
-    "What do you receive from Google, Lichess or Chess.com?" -> frag(
-      "Your email address, to recognise you, and for Lichess and Chess.com your playing strength. Never your password."
-    ),
-    "Will you play or post on my Lichess or Chess.com account?" -> frag(
-      "No. chess.men only reads. It never plays, posts or changes anything on your account there."
-    ),
-    "Who sees my email address?" -> frag(
-      "Nobody on chess.men. Your opponents only see a random name for each game."
-    ),
-    "Why is there no chess.men password?" -> frag(
-      "So there is no password to forget or to steal. Google, Lichess or Chess.com protects your sign-in."
-    ),
-    "Can I sign in with another provider later?" -> frag(
-      "Yes. With the same email address you get the same chess.men account."
-    ),
-    "What is my username?" -> frag(
-      "chess.men gives you a number, for example 1001001001. You never have to choose a name, and other ",
-      "players never see it."
-    ),
-    "Do I need an account to play?" -> frag(
-      "No. You can play and practise as a guest. An account keeps your progress and lets us pair you by strength."
-    ),
-    "I use Chess.com. Anything to know?" -> frag(
-      "Please allow Chess.com to share your email address. Without it we cannot sign you in."
-    )
-  )
+  // questions login.q1..q9, answers login.a1..a9
+  private val loginQuestionCount = 9
 
-  private def loginError(code: String): String = code match
-    case "cancelled" => "Sign-in was cancelled. You can try again, or keep playing as a guest."
-    case "no-email" =>
-      "We could not get a verified email address from that account. With Chess.com, please allow sharing your email."
-    case _ => "Sign-in did not work this time. Please try again."
+  private def loginError(code: String)(using Translate): String = code match
+    case "cancelled" => t("login.error.cancelled")
+    case "no-email" => t("login.error.noEmail")
+    case _ => t("login.error.other")
 
   def loginPage(available: Boolean, error: Option[String] = None)(using Translate) =
-    Page("Sign in to chess.men"):
+    Page(t("login.title")):
       main(cls := "cm-login")(
         div(cls := "cm-login__card cm-card")(
           logoIcon("cm-login__logo"),
-          h1(cls := "cm-login__title")("Sign in to chess.men"),
-          p(cls := "cm-login__lead")("Use an account you already have. No new password."),
+          h1(cls := "cm-login__title")(t("login.title")),
+          p(cls := "cm-login__lead")(t("login.lead")),
           error.map(e => p(cls := "cm-login__error", role := "alert")(loginError(e))),
           div(cls := "cm-login__buttons")(
             providers.map: (key, name) =>
               if available then
                 a(cls := s"cm-login__provider cm-login__provider--$key", href := s"/auth/chessmen/start?provider=$key")(
                   providerLogo(key),
-                  span(s"Continue with $name")
+                  span(t("login.continueWith", name))
                 )
               else
                 button(cls := s"cm-login__provider cm-login__provider--$key", tpe := "button", st.disabled)(
                   providerLogo(key),
-                  span(s"Continue with $name")
+                  span(t("login.continueWith", name))
                 )
           ),
           (!available).option(p(cls := "cm-login__wip")(underDevelopment("login"))),
-          p(cls := "cm-login__guest")("Or ", a(href := "/")("keep playing as a guest"), ".")
+          p(cls := "cm-login__guest")(withFrag(t("login.guest"), a(href := "/")(t("login.guestLink"))))
         ),
-        st.section(cls := "cm-login__faq", aria.label := "Questions about signing in")(
-          h2("Questions"),
-          loginQuestions.map: (q, answer) =>
-            details(cls := "cm-login__q")(summary(q), p(answer))
+        st.section(cls := "cm-login__faq", aria.label := t("login.questionsAria"))(
+          h2(t("login.questions")),
+          (1 to loginQuestionCount).map: i =>
+            details(cls := "cm-login__q")(summary(t(s"login.q$i")), p(t(s"login.a$i")))
         ),
         p(cls := "cm-login__legal")(
           a(href := "/privacy")(trans.site.privacy()),
@@ -237,27 +215,27 @@ object ChessmenUi:
    * architect. Not a donation: chess.men is not a non-profit (Chacha, 2026-12-12). No account or
    * badge is linked to it. One-time amounts go through Main.supportPaypal to the PayPal.me link
    * (config chessmen.support-url); monthly needs PayPal subscriptions: under development. */
-  def supportBox(url: Option[String]) =
-    st.section(cls := "cm-support", aria.label := "Contribute")(
+  def supportBox(url: Option[String])(using Translate) =
+    st.section(cls := "cm-support", aria.label := t("support.aria"))(
       div(cls := "cm-support__head")(
         span(cls := "cm-support__icon")(icon("heart-handshake")),
-        h2("Every move matters."),
-        p(cls := "cm-support__accent")("Every contribution helps."),
-        p(cls := "cm-support__sub")("Help an independent chess playground grow.")
+        h2(t("support.title")),
+        p(cls := "cm-support__accent")(t("support.accent")),
+        p(cls := "cm-support__sub")(t("support.sub"))
       ),
       url match
         case None => p(cls := "cm-support__wip")(underDevelopment("support"))
         case Some(_) =>
           form(cls := "cm-support__form", action := "/support-paypal", method := "get")(
-            div(cls := "cm-support__freq", role := "group", aria.label := "Frequency")(
-              span(cls := "cm-support__seg cm-support__seg--on", aria("current") := "true")("One-time"),
+            div(cls := "cm-support__freq", role := "group", aria.label := t("support.frequency"))(
+              span(cls := "cm-support__seg cm-support__seg--on", aria("current") := "true")(t("support.oneTime")),
               span(cls := "cm-support__seg cm-support__seg--off", aria("disabled") := "true")(
-                "Monthly",
+                t("support.monthly"),
                 underDevelopment("monthly")
               )
             ),
             st.fieldset(cls := "cm-support__amounts")(
-              legend(cls := "cm-support__legend")("Amount (USD)"),
+              legend(cls := "cm-support__legend")(t("support.amount")),
               List(3, 5, 10, 25).map: a =>
                 label(cls := "cm-support__amount")(
                   input(
@@ -276,41 +254,37 @@ object ChessmenUi:
               min := "1",
               max := "10000",
               step := "1",
-              placeholder := "Custom amount (USD)",
-              aria.label := "Custom amount in US dollars"
+              placeholder := t("support.custom"),
+              aria.label := t("support.customAria")
             ),
-            button(cls := "button cm-support__submit", tpe := "submit")("Support chess.men"),
-            p(cls := "cm-support__note")(
-              "Voluntary support. No competitive privileges. You pay on PayPal; no chess.men account needed."
-            )
+            button(cls := "button cm-support__submit", tpe := "submit")(t("support.submit")),
+            p(cls := "cm-support__note")(t("support.note"))
           )
       ,
-      p(cls := "cm-support__foot")(
-        "Can't contribute financially? Playing, sharing and providing feedback also help us grow."
-      )
+      p(cls := "cm-support__foot")(t("support.foot"))
     )
 
   /* ---------- Practice (primary experience) ---------- */
 
-  def practiceFlagship(pos: lila.web.ChessmenPractice.Position) =
+  def practiceFlagship(pos: lila.web.ChessmenPractice.Position)(using Translate) =
     st.section(id := "practice", cls := "cm-card cm-flagship", aria("labelledby") := "cm-flagship-title")(
-      a(cls := "cm-flagship__board", href := pos.playUrl, aria.label := s"Play this position: ${pos.name}")(
+      a(cls := "cm-flagship__board", href := pos.playUrl, aria.label := t("practice.playAria", pos.name))(
         chessgroundMini(pos.board, pos.color)(div)
       ),
       div(cls := "cm-flagship__body")(
         p(cls := "cm-eyebrow")(
-          "Winning position of the day",
+          t("practice.ofTheDay"),
           // a new position every minute (ui/lobby/src/view/practiceRefresh.ts); paused while the card is hovered
           pos.apiId.map: id =>
             span(
               cls := "cm-refresh",
               attr("data-id") := id.toString,
-              title := "A new position every 60 seconds. Point at the card to pause.",
-              aria("label") := "A new position every 60 seconds"
+              title := t("practice.refreshTitle"),
+              aria("label") := t("practice.refreshAria")
             )("60s")
         ),
-        h2(id := "cm-flagship-title")("Play this winning position"),
-        p(cls := "cm-flagship__lead")("You have the advantage. Can you convert it into a win?"),
+        h2(id := "cm-flagship-title")(t("practice.winTitle")),
+        p(cls := "cm-flagship__lead")(t("practice.lead")),
         p(cls := "cm-flagship__objective")(
           strong(cls := "cm-flagship__goal")(pos.objective),
           " ",
@@ -318,46 +292,35 @@ object ChessmenUi:
         ),
         dl(cls := "cm-measures")(
           div(
-            dt("Starting evaluation"),
+            dt(t("practice.startingEvaluation")),
             dd(strong(pos.evaluation), span(cls := "cm-measures__note")(s" (${pos.evaluationSource})"))
           ),
           div(
-            dt("Position difficulty"),
+            dt(t("practice.difficulty")),
             dd(pos.difficulty.fold(underDevelopment("difficulty"))(d => strong(d.toString)))
           ),
           div(
-            dt("AI Player"),
+            dt(t("practice.aiPlayer")),
             dd(
               strong(pos.aiPlayer),
-              pos.apiId.isEmpty.option(span(cls := "cm-measures__note")(" (runs in your browser)")),
-              div(cls := "cm-measures__more")("Choice of AI Playing Strength: ", underDevelopment("opponents"))
+              pos.apiId.isEmpty.option(span(cls := "cm-measures__note")(" ", t("practice.runsInBrowser"))),
+              div(cls := "cm-measures__more")(t("practice.choiceOfStrength"), " ", underDevelopment("opponents"))
             )
           )
         ),
         div(cls := "cm-flagship__actions")(
-          a(cls := "button cm-button-lg", href := pos.playUrl)(icon("play"), "Play this position"),
+          a(cls := "button cm-button-lg", href := pos.playUrl)(icon("play"), t("practice.play")),
           span(cls := "cm-flagship__hint"):
-            if pos.apiId.isDefined then "Every move you make is played: no hints, play it out."
-            else "A new position every day. You can keep playing after a mistake."
+            t(if pos.apiId.isDefined then "practice.hintApi" else "practice.hintBuiltin")
         )
       )
     )
 
   // built 2026-12-12 (were "under development"): a random drawn / losing position from the collection
-  def practiceMore =
-    st.section(cls := "cm-more-practice", aria.label := "More practice")(
-      linkCard(
-        "life-buoy",
-        "Save this losing position",
-        "You are worse. Defend as long as you can.",
-        "/position/next?goal=save"
-      ),
-      linkCard(
-        "scale",
-        "Hold this drawn position",
-        "Equal chances, tricky defence. Hold the draw.",
-        "/position/next?goal=draw"
-      )
+  def practiceMore(using Translate) =
+    st.section(cls := "cm-more-practice", aria.label := t("practice.moreAria"))(
+      linkCard("life-buoy", t("practice.saveTitle"), t("practice.saveText"), "/position/next?goal=save"),
+      linkCard("scale", t("practice.holdTitle"), t("practice.holdText"), "/position/next?goal=draw")
     )
 
   private def linkCard(iconName: String, title: String, text: String, url: String) =
@@ -369,7 +332,7 @@ object ChessmenUi:
       )
     )
 
-  private def wipCard(iconName: String, title: String, text: String, key: String) =
+  private def wipCard(iconName: String, title: String, text: String, key: String)(using Translate) =
     div(cls := "cm-wip-card", aria("disabled") := "true")(
       span(cls := "cm-option__icon")(icon(iconName)),
       span(cls := "cm-option__text")(
@@ -379,15 +342,31 @@ object ChessmenUi:
       )
     )
 
+  /* Texts of the home page for ui/lobby (view/main.ts, view/table.ts, view/practiceRefresh.ts) */
+  def lobbyText(using Translate): JsObject = lila.web.ChessmenText.forJs("play.", "wip.underDevelopment")
+
   /* ---------- Practice page (/position/:id): played against the chess.men practice API ----------
    * The board is driven by ui/bits/src/bits.chessmenPractice.ts; moves go to lila (/position/move),
    * which forwards them to the API. Visitors play it out: no hints, no evaluation during the game. */
-  def practicePage(pos: lila.web.ChessmenPractice.Position, apiPosition: JsObject) =
+  def practicePage(pos: lila.web.ChessmenPractice.Position, apiPosition: JsObject)(using Translate) =
     Page(pos.title)
       .js(
         PageModule(
           "bits.chessmenPractice",
-          Json.obj("position" -> apiPosition, "moveUrl" -> "/position/move")
+          Json.obj(
+            "position" -> apiPosition,
+            "moveUrl" -> "/position/move",
+            "text" -> lila.web.ChessmenText.forJs(
+              "practice.yourMove",
+              "practice.thinking",
+              "practice.resting",
+              "practice.refused",
+              "practice.over",
+              "practice.promotion",
+              "practice.piece.",
+              "practice.outcome."
+            )
+          )
         )
       ):
         main(cls := "cm-practice-page")(
@@ -398,33 +377,33 @@ object ChessmenUi:
             p(cls := "cm-flagship__objective")(strong(pos.objective), " ", span(pos.name)),
             dl(cls := "cm-measures")(
               div(
-                dt("Starting evaluation"),
+                dt(t("practice.startingEvaluation")),
                 dd(strong(pos.evaluation), span(cls := "cm-measures__note")(s" (${pos.evaluationSource})"))
               ),
               div(
-                dt("Position difficulty"),
+                dt(t("practice.difficulty")),
                 dd(pos.difficulty.fold(underDevelopment("difficulty"))(d => strong(d.toString)))
               ),
               div(
-                dt("AI Player"),
+                dt(t("practice.aiPlayer")),
                 dd(
                   strong(pos.aiPlayer),
-                  div(cls := "cm-measures__more")("Choice of AI Playing Strength: ", underDevelopment("opponents"))
+                  div(cls := "cm-measures__more")(t("practice.choiceOfStrength"), " ", underDevelopment("opponents"))
                 )
               )
             ),
-            p(cls := "cm-practice-page__status", role := "status", aria("live") := "polite")("Your move."),
-            st.section(cls := "cm-practice-page__moves", aria.label := "Moves")(
-              h2(cls := "cm-practice-page__moves-title")("Moves"),
+            p(cls := "cm-practice-page__status", role := "status", aria("live") := "polite")(t("practice.yourMove")),
+            st.section(cls := "cm-practice-page__moves", aria.label := t("practice.moves"))(
+              h2(cls := "cm-practice-page__moves-title")(t("practice.moves")),
               ol(cls := "cm-practice-page__movelist")
             ),
             div(cls := "cm-practice-page__actions")(
-              button(cls := "button button-metal cm-practice-restart", tpe := "button")("Restart"),
+              button(cls := "button button-metal cm-practice-restart", tpe := "button")(t("practice.restart")),
               a(cls := "button cm-practice-next", href := s"/position/next?goal=${pos.goalKey}&exclude=${~pos.apiId}")(
-                "Next position"
+                t("practice.next")
               )
             ),
-            p(cls := "cm-flagship__hint")("Every move you make is played: no hints, play it out.")
+            p(cls := "cm-flagship__hint")(t("practice.hintApi"))
           )
         )
 
@@ -432,11 +411,11 @@ object ChessmenUi:
 
   /* The play card. `content` is the lobby app placeholder, or a message when the player
    * cannot start a game (current game, playban). */
-  def playCard(content: Frag) =
+  def playCard(content: Frag)(using Translate) =
     st.section(id := "play", cls := "cm-card cm-play", aria("labelledby") := "cm-play-title")(
       div(cls := "cm-card__head")(
-        h2(id := "cm-play-title")("Play a game"),
-        p("Find an opponent of similar playing strength.")
+        h2(id := "cm-play-title")(t("play.title")),
+        p(t("play.sub"))
       ),
       content
     )
@@ -454,7 +433,7 @@ object ChessmenUi:
       ),
       p(cls := "cm-searching"),
       button(cls := "cm-more-toggle", tpe := "button", st.disabled)(
-        span("More time controls"),
+        span(t("play.moreTimeControls")),
         span(cls := "cm-icon-wrap")(icon("chevron-down"))
       )
     )
@@ -462,9 +441,9 @@ object ChessmenUi:
   /* Challenge a friend, play against the computer. Rendered again by ui/lobby/src/view/table.ts. */
   def secondaryPlaceholder(aiOpponent: Boolean)(using Translate) =
     div(cls := "lobby__table cm-secondary")(
-      optionCard("link", trans.site.challengeAFriend(), "Share a link or scan a QR code."),
-      if aiOpponent then optionCard("bot", "Play with Artificial Intelligence", "Choose an AI Playing Strength and play.")
-      else wipCard("bot", "Play with Artificial Intelligence", "Choose an AI Playing Strength and play.", "ai")
+      optionCard("link", trans.site.challengeAFriend(), t("play.friendText")),
+      if aiOpponent then optionCard("bot", t("play.aiTitle"), t("play.aiText"))
+      else wipCard("bot", t("play.aiTitle"), t("play.aiText"), "ai")
     )
 
   private def optionCard(iconName: String, title: Frag, text: String) =
@@ -482,7 +461,7 @@ object ChessmenUi:
     st.section(cls := "cm-card cm-tools", aria("labelledby") := "cm-tools-title")(
       span(cls := "cm-option__icon")(icon("wrench")),
       div(cls := "cm-tools__body")(
-        h2(id := "cm-tools-title")("Chess tools"),
+        h2(id := "cm-tools-title")(t("tools.title")),
         div(cls := "cm-tools__links")(
           a(href := "/analysis")(trans.site.analysis()),
           a(href := "/editor")(trans.site.boardEditor())
@@ -492,30 +471,18 @@ object ChessmenUi:
 
   /* ---------- Our philosophy (UX architect, 2026-12-12; docs/UX_TERMINOLOGY.md) ---------- */
 
-  val philosophy =
+  def philosophy(using Translate) =
     st.section(cls := "cm-philosophy", aria("labelledby") := "cm-philosophy-title")(
-      h2(id := "cm-philosophy-title", cls := "cm-eyebrow")("Our philosophy"),
+      h2(id := "cm-philosophy-title", cls := "cm-eyebrow")(t("philosophy.title")),
       // Chacha 2026-12-12
-      p(cls := "cm-philosophy__lead")(
-        "We believe chess should be about the game, not your identity, rating, or reputation. ",
-        "Play the board, not your opponent."
-      ),
-      p(cls := "cm-philosophy__accent")(
-        "We use Artificial Intelligence not to prove how strong machines can be, but to help humans become stronger."
-      ),
-      div(cls := "cm-philosophy__mottos")(
-        p("Train your brain, not your engine.")
-      )
+      p(cls := "cm-philosophy__lead")(t("philosophy.lead")),
+      p(cls := "cm-philosophy__accent")(t("philosophy.accent")),
+      div(cls := "cm-philosophy__mottos")(p(t("philosophy.motto")))
     )
 
   // must match the anonymous playground (lila.core.chessmen, docs/PRIVACY_PLAN.md)
-  def privacyNote =
+  def privacyNote(using Translate) =
     div(cls := "cm-privacy")(
       span(cls := "cm-privacy__icon")(icon("shield-check")),
-      p(
-        "Your opponent sees a random name for each game, never your username or rating. ",
-        "Games in progress cannot be watched; finished games can be replayed by anyone with the link, ",
-        "under the same random names. ",
-        a(href := "/about")("About chess.men")
-      )
+      p(t("privacy.note"), " ", a(href := "/about")(t("privacy.about")))
     )

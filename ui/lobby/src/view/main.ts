@@ -35,11 +35,15 @@ export default function (ctrl: LobbyController) {
         class: { open: ctrl.moreOpen },
         hook: bind('click', ctrl.toggleMore, ctrl.redraw),
       },
-      [h('span', 'More time controls'), icon('chevronDown')],
+      [h('span', cmText(ctrl, 'play.moreTimeControls', 'More time controls')), icon('chevronDown')],
     ),
     ctrl.moreOpen ? div('#cm-more.cm-more', renderLobby(ctrl)) : null,
   ]);
 }
+
+// chessmen: our texts in the visitor's language, sent by the server (ChessmenUi.lobbyText)
+export const cmText = (ctrl: LobbyController, key: string, fallback: string): string =>
+  ctrl.opts.cmText?.[key] ?? fallback;
 
 // the preset the player is waiting on: pool membership (signed in) or own seek (guest)
 const waitingOn = (ctrl: LobbyController): string | undefined =>
@@ -49,7 +53,7 @@ function renderPresets(ctrl: LobbyController) {
   const waiting = waitingOn(ctrl);
   return div(
     '.cm-presets',
-    { attrs: { role: 'group', 'aria-label': 'Time controls' } },
+    { attrs: { role: 'group', 'aria-label': cmText(ctrl, 'play.timeControls', 'Time controls') } },
     presets.map(p => {
       const active = waiting === p.id;
       return h(
@@ -68,7 +72,7 @@ function renderPresets(ctrl: LobbyController) {
           icon(p.icon),
           h('span.cm-preset__name', i18n.site[p.speed]),
           h('span.cm-preset__clock', p.id),
-          active ? h('span.cm-preset__wait', [spinner(), h('span', 'Cancel')]) : null,
+          active ? h('span.cm-preset__wait', [spinner(), h('span', cmText(ctrl, 'play.cancel', 'Cancel'))]) : null,
         ],
       );
     }),
@@ -82,11 +86,11 @@ function renderSearching(ctrl: LobbyController) {
     { attrs: { role: 'status', 'aria-live': 'polite' } },
     waiting
       ? [
-          `Looking for an opponent (${waiting})… `,
+          cmText(ctrl, 'play.looking', 'Looking for an opponent ({0})…').replace('{0}', waiting) + ' ',
           h(
             'button.cm-link-button',
             { attrs: { type: 'button' }, hook: bind('click', () => ctrl.clickPreset(waiting), ctrl.redraw) },
-            'Cancel',
+            cmText(ctrl, 'play.cancel', 'Cancel'),
           ),
         ]
       : [],

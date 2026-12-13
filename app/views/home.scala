@@ -17,7 +17,8 @@ def home(homepage: Homepage, practice: lila.web.ChessmenPractice.Position)(using
           .obj(
             "data" -> data,
             "showRatings" -> ctx.pref.showRatings,
-            "aiOpponent" -> lila.web.Chessmen.aiOpponent // chessmen: computer opponent available
+            "aiOpponent" -> lila.web.Chessmen.aiOpponent, // chessmen: computer opponent available
+            "cmText" -> lila.web.ui.ChessmenUi.lobbyText // chessmen: our texts in the visitor's language
           )
           .add("hasUnreadLichessMessage", hasUnreadLichessMessage)
           .add("playban", playban.map(lila.playban.TempBan.lobbyJson))
@@ -31,7 +32,7 @@ def home(homepage: Homepage, practice: lila.web.ChessmenPractice.Position)(using
       OpenGraph(
         image = assetFullUrl("logo/lichess-tile-wide.png").some,
         // chessmen: was "The best free, adless Chess server"
-        title = "Play the board, not your opponent.",
+        title = lila.web.ChessmenText("slogan"),
         url = netBaseUrl.into(Url),
         description = trans.site.siteDescription.txt()
       )

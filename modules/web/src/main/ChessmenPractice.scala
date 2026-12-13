@@ -2,6 +2,8 @@ package lila.web
 
 import chess.format.Fen
 
+import lila.core.i18n.Translate
+
 /* chessmen: practice positions ("Play this winning position").
  *
  * Integration point: for now a fixed list, one position per day. Later the positions, their
@@ -20,33 +22,38 @@ object ChessmenPractice:
   enum Goal:
     case Win, Draw, Save
 
+  /* Texts are in the visitor's language (ChessmenText, conf/chessmen-text/). The API also sends English
+   * texts; we use its codes (goal, sideToMove, topicKey) and fall back to its English only when needed. */
   case class Position(
       id: String,
-      name: String,
+      apiName: String, // the API's English topic title (fallback)
       fen: Fen.Full,
       goal: Goal,
-      evaluation: String, // as shown to the player
-      evaluationSource: String,
       difficulty: Option[Int], // human difficulty, product owner's classification
       apiId: Option[Int] = None, // a position of the chess.men practice API (chess.college collection)
-      objectiveText: Option[String] = None // the API's objective (with its move counts)
+      objectiveText: Option[String] = None, // the API's English objective (with its move counts)
+      topicKey: Option[String] = None
   ):
     def color: chess.Color = chess.Color.fromWhite(fen.value.split(' ').lift(1).forall(_ != "b"))
-    def objective: String = objectiveText.getOrElse:
-      val side = color.fold("White", "Black")
+    def name(using Translate): String =
+      val key = topicKey.fold(s"builtin.$id")(k => s"topic.$k")
+      if ChessmenText.has(key) then ChessmenText(key) else apiName
+    // the move count of draw / save objectives comes from the API's text ("... for 10 moves.")
+    private def moveCount: Option[String] = objectiveText.flatMap("""(\d+) moves""".r.findFirstMatchIn(_)).map(_.group(1))
+    def objective(using Translate): String =
+      val key = s"practice.objective.$goalKey.${color.fold("white", "black")}"
       goal match
-        case Goal.Win => s"$side to move and win."
-        case Goal.Draw => s"$side to move and hold the draw."
-        case Goal.Save => s"$side to move and save the game."
+        case Goal.Win => ChessmenText(key)
+        case _ => moveCount.fold(objectiveText.getOrElse(ChessmenText(key, "?")))(n => ChessmenText(key, n))
     // page and card titles per goal (Product Direction: winning, drawn and losing positions)
-    def title: String = goal match
-      case Goal.Win => "Play this winning position"
-      case Goal.Draw => "Hold this drawn position"
-      case Goal.Save => "Save this losing position"
-    def kind: String = goal match
-      case Goal.Win => "Winning position"
-      case Goal.Draw => "Drawn position"
-      case Goal.Save => "Losing position"
+    def title(using Translate): String = goal match
+      case Goal.Win => ChessmenText("practice.winTitle")
+      case Goal.Draw => ChessmenText("practice.holdTitle")
+      case Goal.Save => ChessmenText("practice.saveTitle")
+    def kind(using Translate): String = ChessmenText(s"practice.kind.$goalKey")
+    def evaluation(using Translate): String = ChessmenText(s"practice.eval.$goalKey")
+    // wording (Chacha 2026-12-12): never name chess.college or the tablebase, say "endgames collection"
+    def evaluationSource(using Translate): String = ChessmenText("practice.evalSource")
     def goalKey: String = goal match
       case Goal.Win => "win"
       case Goal.Draw => "draw"
@@ -55,12 +62,11 @@ object ChessmenPractice:
     // API positions: our practice page, played against the chess.college tablebase (ChessmenPracticeApi).
     // Built-in positions: the analysis board "practice with computer", Stockfish in the browser.
     def playUrl: String = apiId.fold(s"/analysis/${fen.value.replace(" ", "_")}#practice")(id => s"/position/$id")
-    def aiPlayer: String =
-      // wording (Chacha 2026-12-12): never name chess.college or the tablebase, say "endgames collection"
-      if apiId.isDefined then "Perfect endgame play" else "Stockfish engine, casual or strong"
+    def aiPlayer(using Translate): String =
+      ChessmenText(if apiId.isDefined then "practice.ai.api" else "practice.ai.builtin")
 
   private def win(id: String, name: String, fen: String) =
-    Position(id, name, Fen.Full(fen), Goal.Win, "Winning", "endgames collection", None)
+    Position(id, name, Fen.Full(fen), Goal.Win, None)
 
   val winning: Vector[Position] = Vector(
     win("lucena", "Rook and pawn: the Lucena position", "1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1"),
@@ -80,14 +86,13 @@ object ChessmenPractice:
       if fen.nonEmpty
     yield Position(
       id = s"api-$id",
-      name = (js \ "topic").asOpt[String].filter(_.nonEmpty).getOrElse("Endgame"),
+      apiName = (js \ "topic").asOpt[String].filter(_.nonEmpty).getOrElse("Endgame"),
       fen = Fen.Full(fen),
       goal = goalOf((js \ "goal").asOpt[String]),
-      evaluation = (js \ "evaluation" \ "text").asOpt[String].getOrElse("Winning"),
-      evaluationSource = "endgames collection", // not the API's technical source name
       difficulty = (js \ "difficulty").asOpt[Int],
       apiId = id.some,
-      objectiveText = (js \ "objective").asOpt[String].filter(_.nonEmpty)
+      objectiveText = (js \ "objective").asOpt[String].filter(_.nonEmpty),
+      topicKey = (js \ "topicKey").asOpt[String].filter(_.nonEmpty)
     )
 
   private def goalOf(key: Option[String]): Goal = key match

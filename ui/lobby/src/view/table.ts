@@ -5,7 +5,7 @@ import { bind, hl } from 'lib/view';
 import type LobbyController from '@/ctrl';
 import type { IconName } from './chessmenIcons';
 import { countupText } from './countup';
-import { icon } from './main';
+import { cmText, icon } from './main';
 
 // chessmen: two equal cards under the play card. The lobby game button moved to
 // "More time controls" (custom game); player and game counters are not shown.
@@ -19,19 +19,21 @@ export default function table(ctrl: LobbyController) {
     gameType: 'friend',
     icon: 'link',
     title: i18n.site.challengeAFriend,
-    text: 'Share a link or scan a QR code.',
+    text: cmText(ctrl, 'play.friendText', 'Share a link or scan a QR code.'),
     disabled: busy,
   };
   const ai: CardInfo = {
     gameType: 'ai',
     icon: 'bot',
-    title: 'Play with Artificial Intelligence',
-    text: 'Choose an AI Playing Strength and play.',
+    title: cmText(ctrl, 'play.aiTitle', 'Play with Artificial Intelligence'),
+    text: cmText(ctrl, 'play.aiText', 'Choose an AI Playing Strength and play.'),
     disabled: busy,
   };
   return hl('div.lobby__table.cm-secondary', [
     card(friend),
-    ctrl.opts.aiOpponent || !ctrl.opts.aiWipSince ? card(ai) : wipCard(ai, ctrl.opts.aiWipSince),
+    ctrl.opts.aiOpponent || !ctrl.opts.aiWipSince
+      ? card(ai)
+      : wipCard(ai, ctrl.opts.aiWipSince, cmText(ctrl, 'wip.underDevelopment', 'Under development')),
   ]);
 
   function card({ gameType, icon: iconName, title, text, disabled }: CardInfo) {
@@ -51,7 +53,7 @@ export default function table(ctrl: LobbyController) {
 }
 
 // same markup as ChessmenUi.wipCard / underDevelopment
-function wipCard({ icon: iconName, title, text }: CardInfo, since: string) {
+function wipCard({ icon: iconName, title, text }: CardInfo, since: string, wipText: string) {
   return h('div.cm-wip-card', { attrs: { 'aria-disabled': 'true' } }, [
     icon(iconName, 'span.cm-option__icon'),
     h('span.cm-option__text', [
@@ -59,7 +61,7 @@ function wipCard({ icon: iconName, title, text }: CardInfo, since: string) {
       h('span.cm-option__sub', text),
       h('span.cm-wip', [
         icon('clock', 'span.cm-wip__icon'),
-        h('span', 'Under development '),
+        h('span', wipText + ' '),
         h('span.cm-countup', { attrs: { 'data-since': since } }, countupText(since)),
       ]),
     ]),

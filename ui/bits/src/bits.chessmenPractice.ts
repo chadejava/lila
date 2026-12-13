@@ -16,11 +16,13 @@ interface PracticePosition {
   id: number;
   fen: string;
   sideToMove: 'white' | 'black';
+  goal?: 'win' | 'draw' | 'save';
 }
 
 interface PracticeOpts {
   position: PracticePosition;
   moveUrl: string;
+  text?: Record<string, string>; // chessmen: our texts in the visitor's language (ChessmenUi.practicePage)
 }
 
 interface MoveAnswer {
@@ -46,6 +48,16 @@ export function initModule(opts: PracticeOpts): void {
   let finished = false;
 
   const status = (text: string) => (statusEl.textContent = text);
+  const txt = (key: string, fallback: string) => opts.text?.[key] ?? fallback;
+
+  // the end-of-game message from the API's outcome code, in the visitor's language (the API's message is English)
+  const outcomeText = (outcome: string, englishMessage: string) => {
+    const goal = opts.position.goal || 'win';
+    const key = outcome === 'loss' && goal !== 'win' ? `practice.outcome.loss.${goal}` : `practice.outcome.${outcome}`;
+    const playerMoves = Math.ceil(moves.length / 2);
+    const text = opts.text?.[key];
+    return text ? text.replace('{0}', String(playerMoves)) : englishMessage;
+  };
 
   const cg: CgApi = Chessground(boardEl, {
     orientation: player,
@@ -67,7 +79,7 @@ export function initModule(opts: PracticeOpts): void {
     finished = false;
     renderMoves();
     sync();
-    status('Your move.');
+    status(txt('practice.yourMove', 'Your move.'));
   }
 
   // board state from pos; the player may move only when it is their turn and nothing is pending
@@ -104,17 +116,17 @@ export function initModule(opts: PracticeOpts): void {
   function choosePromotion(dest: Key): Promise<string | undefined> {
     return new Promise(resolve => {
       const roles: [string, string, string][] = [
-        ['q', 'queen', 'Queen'],
-        ['r', 'rook', 'Rook'],
-        ['b', 'bishop', 'Bishop'],
-        ['n', 'knight', 'Knight'],
+        ['q', 'queen', txt('practice.piece.q', 'Queen')],
+        ['r', 'rook', txt('practice.piece.r', 'Rook')],
+        ['b', 'bishop', txt('practice.piece.b', 'Bishop')],
+        ['n', 'knight', txt('practice.piece.n', 'Knight')],
       ];
       const file = dest.charCodeAt(0) - 97;
       const col = player === 'white' ? file : 7 - file;
       const box = document.createElement('div');
       box.className = 'cm-promotion';
       box.setAttribute('role', 'dialog');
-      box.setAttribute('aria-label', 'Choose the promotion piece');
+      box.setAttribute('aria-label', txt('practice.promotion', 'Choose the promotion piece'));
       const done = (letter: string | undefined) => {
         box.remove();
         document.removeEventListener('keydown', onKey);
@@ -152,7 +164,7 @@ export function initModule(opts: PracticeOpts): void {
     busy = true;
     renderMoves();
     sync(last);
-    status('AI Player is thinking…');
+    status(txt('practice.thinking', 'AI Player is thinking…'));
 
     let answer: MoveAnswer;
     try {
@@ -162,7 +174,7 @@ export function initModule(opts: PracticeOpts): void {
       });
       answer = await res.json();
     } catch {
-      answer = { ok: false, error: 'Practice is resting. Please come back later.' };
+      answer = { ok: false, error: 'resting' };
     }
     busy = false;
 
@@ -172,7 +184,12 @@ export function initModule(opts: PracticeOpts): void {
       sans = before.sans;
       renderMoves();
       sync();
-      status(answer.error || 'Something went wrong. Try again.');
+      // the API's error texts are English: show ours
+      status(
+        answer.error === 'resting'
+          ? txt('practice.resting', 'Practice is resting. Please come back later.')
+          : txt('practice.refused', 'That move was not accepted. Try again.'),
+      );
       return;
     }
 
@@ -185,7 +202,13 @@ export function initModule(opts: PracticeOpts): void {
     finished = !!answer.finished;
     renderMoves();
     sync(lastMove);
-    status(finished ? answer.message || 'The game is over.' : 'Your move.');
+    status(
+      finished
+        ? (answer.outcome && outcomeText(answer.outcome, answer.message || '')) ||
+            answer.message ||
+            txt('practice.over', 'The game is over.')
+        : txt('practice.yourMove', 'Your move.'),
+    );
   }
 
   function renderMoves() {

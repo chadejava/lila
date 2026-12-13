@@ -53,6 +53,7 @@ export interface LobbyOpts {
   bots?: boolean;
   aiOpponent?: boolean; // chessmen: server-side computer opponent (fishnet) available
   aiWipSince?: string; // chessmen: "under development" since (ISO instant)
+  cmText?: Record<string, string>; // chessmen: our texts in the visitor's language (ChessmenUi.lobbyText)
 }
 
 export interface LobbyMe {

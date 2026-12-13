@@ -58,7 +58,12 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
     env.web.chessmenPractice
       .random(exclude, goal)
       .map:
-        _.fold(NotFound(jsonError("No position.")))(js => Ok(Json.obj("position" -> js)))
+        _.fold(NotFound(jsonError("No position."))): js =>
+          // chessmen: the card's texts in the visitor's language (the API's own texts are English)
+          val text = lila.web.ChessmenPractice
+            .fromApi(js)
+            .fold(Json.obj())(p => Json.obj("objective" -> p.objective, "name" -> p.name))
+          Ok(Json.obj("position" -> js, "text" -> text))
 
   def practiceMove = AnonBodyOf(parse.tolerantText): body =>
     if body.length > 8000 then BadRequest(jsonError("Too many moves."))

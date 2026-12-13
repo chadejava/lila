@@ -41,8 +41,9 @@ export function startPracticeRefresh(): void {
   async function load() {
     loading = true;
     try {
-      const { position } = await xhr.json(`/position/random?exclude=${id}`);
-      if (position?.fen) render(position);
+      // text: objective and topic name in the visitor's language (Main.practiceRandom)
+      const { position, text } = await xhr.json(`/position/random?exclude=${id}`);
+      if (position?.fen) render(position, text || {});
     } catch {
       // the API is resting: keep the current position and try again next minute
     }
@@ -51,14 +52,17 @@ export function startPracticeRefresh(): void {
     show();
   }
 
-  function render(p: { id: number; fen: string; sideToMove: string; topic?: string; objective?: string }) {
+  function render(
+    p: { id: number; fen: string; sideToMove: string; topic?: string; objective?: string },
+    text: { objective?: string; name?: string },
+  ) {
     id = String(p.id);
     const url = `/position/${p.id}`;
     card!.querySelectorAll<HTMLAnchorElement>('a[href^="/position/"]').forEach(a => (a.href = url));
     const goal = card!.querySelector('.cm-flagship__goal');
-    if (goal && p.objective) goal.textContent = p.objective;
+    if (goal && (text.objective || p.objective)) goal.textContent = text.objective || p.objective!;
     const name = card!.querySelector('.cm-flagship__name');
-    if (name) name.textContent = p.topic || 'Endgame';
+    if (name) name.textContent = text.name || p.topic || '';
     const old = card!.querySelector<HTMLElement>('.cm-flagship__board .mini-board');
     if (old) {
       const board = document.createElement('div');
