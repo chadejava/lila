@@ -48,8 +48,8 @@ Our modifications to the Lichess software are made available in accordance with 
 
 ## Our Philosophy
 
-Chess is a game of 64 squares. What happens on those squares is what matters.
+We believe chess should be about the game, not your identity, rating, or reputation. Play the board, not your opponent.
 
-Your name, age, title, rating, and reputation do not define the moves you make.
+We use Artificial Intelligence not to prove how strong machines can be, but to help humans become stronger.
 
-**Play the board, not your opponent.**
+Train your brain, not your engine.

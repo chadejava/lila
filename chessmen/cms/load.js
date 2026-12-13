@@ -1,6 +1,8 @@
 // chessmen: load our CMS pages (markdown files in this folder) into the lila database.
 // Usage (from the lila folder): mongosh --quiet lichess chessmen/cms/load.js
-// Each entry: CMS page key -> markdown file and title. English only for now.
+// English pages are in this folder; translations in a sub-folder per language (e.g. id/about.md).
+// A translation is loaded only once Chacha has approved it: add it to `translations` below.
+// lila shows the page in the visitor's language and falls back to English.
 const fs = require('fs');
 const path = require('path');
 
@@ -12,29 +14,36 @@ const pages = [
   { key: 'tos', title: 'Terms of Service', file: 'tos.md' },
 ];
 
+// approved translations: language (as lila stores it, e.g. 'id' for Bahasa Indonesia) -> page key -> title
+const translations = {
+  id: {
+    about: 'Tentang chess.men', // approved by Chacha 2026-12-12
+  },
+};
+
 const dir = path.join(process.cwd(), 'chessmen', 'cms');
 
-pages.forEach(p => {
-  const markdown = fs.readFileSync(path.join(dir, p.file), 'utf8');
-  const existing = db.cms_page.findOne({ key: p.key, language: 'en' });
+const save = (key, language, title, file) => {
+  const markdown = fs.readFileSync(file, 'utf8');
+  const existing = db.cms_page.findOne({ key, language });
   if (existing) {
     db.cms_page.updateOne(
       { _id: existing._id },
-      { $set: { title: p.title, markdown, live: true, by: 'lichess', at: new Date() } },
+      { $set: { title, markdown, live: true, by: 'lichess', at: new Date() } },
     );
-    print(`updated ${p.key} (${existing._id})`);
+    print(`updated ${key} ${language} (${existing._id})`);
   } else {
-    const id = 'cm' + p.key.replace(/[^a-z0-9]/gi, '').slice(0, 6);
-    db.cms_page.insertOne({
-      _id: id,
-      key: p.key,
-      language: 'en',
-      title: p.title,
-      markdown,
-      live: true,
-      by: 'lichess',
-      at: new Date(),
-    });
-    print(`created ${p.key} (${id})`);
+    const id = ('cm' + (language === 'en' ? '' : language) + key.replace(/[^a-z0-9]/gi, '')).slice(0, 8);
+    db.cms_page.insertOne({ _id: id, key, language, title, markdown, live: true, by: 'lichess', at: new Date() });
+    print(`created ${key} ${language} (${id})`);
   }
-});
+};
+
+pages.forEach(p => save(p.key, 'en', p.title, path.join(dir, p.file)));
+
+Object.entries(translations).forEach(([language, titles]) =>
+  Object.entries(titles).forEach(([key, title]) => {
+    const page = pages.find(p => p.key === key);
+    save(key, language, title, path.join(dir, language, page.file));
+  }),
+);
