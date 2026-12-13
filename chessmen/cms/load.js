@@ -23,6 +23,28 @@ const translations = {
     support: 'Dukung chess.men', // approved by Chacha 2026-12-12
     source: 'Kode Sumber', // approved by Chacha 2026-12-12
   },
+  // Spanish, French, German: Claude's translation, used as is (Chacha 2026-12-12)
+  es: {
+    about: 'Acerca de chess.men',
+    privacy: 'Política de privacidad',
+    tos: 'Condiciones del servicio',
+    support: 'Apoye a chess.men',
+    source: 'Código fuente',
+  },
+  fr: {
+    about: 'À propos de chess.men',
+    privacy: 'Politique de confidentialité',
+    tos: "Conditions d'utilisation",
+    support: 'Soutenir chess.men',
+    source: 'Code source',
+  },
+  de: {
+    about: 'Über chess.men',
+    privacy: 'Datenschutzerklärung',
+    tos: 'Nutzungsbedingungen',
+    support: 'chess.men unterstützen',
+    source: 'Quellcode',
+  },
 };
 
 const dir = path.join(process.cwd(), 'chessmen', 'cms');
