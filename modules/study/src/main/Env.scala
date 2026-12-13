@@ -60,6 +60,8 @@ final class Env(
   val chapterRepo = ChapterRepo(studyDb(CollName("study_chapter_flat")))
   private val topicRepo = StudyTopicRepo(studyDb(CollName("study_topic")))
   private val userTopicRepo = StudyUserTopicRepo(studyDb(CollName("study_user_topic")))
+  // chessmen: display names in coaching studies (docs/COACHING_DESIGN.md §4.4)
+  val chessmenNames = ChessmenStudyNames(studyDb(CollName("chessmen_study_name")))
 
   lazy val jsonView = wire[JsonView]
 

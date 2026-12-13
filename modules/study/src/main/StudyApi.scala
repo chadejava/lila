@@ -434,6 +434,24 @@ final class StudyApi(
             for _ <- studyRepo.removeMember(study.id, userId)
             yield onMembersChange(study, (study.members - userId), study.members.ids)
 
+  /* chessmen: membership decided by Chess Stream (signed server API, docs/COACHING_DESIGN.md §4.2).
+   * No acceptance step and no lila notification: Chess Stream has already checked the relationship. */
+  def chessmenGrant(studyId: StudyId, userId: UserId, role: StudyMember.Role): Fu[Boolean] =
+    sequenceStudy(studyId): study =>
+      val member = StudyMember(userId, role)
+      for _ <- studyRepo.addMember(study.id, member)
+      yield
+        val members = study.members + member
+        onMembersChange(study, members, members.ids)
+        true
+
+  /* chessmen: removes the member at once; their open board is told to reload and loses access (private study) */
+  def chessmenRevoke(studyId: StudyId, userId: UserId): Funit =
+    sequenceStudy(studyId): study =>
+      (study.isMember(userId) && !study.isOwner(userId)).so:
+        for _ <- studyRepo.removeMember(study.id, userId)
+        yield onMembersChange(study, study.members - userId, study.members.ids)
+
   export studyRepo.{ isMember, isContributor }
 
   private def reloadStudy(id: StudyId, who: Who) =

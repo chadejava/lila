@@ -34,3 +34,185 @@ final class ChessmenApi(env: Env) extends LilaController(env):
         "bodySha256" -> ChessmenServerApi.sha256Hex(body.toArray)
       )
     )
+
+  /* ---- Lessons: private studies managed by Chess Stream (docs/COACHING_DESIGN.md §4.2, §4.4) ---- */
+
+  import lila.study.{ ChessmenStudyNames, Settings, StudyForm, StudyMember, Who }
+  import lila.core.study.Visibility
+  import lila.core.socket.Sri
+
+  private val apiSri = Sri("chessmen-api")
+  private val numberRegex = "[0-9]{6,15}"
+
+  private def jsonBody(body: ByteString): Option[JsObject] =
+    scala.util.Try(Json.parse(body.toArray)).toOption.flatMap(_.asOpt[JsObject])
+
+  private def bad(msg: String) = fuccess(BadRequest(jsonError(msg)))
+
+  /* The player's lila account, created like at a first sign-in if it does not exist yet (decision 2026-12-13):
+   * named by the number, no email, nothing else. */
+  private def ensurePlayer(number: String): Fu[Option[lila.user.User]] =
+    val name = UserName(number)
+    env.user.repo
+      .byId(name.id)
+      .flatMap:
+        case Some(u) => fuccess(u.some)
+        case None =>
+          lila.log("chessmen").info(s"Server API: account $number created for a lesson")
+          env.user.repo.createWithoutEmail(name)
+      .map(_.filter(_.enabled.yes))
+
+  private def roleOf(s: Option[String]): Option[StudyMember.Role] = s match
+    case None | Some("read") => StudyMember.Role.Read.some
+    case Some("write") => StudyMember.Role.Write.some
+    case _ => none
+
+  private def roleName(r: StudyMember.Role) = if r.canWrite then "write" else "read"
+
+  private def importPgn(studyId: StudyId, owner: UserId, pgn: String, name: Option[String]) =
+    val data = StudyForm.importPgn.Data(
+      name = name,
+      mode = lila.study.ChapterMaker.Mode.Normal,
+      initial = false,
+      sticky = false,
+      pgn = chess.format.pgn.PgnStr(pgn),
+      isDefaultName = name.isEmpty
+    )
+    env.study.api.importPgns(studyId, data.toChapterDatas, sticky = false, withRatings = false)(
+      Who(owner, apiSri)
+    )
+
+  /* POST /api/chessmen/study {"owner":"1001001234","ownerName":"Coach Anna","name":"Lesson 1","pgn":"..."}
+   * A private study owned by the player (the coach): chat off, no cloning; members only through this API. */
+  def studyCreate = Signed: body =>
+    jsonBody(body) match
+      case None => bad("JSON body expected.")
+      case Some(js) =>
+        val owner = (js \ "owner").asOpt[String].filter(_.matches(numberRegex))
+        val name = (js \ "name").asOpt[String].map(_.trim).filter(_.nonEmpty)
+        val pgn = (js \ "pgn").asOpt[String].filter(_.trim.nonEmpty)
+        if owner.isEmpty then bad("owner: a player number is required.")
+        else if name.isEmpty then bad("name is required.")
+        else
+          ensurePlayer(owner.get).flatMap:
+            case None => fuccess(NotFound(jsonError("Player account is closed.")))
+            case Some(user) =>
+              val form = StudyForm.FormData(
+                name = name.get,
+                flair = none,
+                visibility = Visibility.`private`,
+                computer = Settings.UserSelection.Everyone,
+                explorer = Settings.UserSelection.Everyone,
+                cloneable = Settings.UserSelection.Nobody,
+                shareable = Settings.UserSelection.Contributor,
+                chat = Settings.UserSelection.Nobody,
+                sticky = true.some,
+                description = false.some
+              )
+              for
+                sc <- env.study.api.create(form)(using Me(user))
+                _ <- (js \ "ownerName")
+                  .asOpt[String]
+                  .flatMap(ChessmenStudyNames.clean)
+                  .so(env.study.chessmenNames.set(sc.study.id, user.id, _))
+                imported <- pgn.fold(fuccess(List.empty[lila.study.Chapter] -> none[lila.core.data.ErrorMsg])):
+                  importPgn(sc.study.id, user.id, _, none)
+                // the empty "Chapter 1" made with the study is not needed when the PGN brought chapters
+                _ <- imported._1.nonEmpty.so(env.study.api.deleteChapter(sc.study.id, sc.chapter.id)(Who(user.id, apiSri)))
+              yield JsonOk(
+                Json
+                  .obj(
+                    "id" -> sc.study.id,
+                    "url" -> s"${env.net.baseUrl}/study/${sc.study.id}",
+                    "chapters" -> imported._1.size
+                  )
+                  .add("error" -> imported._2.map(_.value))
+              )
+
+  /* POST /api/chessmen/study/{id}/import-pgn {"pgn":"...","name":"optional first chapter name"} */
+  def studyImportPgn(id: StudyId) = Signed: body =>
+    jsonBody(body).flatMap(js => (js \ "pgn").asOpt[String].filter(_.trim.nonEmpty).map(js -> _)) match
+      case None => bad("pgn is required.")
+      case Some((js, pgn)) =>
+        env.study.api
+          .byId(id)
+          .flatMap:
+            case None => fuccess(NotFound(jsonError("No such study.")))
+            case Some(study) =>
+              importPgn(study.id, study.ownerId, pgn, (js \ "name").asOpt[String].filter(_.trim.nonEmpty))
+                .map: (chapters, error) =>
+                  JsonOk(Json.obj("chapters" -> chapters.size).add("error" -> error.map(_.value)))
+
+  /* PUT /api/chessmen/study/{id}/member/{number} {"role":"read"|"write","name":"display name"}
+   * Grants access (creating the player's account if needed). No acceptance step, no lila notification. */
+  def studyMemberPut(id: StudyId, number: String) = Signed: body =>
+    val js = jsonBody(body).getOrElse(Json.obj())
+    roleOf((js \ "role").asOpt[String]) match
+      case None => bad("role must be read or write.")
+      case Some(role) =>
+        env.study.api
+          .byId(id)
+          .flatMap:
+            case None => fuccess(NotFound(jsonError("No such study.")))
+            case Some(study) if study.isOwner(UserName(number).id) => bad("The owner is always a member.")
+            case Some(study) =>
+              ensurePlayer(number).flatMap:
+                case None => fuccess(NotFound(jsonError("Player account is closed.")))
+                case Some(user) =>
+                  for
+                    _ <- env.study.api.chessmenGrant(study.id, user.id, role)
+                    _ <- (js \ "name")
+                      .asOpt[String]
+                      .flatMap(ChessmenStudyNames.clean)
+                      .so(env.study.chessmenNames.set(study.id, user.id, _))
+                  yield JsonOk(Json.obj("ok" -> true, "player" -> number, "role" -> roleName(role)))
+
+  /* DELETE /api/chessmen/study/{id}/member/{number}: revokes access immediately */
+  def studyMemberDelete(id: StudyId, number: String) = Signed: _ =>
+    val userId = UserName(number).id
+    env.study.api
+      .byId(id)
+      .flatMap:
+        case None => fuccess(NotFound(jsonError("No such study.")))
+        case Some(study) if study.isOwner(userId) => bad("The owner cannot be removed; delete the study instead.")
+        case Some(study) =>
+          for
+            _ <- env.study.api.chessmenRevoke(study.id, userId)
+            _ <- env.study.chessmenNames.remove(study.id, userId)
+          yield JsonOk(Json.obj("ok" -> true, "player" -> number, "member" -> false))
+
+  /* GET /api/chessmen/study/{id}/members: for Chess Stream's consistency checks */
+  def studyMembers(id: StudyId) = Signed: _ =>
+    env.study.api
+      .byId(id)
+      .flatMap:
+        case None => fuccess(NotFound(jsonError("No such study.")))
+        case Some(study) =>
+          env.study.chessmenNames
+            .of(study.id)
+            .map: names =>
+              JsonOk(
+                Json.obj(
+                  "id" -> study.id,
+                  "members" -> study.members.members.values.toList.map: m =>
+                    Json
+                      .obj(
+                        "player" -> m.id.value,
+                        "role" -> roleName(m.role),
+                        "owner" -> study.isOwner(m.id)
+                      )
+                      .add("name" -> names.get(m.id))
+                )
+              )
+
+  /* DELETE /api/chessmen/study/{id}: deletes the study, its chapters and its display names */
+  def studyDelete(id: StudyId) = Signed: _ =>
+    env.study.api
+      .byId(id)
+      .flatMap:
+        case None => fuccess(NotFound(jsonError("No such study.")))
+        case Some(study) =>
+          for
+            _ <- env.study.api.delete(study)
+            _ <- env.study.chessmenNames.removeStudy(study.id)
+          yield JsonOk(Json.obj("ok" -> true, "deleted" -> study.id))
