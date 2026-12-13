@@ -130,6 +130,7 @@ object Chessmen:
     config.getOptional[String]("chessmen.alias-secret") match
       case Some(secret) => lila.core.chessmen.setAliasSecret(secret)
       case None => lila.log("chessmen").warn("No chessmen.alias-secret: player aliases change at restart")
+    loadEnvironment(config)
     aiOn = config.getOptional[Boolean]("chessmen.ai-opponent").getOrElse(false)
     support = config.getOptional[String]("chessmen.support-url").filter(_.startsWith("https://"))
     providerLogin = config.getOptional[Boolean]("chessmen.login.providers").getOrElse(false)
@@ -142,9 +143,42 @@ object Chessmen:
       config.getOptional[String]("chessmen.server-api.key-id"),
       config.getOptional[String]("chessmen.server-api.public-key")
     )
+    lila.log("chessmen").info(s"Environment: ${env.key}, chess.men site: ${siteUrl.getOrElse("none")}")
     lila.log("chessmen").info(s"Hidden features: ${hidden.toList.sorted.mkString(", ")}")
     lila.log("chessmen").info(s"Computer opponent (fishnet): $aiOn")
     lila.log("chessmen").info(s"Anonymous players: ${lila.core.chessmen.anonymous}")
+
+  /* Environment of this playground: dev (dev.chess.men), stage, or prod (play.chess.men).
+   * Config: chessmen.env = "dev" | "stage" | "prod" (default prod, the strictest).
+   * Same three levels as the Chess Stream C# sites (Development, Staging, Production). */
+  enum Env(val key: String, val badge: Option[String]):
+    case Dev extends Env("dev", Some("DEV"))
+    case Stage extends Env("stage", Some("STAGE"))
+    case Prod extends Env("prod", None)
+
+  @volatile private var environment: Env = Env.Prod
+  def env: Env = environment
+  def isProd: Boolean = environment == Env.Prod
+
+  /* The chess.men C# site (home, accounts, coaching): web.chess.men on dev, chess.men in production.
+   * The header logo links there, so both sites share one home. Config: chessmen.site-url = "https://...",
+   * default by environment; set it to "" to keep the logo on the playground home. */
+  @volatile private var site: Option[String] = Some("https://chess.men")
+  def siteUrl: Option[String] = site
+
+  private def loadEnvironment(config: Configuration): Unit =
+    val key = config.getOptional[String]("chessmen.env").map(_.trim.toLowerCase)
+    environment = Env.values.find(e => key.contains(e.key)).getOrElse:
+      key.foreach(k => lila.log("chessmen").warn(s"Unknown chessmen.env \"$k\", using prod"))
+      Env.Prod
+    val default = environment match
+      case Env.Dev => Some("https://web.chess.men")
+      case Env.Stage => None
+      case Env.Prod => Some("https://chess.men")
+    site = config
+      .getOptional[String]("chessmen.site-url")
+      .fold(default)(u => Some(u.trim.stripSuffix("/")))
+      .filter(_.startsWith("https://"))
 
   /* Server-side computer opponent ("Play against the computer"). Needs fishnet (Stockfish);
    * until it runs, the home page shows the feature as under development.

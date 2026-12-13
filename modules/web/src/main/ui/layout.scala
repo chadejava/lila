@@ -314,13 +314,16 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
       header(id := "top", cls := "cm-header")(
         div(cls := "site-title-nav")(
           (!isAppealUser).option(topnavToggle),
-          a(cls := "site-title", href := langHref("/"), testId("site-title"))(
+          // chessmen: the logo leads to the chess.men site home (shared by both sites), when configured
+          a(cls := "site-title", href := Chessmen.siteUrl.fold(langHref("/"))(_ + "/"), testId("site-title"))(
             if ctx.kid.yes then span(title := trans.site.kidMode.txt(), cls := "kiddo")(":)")
             else ctx.isBot.option(botImage),
             // chessmen: logo image instead of the Lichess icon-font glyph
             ChessmenUi.logoIcon("site-icon"), // chessmen: inline, follows the site theme
             div(cls := "site-name")(siteNameFrag)
           ),
+          // chessmen: "DEV" / "STAGE" badge outside production
+          Chessmen.env.badge.map(b => span(cls := "cm-env-badge", title := s"Environment: ${Chessmen.env.key}")(b)),
           // chessmen: no donate link in the header (UX phase 1)
           (!isAppealUser).option(topnav),
           ctx.blind.option(h2("Navigation"))

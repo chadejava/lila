@@ -932,6 +932,24 @@ main.page-menu .page-menu__content h2 {
   }
 }
 
+// environment badge next to the logo outside production ("DEV", "STAGE")
+#top.cm-header .cm-env-badge {
+  flex: 0 0 auto;
+  margin-inline-start: -8px;
+  padding: 2px 7px;
+  border: 1px solid #c58a1b;
+  border-radius: 999px;
+  color: #f2b84b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+
+  @media (max-width: 649.98px) {
+    display: none;
+  }
+}
+
 .cm-footer__icon.cm-logo {
   width: 28px;
   height: 28px;
