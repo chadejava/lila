@@ -70,17 +70,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
   private def roleName(r: StudyMember.Role) = if r.canWrite then "write" else "read"
 
   private def importPgn(studyId: StudyId, owner: UserId, pgn: String, name: Option[String]) =
-    val data = StudyForm.importPgn.Data(
-      name = name,
-      mode = lila.study.ChapterMaker.Mode.Normal,
-      initial = false,
-      sticky = false,
-      pgn = chess.format.pgn.PgnStr(pgn),
-      isDefaultName = name.isEmpty
-    )
-    env.study.api.importPgns(studyId, data.toChapterDatas, sticky = false, withRatings = false)(
-      Who(owner, apiSri)
-    )
+    env.study.api.chessmenImportPgn(studyId, owner, pgn, name)
 
   /* POST /api/chessmen/study {"owner":"1001001234","ownerName":"Coach Anna","name":"Lesson 1","pgn":"..."}
    * A private study owned by the player (the coach): chat off, no cloning; members only through this API. */
@@ -122,7 +112,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
               yield JsonOk(
                 Json
                   .obj(
-                    "id" -> sc.study.id,
+                    "id" -> sc.study.id.value,
                     "url" -> s"${env.net.baseUrl}/study/${sc.study.id}",
                     "chapters" -> imported._1.size
                   )
@@ -193,7 +183,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
             .map: names =>
               JsonOk(
                 Json.obj(
-                  "id" -> study.id,
+                  "id" -> study.id.value,
                   "members" -> study.members.members.values.toList.map: m =>
                     Json
                       .obj(
@@ -215,4 +205,4 @@ final class ChessmenApi(env: Env) extends LilaController(env):
           for
             _ <- env.study.api.delete(study)
             _ <- env.study.chessmenNames.removeStudy(study.id)
-          yield JsonOk(Json.obj("ok" -> true, "deleted" -> study.id))
+          yield JsonOk(Json.obj("ok" -> true, "deleted" -> study.id.value))

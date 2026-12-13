@@ -452,6 +452,18 @@ final class StudyApi(
         for _ <- studyRepo.removeMember(study.id, userId)
         yield onMembersChange(study, study.members - userId, study.members.ids)
 
+  /* chessmen: PGN chapters added for Chess Stream, as the owner */
+  def chessmenImportPgn(studyId: StudyId, owner: UserId, pgn: String, name: Option[String]) =
+    val data = StudyForm.importPgn.Data(
+      name = name,
+      mode = ChapterMaker.Mode.Normal,
+      initial = false,
+      sticky = false,
+      pgn = chess.format.pgn.PgnStr(pgn),
+      isDefaultName = name.isEmpty
+    )
+    importPgns(studyId, data.toChapterDatas, sticky = false, withRatings = false)(Who(owner, Sri("chessmen-api")))
+
   export studyRepo.{ isMember, isContributor }
 
   private def reloadStudy(id: StudyId, who: Who) =
