@@ -1,5 +1,5 @@
 {
-  "_comment": "chessmen: Bahasa Indonesia texts of our own chess.men screens. DRAFT for Chacha's approval; once approved it moves to conf/chessmen-text/id.json. Terms: chessmen/i18n-glossary-id.md. {0}, {1} = values filled in by the code (a link, a number, a name): keep them.",
+  "_comment": "chessmen: Bahasa Indonesia texts of our own chess.men screens. Approved by Chacha 2026-12-13. Keys: conf/chessmen-text/en.json. Terms: chessmen/i18n-glossary-id.md. {0}, {1} = values filled in by the code (a link, a number, a name): keep them.",
 
   "slogan": "Mainkan papannya, bukan lawan Anda.",
   "hero.sub": "Tinggalkan identitas catur Anda.",
@@ -29,13 +29,13 @@
   "login.error.noEmail": "Kami tidak mendapatkan alamat email yang terverifikasi dari akun tersebut. Untuk Chess.com, mohon izinkan berbagi email Anda.",
   "login.error.other": "Proses masuk belum berhasil kali ini. Silakan coba lagi.",
   "login.q1": "Mengapa Anda memerlukan akun catur saya?",
-  "login.a1": "Kami menggunakan kekuatan bermain Anda untuk mencarikan lawan yang kekuatannya sebanding, serta untuk memilih posisi latihan dan Pemain Kecerdasan Buatan yang sesuai untuk Anda. Kami tidak pernah menampilkan akun catur Anda maupun ratingnya kepada siapa pun di chess.men. Jika Anda masuk dengan Google, kami akan menanyakan kekuatan bermain Anda.",
+  "login.a1": "Kami menggunakan kekuatan bermain Anda untuk mencarikan kawan yang kekuatannya sebanding, serta untuk memilih posisi latihan dan Pemain Kecerdasan Buatan yang sesuai untuk Anda. Kami tidak pernah menampilkan akun catur Anda maupun ratingnya kepada siapa pun di chess.men. Jika Anda masuk dengan Google, kami akan menanyakan kekuatan bermain Anda.",
   "login.q2": "Apa yang Anda terima dari Google, Lichess, atau Chess.com?",
   "login.a2": "Alamat email Anda, untuk mengenali Anda, dan untuk Lichess serta Chess.com juga kekuatan bermain Anda. Tidak pernah kata sandi Anda.",
   "login.q3": "Apakah Anda akan bermain atau memposting di akun Lichess atau Chess.com saya?",
   "login.a3": "Tidak. chess.men hanya membaca. chess.men tidak pernah bermain, memposting, atau mengubah apa pun di akun Anda di sana.",
   "login.q4": "Siapa yang dapat melihat alamat email saya?",
-  "login.a4": "Tidak ada seorang pun di chess.men. Lawan Anda hanya melihat nama acak untuk setiap permainan.",
+  "login.a4": "Tidak ada seorang pun di chess.men. Kawan Anda hanya melihat nama acak untuk setiap permainan.",
   "login.q5": "Mengapa chess.men tidak memakai kata sandi?",
   "login.a5": "Agar tidak ada kata sandi yang terlupa atau dicuri. Google, Lichess, atau Chess.com yang melindungi proses masuk Anda.",
   "login.q6": "Bisakah saya masuk dengan penyedia lain nanti?",
@@ -43,7 +43,7 @@
   "login.q7": "Apa nama pengguna saya?",
   "login.a7": "chess.men memberi Anda sebuah nomor, misalnya 1001001001. Anda tidak perlu memilih nama, dan pemain lain tidak pernah melihatnya.",
   "login.q8": "Apakah saya perlu akun untuk bermain?",
-  "login.a8": "Tidak. Anda dapat bermain dan berlatih sebagai tamu. Dengan akun, kemajuan Anda tersimpan dan kami dapat mempertemukan Anda dengan lawan sesuai kekuatan.",
+  "login.a8": "Tidak. Anda dapat bermain dan berlatih sebagai tamu. Dengan akun, kemajuan Anda tersimpan dan kami dapat mempertemukan Anda dengan kawan sesuai kekuatan.",
   "login.q9": "Saya memakai Chess.com. Ada yang perlu saya ketahui?",
   "login.a9": "Mohon izinkan Chess.com membagikan alamat email Anda. Tanpa itu, kami tidak dapat memasukkan Anda.",
 
@@ -146,10 +146,10 @@
   "builtin.kqkp": "Menteri melawan pion di baris ketujuh",
 
   "play.title": "Mainkan sebuah permainan",
-  "play.sub": "Temukan lawan dengan kekuatan bermain yang sebanding.",
+  "play.sub": "Temukan kawan dengan kekuatan bermain yang sebanding.",
   "play.moreTimeControls": "Kontrol waktu lainnya",
   "play.timeControls": "Kontrol waktu",
-  "play.looking": "Mencari lawan ({0})…",
+  "play.looking": "Mencari kawan ({0})…",
   "play.cancel": "Batal",
   "play.friendText": "Bagikan tautan atau pindai kode QR.",
   "play.aiTitle": "Bermain dengan Kecerdasan Buatan",
@@ -162,6 +162,6 @@
   "philosophy.accent": "Kami menggunakan Kecerdasan Buatan bukan untuk membuktikan seberapa kuat mesin dapat bermain, melainkan untuk membantu manusia menjadi pecatur yang lebih kuat.",
   "philosophy.motto": "Latihlah otak Anda, bukan mesin catur Anda.",
 
-  "privacy.note": "Lawan Anda melihat nama acak untuk setiap permainan, tidak pernah nama pengguna atau rating Anda. Permainan yang sedang berlangsung tidak dapat ditonton; permainan yang sudah selesai dapat diputar ulang oleh siapa pun yang memiliki tautannya, dengan nama acak yang sama.",
+  "privacy.note": "Kawan Anda melihat nama acak untuk setiap permainan, tidak pernah nama pengguna atau rating Anda. Permainan yang sedang berlangsung tidak dapat ditonton; permainan yang sudah selesai dapat diputar ulang oleh siapa pun yang memiliki tautannya, dengan nama acak yang sama.",
   "privacy.about": "Tentang chess.men"
 }
