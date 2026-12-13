@@ -62,8 +62,9 @@
   "support.foot": "Belum bisa berkontribusi secara finansial? Bermain, mengenalkan chess.men, dan memberi masukan juga membantu kami berkembang.",
 
   "practice.ofTheDay": "Posisi unggul hari ini",
-  "practice.refreshTitle": "Posisi baru setiap 60 detik. Arahkan kursor ke kartu untuk menjeda.",
-  "practice.refreshAria": "Posisi baru setiap 60 detik",
+  "practice.refreshTitle": "Posisi baru setiap 60 detik. Arahkan kursor ke papan untuk menjeda. Klik untuk posisi baru sekarang.",
+  "practice.refreshAria": "Posisi baru: berganti setiap 60 detik",
+  "practice.refreshNow": "Posisi baru",
   "practice.playAria": "Mainkan posisi ini: {0}",
   "practice.lead": "Anda unggul. Bisakah Anda mengubahnya menjadi kemenangan?",
   "practice.startingEvaluation": "Evaluasi awal",

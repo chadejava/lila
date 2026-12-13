@@ -62,8 +62,9 @@
   "support.foot": "Sie können nicht finanziell beitragen? Spielen, Teilen und Feedback helfen uns ebenfalls zu wachsen.",
 
   "practice.ofTheDay": "Gewinnstellung des Tages",
-  "practice.refreshTitle": "Alle 60 Sekunden eine neue Stellung. Zeigen Sie auf die Karte, um anzuhalten.",
-  "practice.refreshAria": "Alle 60 Sekunden eine neue Stellung",
+  "practice.refreshTitle": "Alle 60 Sekunden eine neue Stellung. Zeigen Sie auf das Brett, um anzuhalten. Klicken Sie für eine neue Stellung.",
+  "practice.refreshAria": "Neue Stellung: alle 60 Sekunden eine neue",
+  "practice.refreshNow": "Neue Stellung",
   "practice.playAria": "Diese Stellung spielen: {0}",
   "practice.lead": "Sie haben den Vorteil. Können Sie ihn verwerten?",
   "practice.startingEvaluation": "Anfangsbewertung",

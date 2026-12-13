@@ -62,8 +62,9 @@
   "support.foot": "Vous ne pouvez pas contribuer financièrement ? Jouer, partager et nous faire part de vos commentaires nous aide aussi à grandir.",
 
   "practice.ofTheDay": "Position gagnante du jour",
-  "practice.refreshTitle": "Une nouvelle position toutes les 60 secondes. Survolez la carte pour mettre en pause.",
-  "practice.refreshAria": "Une nouvelle position toutes les 60 secondes",
+  "practice.refreshTitle": "Une nouvelle position toutes les 60 secondes. Survolez l'échiquier pour mettre en pause. Cliquez pour une nouvelle position maintenant.",
+  "practice.refreshAria": "Nouvelle position : une nouvelle toutes les 60 secondes",
+  "practice.refreshNow": "Nouvelle position",
   "practice.playAria": "Jouer cette position : {0}",
   "practice.lead": "Vous avez l'avantage. Saurez-vous le concrétiser ?",
   "practice.startingEvaluation": "Évaluation de départ",

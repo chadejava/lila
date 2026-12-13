@@ -62,8 +62,9 @@
   "support.foot": "¿No puede contribuir económicamente? Jugar, compartir y darnos su opinión también nos ayuda a crecer.",
 
   "practice.ofTheDay": "Posición ganadora del día",
-  "practice.refreshTitle": "Una posición nueva cada 60 segundos. Pase el puntero sobre la tarjeta para pausar.",
-  "practice.refreshAria": "Una posición nueva cada 60 segundos",
+  "practice.refreshTitle": "Una posición nueva cada 60 segundos. Pase el puntero sobre el tablero para pausar. Haga clic para una posición nueva ahora.",
+  "practice.refreshAria": "Posición nueva: una nueva cada 60 segundos",
+  "practice.refreshNow": "Posición nueva",
   "practice.playAria": "Jugar esta posición: {0}",
   "practice.lead": "Tiene ventaja. ¿Sabrá convertirla en una victoria?",
   "practice.startingEvaluation": "Evaluación inicial",

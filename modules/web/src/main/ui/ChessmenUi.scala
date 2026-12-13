@@ -284,11 +284,14 @@ object ChessmenUi:
       div(cls := "cm-flagship__body")(
         p(cls := "cm-eyebrow")(
           t("practice.ofTheDay"),
-          // a new position every minute (ui/lobby/src/view/practiceRefresh.ts); paused while the card is hovered
+          // a new position every minute (ui/lobby/src/view/practiceRefresh.ts); paused while the card is hovered;
+          // the countdown is a button: click for a new position at once
           pos.apiId.map: id =>
-            span(
+            button(
+              tpe := "button",
               cls := "cm-refresh",
               attr("data-id") := id.toString,
+              attr("data-now") := t("practice.refreshNow"),
               title := t("practice.refreshTitle"),
               aria("label") := t("practice.refreshAria")
             )("60s")

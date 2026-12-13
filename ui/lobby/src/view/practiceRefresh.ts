@@ -1,6 +1,7 @@
 // chessmen: "Winning position of the day" card on the home page (ChessmenUi.practiceFlagship).
 // A one-minute countdown, then a new position from lila (/position/random), shown in place.
 // Paused while the pointer is over the card or the keyboard focus is in it: the player may be thinking.
+// The countdown is a button: pointing at it shows "↻ New position", a click loads a new position at once.
 
 import { initMiniBoard } from 'lib/view';
 import * as xhr from 'lib/xhr';
@@ -9,12 +10,13 @@ const period = 60;
 
 export function startPracticeRefresh(): void {
   const card = document.querySelector<HTMLElement>('.cm-flagship');
-  const timer = card?.querySelector<HTMLElement>('.cm-refresh');
+  const timer = card?.querySelector<HTMLButtonElement>('.cm-refresh');
   if (!card || !timer) return;
 
   let id = timer.dataset.id || '0';
   let left = period;
   let hovered = false;
+  let onTimer = false;
   let focused = false;
   let loading = false;
 
@@ -22,14 +24,19 @@ export function startPracticeRefresh(): void {
   // seconds only ("60s"), so it never reads like one hour; "⏸" while paused (pointer over the card)
   const show = () => {
     const pausedNow = hovered || focused;
-    timer.textContent = `${pausedNow ? '⏸ ' : ''}${left}s`;
-    timer.classList.toggle('cm-refresh--paused', pausedNow);
+    timer.textContent = onTimer ? `↻ ${timer.dataset.now || ''}` : `${pausedNow ? '⏸ ' : ''}${left}s`;
+    timer.classList.toggle('cm-refresh--paused', pausedNow && !onTimer);
   };
 
   card.addEventListener('mouseenter', () => ((hovered = true), show()));
   card.addEventListener('mouseleave', () => ((hovered = false), show()));
   card.addEventListener('focusin', () => ((focused = true), show()));
   card.addEventListener('focusout', () => ((focused = card.contains(document.activeElement)), show()));
+  timer.addEventListener('mouseenter', () => ((onTimer = true), show()));
+  timer.addEventListener('mouseleave', () => ((onTimer = false), show()));
+  timer.addEventListener('click', () => {
+    if (!loading) load();
+  });
 
   setInterval(() => {
     if (paused()) return;

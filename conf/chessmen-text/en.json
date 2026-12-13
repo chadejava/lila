@@ -62,8 +62,9 @@
   "support.foot": "Can't contribute financially? Playing, sharing and providing feedback also help us grow.",
 
   "practice.ofTheDay": "Winning position of the day",
-  "practice.refreshTitle": "A new position every 60 seconds. Point at the card to pause.",
-  "practice.refreshAria": "A new position every 60 seconds",
+  "practice.refreshTitle": "A new position every 60 seconds. Point at the board to pause. Click for a new position now.",
+  "practice.refreshAria": "New position: a new one every 60 seconds",
+  "practice.refreshNow": "New position",
   "practice.playAria": "Play this position: {0}",
   "practice.lead": "You have the advantage. Can you convert it into a win?",
   "practice.startingEvaluation": "Starting evaluation",
