@@ -79,7 +79,7 @@ final class PgnDump(
       .map(id => s"${game.rated.name} $perf tournament https://lichess.org/tournament/$id")
       .orElse(game.simulId.map(id => s"$perf simul https://lichess.org/simul/$id"))
       // chessmen: no rated/casual in downloads (TASK #005 phase 2b)
-      .getOrElse(if lila.core.chessmen.anonymous then s"$perf game" else s"${game.rated.name} $perf game")
+      .getOrElse(if lila.core.chessmen.anonymous then s"${perf.capitalize} game" else s"${game.rated.name} $perf game")
 
   private def ratingDiffTag(p: Player, tag: Tag.type => TagType) =
     p.ratingDiff.map(rd => Tag(tag(Tag), s"${if !rd.negative then "+" else ""}$rd"))
