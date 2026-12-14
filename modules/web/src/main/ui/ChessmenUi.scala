@@ -118,10 +118,11 @@ object ChessmenUi:
     )
 
   private val presets = List(
-    ("1+0", trans.site.bullet, "zap"),
-    ("3+2", trans.site.blitz, "flame"),
-    ("10+0", trans.site.rapid, "timer"),
-    ("30+0", trans.site.classical, "hourglass")
+    // longest first, all with increment: our philosophy is to enjoy the game
+    ("25+5", trans.site.classical, "hourglass"),
+    ("10+5", trans.site.rapid, "timer"),
+    ("5+3", trans.site.blitz, "flame"),
+    ("2+1", trans.site.bullet, "zap")
   )
 
   /* ---------- "Under development" placeholders with a count-up ----------

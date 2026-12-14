@@ -22,7 +22,7 @@ export function initModule(opts: LobbyOpts) {
     { id: '10+0', lim: 10, inc: 0 },
     { id: '10+5', lim: 10, inc: 5 },
     { id: '15+10', lim: 15, inc: 10 },
-    { id: '30+0', lim: 30, inc: 0 },
+    { id: '25+5', lim: 25, inc: 5 }, // chessmen: instead of 30+0
     { id: '30+20', lim: 30, inc: 20 },
   ];
 

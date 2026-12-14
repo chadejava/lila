@@ -15,10 +15,11 @@ import renderTabs from './tabs';
 type Preset = { id: string; speed: 'bullet' | 'blitz' | 'rapid' | 'classical'; icon: IconName };
 
 export const presets: Preset[] = [
-  { id: '1+0', speed: 'bullet', icon: 'zap' },
-  { id: '3+2', speed: 'blitz', icon: 'flame' },
-  { id: '10+0', speed: 'rapid', icon: 'timer' },
-  { id: '30+0', speed: 'classical', icon: 'hourglass' },
+  // longest first, all with increment: our philosophy is to enjoy the game
+  { id: '25+5', speed: 'classical', icon: 'hourglass' },
+  { id: '10+5', speed: 'rapid', icon: 'timer' },
+  { id: '5+3', speed: 'blitz', icon: 'flame' },
+  { id: '2+1', speed: 'bullet', icon: 'zap' },
 ];
 
 export const icon = (name: IconName, sel = 'span.cm-icon-wrap'): VNode =>
