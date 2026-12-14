@@ -57,6 +57,7 @@ def rated_counts(s):
 
 
 def game(gid):
+    seen.add(gid)
     return mongo("print(JSON.stringify(db.game5.findOne({_id:%s},{ra:1,us:1,s:1,t:1})))" % json.dumps(gid))
 
 
@@ -64,9 +65,13 @@ def challenge_doc(cid):
     return mongo("print(JSON.stringify(db.challenge.findOne({_id:%s})))" % json.dumps(cid))
 
 
+seen = set()  # games this test already made, never taken for a new one
+
+
 def newest_game_between(after_ms):
-    js = ("print(JSON.stringify(db.game5.find({us:{$all:%s}, ca:{$gte:new Date(%d)}},{_id:1,ra:1,us:1})"
-          ".sort({ca:-1}).limit(1).toArray()))") % (json.dumps([A_ID, B_ID]), after_ms)
+    js = ("print(JSON.stringify(db.game5.find({us:{$all:%s}, ca:{$gte:new Date(%d)}, _id:{$nin:%s}},"
+          "{_id:1,ra:1,us:1}).sort({ca:-1}).limit(1).toArray()))") % (
+        json.dumps([A_ID, B_ID]), after_ms, json.dumps(sorted(seen)))
     r = mongo(js)
     return r[0] if r else None
 
@@ -116,10 +121,13 @@ print("tokens:", bool(ta), bool(tb), flush=True)
 
 
 def play_and_resign(gid):
-    """Two moves each through the Board API, then black resigns: a finished game with 4 plies."""
+    """Six moves each through the Board API, then black resigns. At least 10 plies: lila marks a shorter rated
+    game as "boosted" and then allows no rematch (upstream rule)."""
     g = game(gid)
     white, black = g["us"][0], g["us"][1]
-    for t, uci in ((tok[white], "e2e4"), (tok[black], "e7e5"), (tok[white], "g1f3"), (tok[black], "b8c6")):
+    line = "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6 e1g1 e8g8".split()
+    for i, uci in enumerate(line):
+        t = tok[white] if i % 2 == 0 else tok[black]
         r = requests.post(f"{BASE}/api/board/game/{gid}/move/{uci}", headers=bearer(t))
         if not r.ok:
             print("  move", uci, r.status_code, r.text[:120], flush=True)
@@ -196,6 +204,9 @@ requests.post(f"{BASE}/api/board/game/{fid}/abort", headers=bearer(ta))
 g1, g2 = guest(), guest()
 r = g1.post(f"{BASE}/setup/friend", allow_redirects=False,
             data={"variant": 1, "timeMode": 1, "time": 10, "increment": 5, "days": 2, "mode": 1, "color": "random"})
+check("guest asking for rated in the friend form: refused", r.status_code == 400, f"HTTP {r.status_code}")
+r = g1.post(f"{BASE}/setup/friend", allow_redirects=False,
+            data={"variant": 1, "timeMode": 1, "time": 10, "increment": 5, "days": 2, "mode": 0, "color": "random"})
 gid = (r.headers.get("Location") or "").strip("/").split("/")[-1]
 g2.post(f"{BASE}/challenge/{gid}/accept", allow_redirects=False)
 time.sleep(1)
@@ -216,14 +227,34 @@ if bgid:
     requests.delete(f"{BASE}/api/bulk-pairing/{bulk.get('id')}", headers=bearer(ta))
 
 # ---------- 7. automatic pairing (rated seek, taken by the 10+5 pool): ratings DO change ----------
+
+
+def end_open_games():
+    """lila refuses a seek while a player still has a game going (e.g. the one with the guest)."""
+    for t in (ta, tb):
+        playing = requests.get(f"{BASE}/api/account/playing", headers=bearer(t)).json().get("nowPlaying", [])
+        for p in playing:
+            gid_ = p.get("gameId")
+            r = requests.post(f"{BASE}/api/board/game/{gid_}/abort", headers=bearer(t))
+            if not r.ok:
+                requests.post(f"{BASE}/api/board/game/{gid_}/resign", headers=bearer(t))
+    time.sleep(1)
+
+
+end_open_games()
 before = snapshot()
 t0 = int(time.time() * 1000) - 2000
 
 
 def seek(t):
     try:
-        requests.post(f"{BASE}/api/board/seek", headers=bearer(t), timeout=120,
-                      data={"rated": "true", "time": 10, "increment": 5, "color": "random"})
+        r = requests.post(f"{BASE}/api/board/seek", headers=bearer(t), timeout=120, stream=True,
+                          data={"rated": "true", "time": 10, "increment": 5, "color": "random"})
+        if not r.ok:
+            print("  seek refused:", r.status_code, r.text[:120], flush=True)
+            return
+        for _ in r.iter_lines():  # the seek stays open until paired
+            pass
     except requests.exceptions.RequestException:
         pass
 
@@ -251,14 +282,17 @@ if pool_game:
           all((ra_[u] or 0) == (rb[u] or 0) + 1 for u in (A_ID, B_ID)), f"{rb} -> {ra_}")
 
     # ---------- 8. two rematches in a row after the rated game ----------
-    def full_id(s, gid):
-        m = re.search(r'"player":\{"color":"(?:white|black)"[^}]*?"id":"(\w{4})"', s.get(f"{BASE}/{gid}").text)
-        return gid + m.group(1) if m else None
+    def full_id(user, gid):
+        """The player's private game link (game id + per-game player id), from the database: a finished
+        game's page shows players as spectators, without that id."""
+        g = mongo("print(JSON.stringify(db.game5.findOne({_id:%s},{is:1,us:1})))" % json.dumps(gid))
+        i = g["us"].index(user)
+        return gid + g["is"][i * 4:(i + 1) * 4]
 
     def rematch(gid):
         socks = []
         for u in (A_ID, B_ID):
-            fid_ = full_id(sess[u], gid)
+            fid_ = full_id(u, gid)
             hdr = [f"User-Agent: {UA}", f"Origin: {BASE}",
                    "Cookie: " + "; ".join(f"{k}={v}" for k, v in sess[u].cookies.get_dict().items())]
             socks.append(websocket.create_connection(f"{WS}/play/{fid_}/v6?sri=casual{u[:6]}", header=hdr, timeout=3))
