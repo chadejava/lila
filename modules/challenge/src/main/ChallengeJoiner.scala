@@ -44,7 +44,8 @@ private object ChallengeJoiner:
         chess = chessGame,
         players = ByColor: color =>
           lila.game.Player.make(color, if c.finalColor == color then origUser else destUser),
-        rated = c.rated.map(_ && !chessGame.position.variant.fromPosition),
+        // chessmen: casual even for a rated challenge created before the rule (lila.core.chessmen)
+        rated = lila.core.chessmen.pickedOpponent(c.rated.map(_ && !chessGame.position.variant.fromPosition)),
         source = lila.core.game.Source.Friend,
         daysPerTurn = c.daysPerTurn,
         pgnImport = None,

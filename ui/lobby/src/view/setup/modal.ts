@@ -69,7 +69,7 @@ const views = {
     variantPicker(ctrl.setupCtrl),
     fenInput(ctrl.setupCtrl),
     timePickerAndSliders(ctrl.setupCtrl.timeControl, 0),
-    gameModeButtons(ctrl),
+    // chessmen: no rated/casual choice, games with a friend are always casual (server rule)
     colorButtons(ctrl.setupCtrl),
   ],
   ai: ({ setupCtrl }: LobbyController): LooseVNodes => [

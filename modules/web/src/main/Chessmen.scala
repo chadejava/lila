@@ -127,6 +127,10 @@ object Chessmen:
       hiddenPrefixes = prefixesOf(hidden)
     // anonymous playground (lila.core.chessmen): players never see each other's identity
     lila.core.chessmen.setAnonymous(config.getOptional[Boolean]("chessmen.anonymous").getOrElse(true))
+    // challenges and rematches never change ratings (TASK #005 phase 2a)
+    lila.core.chessmen.setCasualChallenges(
+      config.getOptional[Boolean]("chessmen.casual-challenges").getOrElse(true)
+    )
     config.getOptional[String]("chessmen.alias-secret") match
       case Some(secret) => lila.core.chessmen.setAliasSecret(secret)
       case None => lila.log("chessmen").warn("No chessmen.alias-secret: player aliases change at restart")
@@ -169,6 +173,7 @@ object Chessmen:
     lila.log("chessmen").info(s"Hidden features: ${hidden.toList.sorted.mkString(", ")}")
     lila.log("chessmen").info(s"Computer opponent (fishnet): $aiOn")
     lila.log("chessmen").info(s"Anonymous players: ${lila.core.chessmen.anonymous}")
+    lila.log("chessmen").info(s"Casual-only challenges and rematches: ${lila.core.chessmen.casualChallenges}")
 
   /* Environment of this playground: dev (dev.chess.men), stage, or prod (play.chess.men).
    * Config: chessmen.env = "dev" | "stage" | "prod" (default prod, the strictest).

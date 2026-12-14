@@ -112,7 +112,10 @@ final private class Rematcher(
       sloppy = lila.core.game.newGame(
         chess = newGame,
         players = ByColor(returnPlayer(pov.game, _, users)),
-        rated = if users.exists(_.exists(_.user.lame)) then Rated.No else pov.game.rated,
+        // chessmen: a rematch is a picked opponent, so always casual (lila.core.chessmen.pickedOpponent)
+        rated = lila.core.chessmen.pickedOpponent(
+          if users.exists(_.exists(_.user.lame)) then Rated.No else pov.game.rated
+        ),
         source = pov.game.source | lila.core.game.Source.Lobby,
         daysPerTurn = pov.game.daysPerTurn,
         pgnImport = None

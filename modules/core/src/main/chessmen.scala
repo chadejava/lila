@@ -20,6 +20,15 @@ object chessmen:
 
   def anonymous: Boolean = on
   def setAnonymous(value: Boolean): Unit = on = value
+
+  /* A game where a player picks the opponent (challenges by link, QR code, name, API, open challenges,
+   * bulk pairing, rematches) is always casual: only games paired automatically change ratings
+   * (TASK #005 phase 2a). Config chessmen.casual-challenges, default true. */
+  @volatile private var casualPicked = true
+  def casualChallenges: Boolean = casualPicked
+  def setCasualChallenges(value: Boolean): Unit = casualPicked = value
+  def pickedOpponent(rated: _root_.chess.Rated): _root_.chess.Rated =
+    if casualPicked then _root_.chess.Rated.No else rated
   def setAliasSecret(secret: String): Unit = mac = newMac(secret)
 
   private def newMac(secret: String) =

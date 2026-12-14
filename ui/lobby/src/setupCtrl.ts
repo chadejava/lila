@@ -251,7 +251,8 @@ export default class SetupController {
       time: this.timeControl.time().toString(),
       increment: this.timeControl.increment().toString(),
       days: this.timeControl.days().toString(),
-      mode: this.gameMode() === 'casual' ? '0' : '1',
+      // chessmen: a game with a friend is always casual (the server enforces it too)
+      mode: this.gameMode() === 'casual' || this.gameType === 'friend' ? '0' : '1',
       ratingRange: this.ratingRange(),
       level: this.aiLevel().toString(),
       color,

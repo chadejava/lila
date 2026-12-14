@@ -188,9 +188,11 @@ object Challenge:
       case "white" => ColorChoice.White -> chess.White
       case "black" => ColorChoice.Black -> chess.Black
       case _ => ColorChoice.Random -> randomColor
-    val finalRated = timeControl match
-      case TimeControl.Clock(clock) if !lila.core.game.allowRated(variant, clock.some) => Rated.No
-      case _ => rated
+    // chessmen: a picked opponent means a casual game (lila.core.chessmen.pickedOpponent)
+    val finalRated = lila.core.chessmen.pickedOpponent:
+      timeControl match
+        case TimeControl.Clock(clock) if !lila.core.game.allowRated(variant, clock.some) => Rated.No
+        case _ => rated
     val isOpen = challenger == Challenge.Challenger.Open
     Challenge(
       id = availableGameId.into(ChallengeId),

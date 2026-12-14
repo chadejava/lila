@@ -51,7 +51,9 @@ final class ChallengeUi(helpers: Helpers):
       else
         c.destUser.filter(_ => !anon).fold(s"Challenge from $challenger"): dest =>
           s"$challenger challenges ${titleNameOrId(dest.id)}${ctx.pref.showRatings.so(s" (${dest.rating.show})")}"
-    s"$speed$variant ${c.rated.name} Chess • $players"
+    // chessmen: challenges are always casual, so no rated/casual word
+    val mode = if lila.core.chessmen.casualChallenges then "" else s" ${c.rated.name}"
+    s"$speed$variant$mode Chess • $players"
 
   private def details(c: Challenge, requestedColor: Option[Color])(using ctx: Context) =
     div(cls := "details-wrapper")(
@@ -74,7 +76,7 @@ final class ChallengeUi(helpers: Helpers):
           c.open.fold(c.colorChoice.some)(_.colorFor(requestedColor)).map { colorChoice =>
             frag(colorChoice.trans(), br)
           },
-          ratedName(c.rated)
+          (!lila.core.chessmen.casualChallenges).option(ratedName(c.rated)) // chessmen: always casual
         )
       ),
       c.rules.nonEmpty.option(

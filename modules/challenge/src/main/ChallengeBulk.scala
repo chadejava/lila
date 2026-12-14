@@ -107,7 +107,7 @@ final class ChallengeBulkApi(
           .newGame(
             chess = chessGame,
             players = users.map(some).mapWithColor(lila.game.Player.make),
-            rated = bulk.rated,
+            rated = lila.core.chessmen.pickedOpponent(bulk.rated), // chessmen: pairings set by hand are casual
             source = lila.core.game.Source.Api,
             daysPerTurn = bulk.clock.toOption,
             pgnImport = None,
