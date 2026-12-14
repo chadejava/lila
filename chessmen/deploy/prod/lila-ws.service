@@ -1,0 +1,21 @@
+[Unit]
+Description=lila-ws (play.chess.men websockets)
+After=network.target mongod.service redis-server.service
+Requires=mongod.service redis-server.service
+
+[Service]
+User=chessmen
+Group=chessmen
+WorkingDirectory=/srv/chessmen/lila-ws
+ExecStart=/srv/chessmen/lila-ws/target/universal/stage/bin/lila-ws \
+  -J-Xmx2g \
+  -Dconfig.file=/srv/chessmen/config/lila-ws-prod.conf \
+  -Dpidfile.path=/dev/null
+Restart=always
+RestartSec=5
+LimitNOFILE=65536
+StandardOutput=append:/srv/chessmen/logs/lila-ws.log
+StandardError=append:/srv/chessmen/logs/lila-ws.log
+
+[Install]
+WantedBy=multi-user.target

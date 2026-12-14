@@ -1,0 +1,25 @@
+[Unit]
+Description=lila (play.chess.men)
+After=network.target mongod.service redis-server.service lila-ws.service
+Requires=mongod.service redis-server.service
+
+[Service]
+User=chessmen
+Group=chessmen
+WorkingDirectory=/srv/chessmen/lila
+ExecStart=/srv/chessmen/lila/target/universal/stage/bin/lila \
+  -J-Xms1g -J-Xmx6g \
+  -Dconfig.file=/srv/chessmen/config/lila-prod.conf \
+  -Dplay.server.http.address=127.0.0.1 \
+  -Dlogger.file=/srv/chessmen/lila/conf/logger.dev.xml \
+  -Dreactivemongo.api.bson.document.strict=false \
+  -Dpidfile.path=/dev/null \
+  /srv/chessmen/lila
+Restart=always
+RestartSec=5
+LimitNOFILE=65536
+StandardOutput=append:/srv/chessmen/logs/lila.log
+StandardError=append:/srv/chessmen/logs/lila.log
+
+[Install]
+WantedBy=multi-user.target
