@@ -7,6 +7,9 @@
 // API's targetMoves.
 // "Hold the draw" (2026-12-14, TASK #001): the page shows the player's progress ("Move 3 of 10"), counting the
 // player's moves only; the game goes on to the target and evaluation changes are never shown.
+// "Survive this losing position" (2026-12-14, TASK #004): when the API marks a position `survival`, the player
+// defends against the fastest mate; the page shows "Survived 12 of 37 moves" during the game and, at the end, the
+// API's two measurements (survival and Defense Accuracy). Nothing about the evaluation is shown before the end.
 // Tablebase positions: when several moves keep the result for the program, the API lists them (`candidates`);
 // Stockfish in the browser picks the most testing one and the page sends it back as `reply` (2026-12-13).
 
@@ -31,6 +34,7 @@ interface PracticePosition {
   source?: 'tablebase' | 'engine';
   objective?: string; // English, with the move count of "hold the draw" ("... for 20 moves.")
   targetMoves?: number | null; // "hold the draw": the player's moves to play (API, 2026-12-14)
+  survival?: { maxMoves: number } | null; // a scored Survival exercise (API, 2026-12-14)
 }
 
 // think time of the browser Stockfish per move (it plays the defence at full strength)
@@ -53,12 +57,16 @@ interface MoveAnswer {
   finished?: boolean;
   outcome?: string | null;
   message?: string | null;
+  // Survival, only when the game is over: the two measurements (accuracy null = no meaningful decision)
+  survival?: { survived: number; maxMoves: number; decisions: number; correct: number; accuracy: number | null };
 }
 
 export function initModule(opts: PracticeOpts): void {
   const root = document.querySelector<HTMLElement>('.cm-practice-page')!;
   const boardEl = root.querySelector<HTMLElement>('.cm-practice-board')!;
   const statusEl = root.querySelector<HTMLElement>('.cm-practice-page__status')!;
+  const resultEl = root.querySelector<HTMLElement>('.cm-practice-page__result');
+  const survivalMax = opts.position.survival?.maxMoves;
   const listEl = root.querySelector<HTMLElement>('.cm-practice-page__movelist')!;
   const player: Color = opts.position.sideToMove;
 
@@ -81,6 +89,12 @@ export function initModule(opts: PracticeOpts): void {
   // "Your move." and, for "hold the draw", the player's progress: "Move 3 of 10." (the player's moves only)
   const yourMove = () => {
     const text = txt('practice.yourMove', 'Your move.');
+    if (survivalMax) {
+      const survived = txt('practice.survival.progress', 'Survived {0} of {1} moves.')
+        .replace('{0}', String(Math.floor(moves.length / 2)))
+        .replace('{1}', String(survivalMax));
+      return `${text} ${survived}`;
+    }
     if (goal !== 'draw') return text;
     const next = Math.min(Math.ceil(moves.length / 2) + 1, holdMoves);
     const progress = txt('practice.progress', 'Move {0} of {1}.')
@@ -118,6 +132,7 @@ export function initModule(opts: PracticeOpts): void {
     steps = [{ ply: (pos.fullmoves - 1) * 2 + (pos.turn === 'white' ? 0 : 1), fen: makeFen(pos.toSetup()) }];
     keys = [positionKey()];
     finished = false;
+    showResult();
     renderMoves();
     sync();
     status(yourMove());
@@ -210,6 +225,7 @@ export function initModule(opts: PracticeOpts): void {
     finished = !!answer.finished;
     renderMoves();
     sync(lastMove);
+    if (finished && answer.survival) return finishSurvival(answer);
     status(
       finished
         ? (answer.outcome && outcomeText(answer.outcome, answer.message || '')) ||
@@ -217,6 +233,56 @@ export function initModule(opts: PracticeOpts): void {
             txt('practice.over', 'The game is over.')
         : yourMove(),
     );
+  }
+
+  // ---------- Survival: the result at the end ----------
+
+  function finishSurvival(answer: MoveAnswer) {
+    const s = answer.survival!;
+    const fill = (key: string, fallback: string, ...args: (string | number)[]) =>
+      args.reduce<string>((t, a, i) => t.replace(`{${i}}`, String(a)), txt(key, fallback));
+    const lines: [string, boolean][] = [];
+    if (answer.outcome === 'survived') {
+      status(fill('practice.survival.done', 'Survival challenge completed'));
+    } else {
+      // a draw or a win against perfect play: recognised, and logged by the API for investigation
+      status(
+        answer.outcome === 'escaped-win'
+          ? fill('practice.survival.escapedWin', 'You won! A remarkable result.')
+          : fill('practice.survival.escapedDraw', 'You escaped with a draw! A remarkable result.'),
+      );
+      lines.push([fill('practice.survival.unexpected', 'This result is unexpected for this position.'), false]);
+    }
+    lines.push([fill('practice.survival.survived', 'You survived {0} of {1} moves.', s.survived, s.maxMoves), false]);
+    lines.push([
+      s.accuracy === null
+        ? fill('practice.survival.accuracyNA', 'Defense accuracy: N/A')
+        : fill('practice.survival.accuracy', 'Defense accuracy: {0}%', s.accuracy),
+      true,
+    ]);
+    lines.push([
+      s.decisions > 0
+        ? fill('practice.survival.decisions', 'You found the best defense in {0} of {1} decisions.', s.correct, s.decisions)
+        : fill('practice.survival.noDecisions', 'No real decisions in this game.'),
+      false,
+    ]);
+    showResult(lines);
+  }
+
+  function showResult(lines: [string, boolean][] = []) {
+    if (!resultEl) return;
+    resultEl.replaceChildren(
+      ...lines.map(([text, strong]) => {
+        const p = document.createElement('p');
+        if (strong) {
+          const b = document.createElement('strong');
+          b.textContent = text;
+          p.append(b);
+        } else p.textContent = text;
+        return p;
+      }),
+    );
+    resultEl.hidden = lines.length === 0;
   }
 
   // ---------- engine positions: Stockfish in the browser ----------

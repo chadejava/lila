@@ -379,6 +379,7 @@ object ChessmenUi:
             "text" -> lila.web.ChessmenText.forJs(
               "practice.yourMove",
               "practice.progress",
+              "practice.survival.",
               "practice.thinking",
               "practice.resting",
               "practice.refused",
@@ -421,6 +422,8 @@ object ChessmenUi:
               )
             ),
             p(cls := "cm-practice-page__status", role := "status", aria("live") := "polite")(t("practice.yourMove")),
+            // chessmen: Survival result (2026-12-14), filled by the page script at the end of the game
+            div(cls := "cm-practice-page__result", attr("hidden") := "hidden", aria("live") := "polite"),
             st.section(cls := "cm-practice-page__moves", aria.label := t("practice.moves"))(
               h2(cls := "cm-practice-page__moves-title")(t("practice.moves")),
               ol(cls := "cm-practice-page__movelist")

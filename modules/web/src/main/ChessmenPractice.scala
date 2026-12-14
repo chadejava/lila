@@ -37,7 +37,9 @@ object ChessmenPractice:
       apiId: Option[Int] = None, // a position of the chess.men practice API (chess.college collection)
       objectiveText: Option[String] = None, // the API's English objective (with its move counts)
       topicKey: Option[String] = None,
-      engine: Option[EngineCheck] = None // an engine position: played out against Stockfish in the browser
+      engine: Option[EngineCheck] = None, // an engine position: played out against Stockfish in the browser
+      // chessmen: "Survive this losing position" (2026-12-14): the longest survival with perfect defence
+      survivalMax: Option[Int] = None
   ):
     def color: chess.Color = chess.Color.fromWhite(fen.value.split(' ').lift(1).forall(_ != "b"))
     def name(using Translate): String =
@@ -47,6 +49,8 @@ object ChessmenPractice:
     private def moveCount: Option[String] = objectiveText.flatMap("""(\d+) moves""".r.findFirstMatchIn(_)).map(_.group(1))
     def objective(using Translate): String =
       val key = s"practice.objective.$goalKey.${color.fold("white", "black")}"
+      survivalMax.fold(objectiveFor(key))(n => ChessmenText("practice.survival.objective", n.toString))
+    private def objectiveFor(key: String)(using Translate): String =
       goal match
         case Goal.Win => ChessmenText(key)
         case _ => moveCount.fold(objectiveText.getOrElse(ChessmenText(key, "?")))(n => ChessmenText(key, n))
@@ -107,6 +111,7 @@ object ChessmenPractice:
       difficulty = (js \ "difficulty").asOpt[Int],
       apiId = id.some,
       objectiveText = (js \ "objective").asOpt[String].filter(_.nonEmpty),
+      survivalMax = (js \ "survival" \ "maxMoves").asOpt[Int].filter(_ > 0),
       topicKey = (js \ "topicKey").asOpt[String].filter(_.nonEmpty),
       engine = Option
         .when((js \ "source").asOpt[String].contains("engine")):
