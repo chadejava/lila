@@ -162,7 +162,75 @@
   }
 }
 
-.cm-searching {
+/* chessmen: waiting for an opponent (TASK #005 phase 2b). Calm on purpose: no animation besides the
+   preset's own spinner; the time ticks once a second. */
+.cm-wait {
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border: 1px solid $c-border;
+  border-left: 4px solid $c-primary;
+  border-radius: 6px;
+  background: $c-bg-low;
+  color: $c-font;
+
+  &.found {
+    border-left-color: $c-good;
+  }
+
+  &__title {
+    margin: 0;
+    font-weight: 600;
+    font-size: 1.05em;
+  }
+
+  &__tc,
+  &__time {
+    margin: 4px 0 0;
+    color: $c-font-dim;
+  }
+
+  &__time {
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__options {
+    margin-top: 12px;
+  }
+
+  &__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  &__option,
+  &__cancel {
+    min-height: 44px;
+  }
+
+  &__hint {
+    margin: 8px 0 0;
+    font-size: 0.9em;
+    color: $c-font-dim;
+  }
+
+  &__cancel {
+    margin-top: 12px;
+  }
+
+  @media (max-width: 499px) {
+    &__buttons {
+      flex-direction: column;
+    }
+
+    &__option,
+    &__cancel {
+      width: 100%;
+    }
+  }
+}
+
+.cm-wait-note {
   margin: 12px 0 0;
   color: $c-font-dim;
 

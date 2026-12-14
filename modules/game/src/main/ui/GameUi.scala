@@ -335,8 +335,8 @@ final class GameUi(helpers: Helpers):
             showClock(g),
             separator,
             if g.fromPosition then g.variant.name else g.perfType.trans,
-            separator,
-            ratedName(g.rated)
+            // chessmen: players never see rated/casual (TASK #005 phase 2b)
+            (!lila.core.chessmen.anonymous).option(frag(separator, ratedName(g.rated)))
           )
       )
 

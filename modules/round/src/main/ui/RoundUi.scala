@@ -79,7 +79,8 @@ final class RoundUi(helpers: Helpers, gameUi: lila.game.ui.GameUi):
         game.clock.fold(chess.Speed.Correspondence.name): c =>
           s"${chess.Speed(c.config).name} (${c.config.show})"
 
-    val rated = game.rated.name
+    // chessmen: players never see rated/casual (TASK #005 phase 2b)
+    val rated = if lila.core.chessmen.anonymous then "" else s"${game.rated.name} "
     val variant =
       if game.variant == chess.variant.FromPosition
       then "position setup chess"
@@ -97,7 +98,7 @@ final class RoundUi(helpers: Helpers, gameUi: lila.game.ui.GameUi):
       case _ if game.finished => "Game ended"
       case _ => "Game is still ongoing"
     val moves = (game.ply.value - game.startedAtPly.value + 1) / 2
-    s"$p1 $plays $p2 in a $rated $speedAndClock game of $variant. $result after ${pluralize("move", moves)}. Click to replay, analyse, and discuss the game!"
+    s"$p1 $plays $p2 in a $rated$speedAndClock game of $variant. $result after ${pluralize("move", moves)}. Click to replay, analyse, and discuss the game!"
 
   def povChessground(pov: Pov)(using ctx: Context): Frag =
     val orient = pov.color

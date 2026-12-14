@@ -48,8 +48,8 @@ def meta(
                 frag(
                   ui.widgets.showClock(game),
                   separator,
-                  ratedName(game.rated),
-                  separator,
+                  // chessmen: players never see rated/casual (TASK #005 phase 2b)
+                  (!lila.core.chessmen.anonymous).option(frag(ratedName(game.rated), separator)),
                   variantLink(game.variant, game.perfType, initialFen, shortName = true)
                 )
             ),

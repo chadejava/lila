@@ -6,8 +6,11 @@ import lila.ui.ScalatagsTemplate.{ *, given }
 final class AccountUi(helpers: Helpers):
   import helpers.{ *, given }
 
-  def AccountPage(title: String, active: String)(using lila.ui.Context) =
-    Page(title)
+  def AccountPage(title: String, active: String)(using ctx: lila.ui.Context) =
+    // chessmen: the account name is the chess.men number; keep it out of the browser tab title
+    val shown = ctx.me.filter(_ => lila.core.chessmen.anonymous).fold(title): me =>
+      title.replace(s"${me.username} - ", "").replace(s" - ${me.username}", "")
+    Page(shown)
       .css("user.account")
       .js(Esm("user.account"))
       .wrap: body =>

@@ -256,7 +256,44 @@ export default class LobbyController {
   // a guest's own seek, shown as the active preset
   ownHook = (): Hook | undefined => this.hooks.hooks.find(h => h.action === 'cancel');
 
+  // chessmen: the waiting panel on the home page (view/main.ts renderWaiting). Only time and the player's own
+  // choices: no player counts, no ratings, no claims about the search that the client cannot know.
+  private waitSince?: number;
+  private waitTicker?: number;
+  private lastPresetClick = 0;
+  waitKept = 0; // the stage at which the player chose "Keep waiting": its options stay hidden
+  waitNote?: 'pickOther';
+
+  // seconds waited, or undefined when not waiting; keeps a one-second redraw running while waiting
+  waitSeconds = (waiting: boolean): number | undefined => {
+    if (!waiting) {
+      this.waitSince = undefined;
+      this.waitKept = 0;
+      if (this.waitTicker) window.clearInterval(this.waitTicker);
+      this.waitTicker = undefined;
+      return undefined;
+    }
+    this.waitSince ??= Date.now();
+    this.waitTicker ??= window.setInterval(this.redraw, 1000);
+    return Math.floor((Date.now() - this.waitSince) / 1000);
+  };
+
+  // stop searching: pool membership (signed in) or the guest's own seek
+  cancelWait = () => {
+    const own = this.ownHook();
+    if (own) this.clickHook(own.id);
+    this.leavePool();
+    this.waitSince = undefined;
+    this.redraw();
+  };
+
   clickPreset = (id: string) => {
+    // a second click within a moment (double click, impatient tap) is ignored: no duplicate request
+    const now = Date.now();
+    if (now - this.lastPresetClick < 700) return;
+    this.lastPresetClick = now;
+    this.waitNote = undefined;
+    this.waitSince = undefined;
     const own = this.ownHook();
     if (own) {
       this.clickHook(own.id); // cancel the waiting seek
