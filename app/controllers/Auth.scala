@@ -95,13 +95,26 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
           val form = api.loginFormFilled(prefillUsername)
           // chessmen: sign-in with Google / Lichess / Chess.com (no passwords); the password form only with
           // ?password=1 (test accounts on dev) while the provider sign-in is being built
-          val page =
-            if lila.web.Chessmen.providerLoginPage && get("password").isEmpty
-            then lila.web.ui.ChessmenUi.loginPage(lila.web.Chessmen.raynoeLoginUrl.isDefined, get("error"))
-            else views.auth.login(form)
-          Ok.page(page)
-            .map(_.withCanonical(routes.Auth.login))
-            .map(env.security.lilaCookie.ensure)
+          val providerPage = lila.web.Chessmen.providerLoginPage && get("password").isEmpty
+          // chessmen: one sign-in page for both sites, on the chess.men site. Its linked sign-in signs the
+          // player in here too, and its /auth/to-play brings them back to the page they came from.
+          val siteLogin = for
+            site <- lila.web.Chessmen.siteUrl
+            if providerPage && !ctx.isAuth && lila.web.ChessmenHandover.canReceive
+          yield
+            val back = lila.web.ChessmenHandover.safeNext(referrer.map(_.value))
+            def enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+            s"$site/login?next=${enc(s"/auth/to-play?next=${enc(back)}")}"
+          siteLogin match
+            case Some(url) => fuccess(Redirect(url))
+            case None =>
+              val page =
+                if providerPage
+                then lila.web.ui.ChessmenUi.loginPage(lila.web.Chessmen.raynoeLoginUrl.isDefined, get("error"))
+                else views.auth.login(form)
+              Ok.page(page)
+                .map(_.withCanonical(routes.Auth.login))
+                .map(env.security.lilaCookie.ensure)
 
   /* chessmen: sign-in with Google, Lichess or Chess.com through Raynoe (docs/LOGIN_DESIGN.md).
    * start: a random state, kept in a short-lived cookie of this browser, and off to Raynoe.

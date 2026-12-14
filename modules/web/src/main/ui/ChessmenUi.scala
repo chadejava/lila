@@ -90,7 +90,8 @@ object ChessmenUi:
       div(cls := "cm-footer__in")(
         div(cls := "cm-footer__brand")(
           // the wordmark is one flex item: no gap between "chess" and ".men"
-          a(cls := "cm-footer__logo", href := "/")(logoIcon("cm-footer__icon"), span(wordmark(siteName)))
+          // chessmen: the footer logo goes to the chess.men site home, like the header logo.
+          a(cls := "cm-footer__logo", href := lila.web.Chessmen.siteUrl.fold("/")(_ + "/"))(logoIcon("cm-footer__icon"), span(wordmark(siteName)))
         ),
         st.nav(cls := "cm-footer__links", aria.label := t("footer.aria"))(
           a(href := "/about")(trans.site.about()),
