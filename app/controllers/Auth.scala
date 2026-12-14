@@ -291,11 +291,30 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
 
   def logout = Open:
     val sid = env.security.api.reqSessionId(ctx.req)
+    // chessmen: signed out here, signed out on the chess.men site too (sign-out pass, ChessmenHandover)
+    val alsoSite = for
+      me <- ctx.me
+      site <- lila.web.Chessmen.siteUrl
+      pass <- lila.web.ChessmenHandover.make(me.username.value, Some("signout"))
+    yield s"$site/auth/signout?pass=$pass"
     for
       _ <- sid.so(env.security.store.delete)
       _ <- sid.so(env.push.browserSub.unsubscribeBySession)
-      res <- negotiate(Redirect(routes.Auth.login), jsonOkResult)
+      res <- negotiate(alsoSite.fold(Redirect(routes.Auth.login))(Redirect(_)), jsonOkResult)
     yield res.withCookies(env.security.lilaCookie.newSession)
+
+  /* chessmen: the chess.men site signed this player out and sends a sign-out pass: sign out the same player
+   * here too (never anyone else), then back to the chess.men site's home (a fixed address, never from the link). */
+  def chessmenSignout = Open:
+    val home = lila.web.Chessmen.siteUrl.fold("/")(_ + "/")
+    val number = get("pass").flatMap(p => lila.web.ChessmenHandover.check(p, Some("signout")).toOption)
+    if number.isDefined && ctx.me.exists(_.username.value == number.get) then
+      val sid = env.security.api.reqSessionId(ctx.req)
+      for
+        _ <- sid.so(env.security.store.delete)
+        _ <- sid.so(env.push.browserSub.unsubscribeBySession)
+      yield Redirect(home).withCookies(env.security.lilaCookie.newSession)
+    else Redirect(home)
 
   // mobile app BC logout with GET
   def logoutGet = Auth { ctx ?=> _ ?=>

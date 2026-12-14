@@ -16,6 +16,7 @@ import play.api.libs.json.*
  * valid for one minute, accepted once, only by the site named in "aud" (site names as at Raynoe:
  * dev / play for the playground, web / home for the C# site).
  *
+ * A sign-out pass has "act":"signout": the other site then signs out the same player too (and only them).
  * Each site signs with its own private key and checks the other's passes with the other's public key.
  * lila's private key lives only in the server config (chessmen.handover.private-key), never in the code. */
 object ChessmenHandover:
@@ -79,15 +80,18 @@ object ChessmenHandover:
   private def newNonce: String = (1 to 32).map(_ => chars(random.nextInt(chars.length))).mkString
   private def b64(bytes: Array[Byte]) = Base64.getUrlEncoder.withoutPadding.encodeToString(bytes)
 
-  /* A pass for the C# site, for the signed-in player with this chess.men number. */
-  def make(number: String): Option[String] =
+  /* A pass for the C# site, for the signed-in player with this chess.men number;
+   * act = Some("signout") for a sign-out pass. */
+  def make(number: String, act: Option[String] = None): Option[String] =
     for
       (kid, key) <- own
       aud <- siteName
       if number.matches("[0-9]{6,15}")
     yield
       val iat = nowSeconds
-      val json = Json.obj("n" -> number, "iat" -> iat, "exp" -> (iat + lifetime), "nonce" -> newNonce, "kid" -> kid, "aud" -> aud)
+      val json =
+        Json.obj("n" -> number, "iat" -> iat, "exp" -> (iat + lifetime), "nonce" -> newNonce, "kid" -> kid, "aud" -> aud) ++
+          act.fold(Json.obj())(a => Json.obj("act" -> a))
       val head = b64(Json.stringify(json).getBytes("UTF-8"))
       val s = Signature.getInstance("SHA256withRSA")
       s.initSign(key)
@@ -102,8 +106,9 @@ object ChessmenHandover:
     if used.size > 10000 then used.entrySet.removeIf(_.getValue < now)
     Option(used.putIfAbsent(nonce, exp)).isEmpty
 
-  /* The chess.men number of a valid incoming pass. Left = why not (for the log only). */
-  def check(pass: String): Either[String, String] =
+  /* The chess.men number of a valid incoming pass of this kind (act None = sign-in, Some("signout")).
+   * Left = why not (for the log only). */
+  def check(pass: String, act: Option[String] = None): Either[String, String] =
     pass.split('.') match
       case Array(head, sig) =>
         val payload = scala.util.Try(Json.parse(Base64.getUrlDecoder.decode(head))).toOption.flatMap(_.asOpt[JsObject])
@@ -115,6 +120,7 @@ object ChessmenHandover:
         else if key.isEmpty then Left("unknown key")
         else if !verify(key.get, head, sig) then Left("bad signature")
         else if !(str("aud").isDefined && str("aud") == selfName) then Left("not for this site")
+        else if str("act") != act then Left("wrong kind of pass")
         else if !exp.exists(_ > now) then Left("expired")
         else if !(iat.isDefined && iat.get <= now + 30 && exp.get - iat.get <= 120) then Left("bad lifetime")
         else if !str("nonce").exists(_.matches("[A-Za-z0-9_-]{16,64}")) then Left("bad nonce")
