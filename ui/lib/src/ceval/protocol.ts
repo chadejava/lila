@@ -208,7 +208,9 @@ export class Protocol {
       this.send(['position fen', this.work.initialFen, 'moves', ...this.work.moves].join(' '));
       const [by, value] = Object.entries(this.work.search)[0];
       const cmd = Number.isFinite(value) ? `go ${by} ${value}` : 'go';
-      this.send(cmd);
+      // chessmen: optional searchmoves (the practice page: only the moves the tablebase allows)
+      const only = this.work.searchMoves?.length ? ` searchmoves ${this.work.searchMoves.join(' ')}` : '';
+      this.send(cmd + only);
     }
   }
 

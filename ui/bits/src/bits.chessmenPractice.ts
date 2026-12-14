@@ -5,6 +5,8 @@
 // the AI Player is Stockfish in the visitor's browser (lib/ceval, as on the analysis board) and the game is judged
 // here: checkmate, stalemate, insufficient material, threefold repetition, 50 moves; "hold the draw" ends after the
 // objective's move count.
+// Tablebase positions: when several moves keep the result for the program, the API lists them (`candidates`);
+// Stockfish in the browser picks the most testing one and the page sends it back as `reply` (2026-12-13).
 
 import { Chessground } from '@lichess-org/chessground';
 import type { Api as CgApi } from '@lichess-org/chessground/api';
@@ -30,6 +32,8 @@ interface PracticePosition {
 
 // think time of the browser Stockfish per move (it plays the defence at full strength)
 const engineMovetime = 2000;
+// think time when it only chooses among the moves the tablebase allows (all keep the result)
+const chooseMovetime = 1000;
 
 interface PracticeOpts {
   position: PracticePosition;
@@ -41,6 +45,8 @@ interface MoveAnswer {
   ok: boolean;
   error?: string;
   programMove?: { uci: string } | null;
+  // several equal moves for the program: the browser engine picks one and sends it back as `reply`
+  candidates?: string[] | null;
   finished?: boolean;
   outcome?: string | null;
   message?: string | null;
@@ -196,11 +202,14 @@ export function initModule(opts: PracticeOpts): void {
 
     let answer: MoveAnswer;
     try {
-      const res = await xhr.jsonAnyResponse(opts.moveUrl, {
-        method: 'POST',
-        body: JSON.stringify({ positionId: opts.position.id, moves, uci }),
-      });
-      answer = await res.json();
+      answer = await postMove({ positionId: opts.position.id, moves, uci, choose: true });
+      // several moves keep the tablebase result: Stockfish in the browser picks the most testing one
+      // (if it cannot run here, the tablebase's own first choice)
+      if (answer.ok && answer.candidates && answer.candidates.length > 0) {
+        const pick = (await engineMove(answer.candidates, chooseMovetime)) ?? answer.candidates[0];
+        const reply = answer.candidates.includes(pick) ? pick : answer.candidates[0];
+        answer = await postMove({ positionId: opts.position.id, moves, uci, reply });
+      }
     } catch {
       answer = { ok: false, error: 'resting' };
     }
@@ -253,14 +262,25 @@ export function initModule(opts: PracticeOpts): void {
     }
   }
 
-  function engineMove(): Promise<string | undefined> {
+  async function postMove(body: object): Promise<MoveAnswer> {
+    const res = await xhr.jsonAnyResponse(opts.moveUrl, { method: 'POST', body: JSON.stringify(body) });
+    return await res.json();
+  }
+
+  // the search of the next engineMove: think time and, for tablebase positions, the allowed moves
+  let nextSearch: { movetime: number; only?: string[] } = { movetime: engineMovetime };
+
+  function engineMove(only?: string[], movetime = engineMovetime): Promise<string | undefined> {
+    nextSearch = { movetime, only };
     ceval ??= new CevalCtrl({
       variant: { key: 'standard', name: 'Standard', short: 'Std' },
       initialFen: opts.position.fen,
       emit: onEval,
       onUciHover: () => {},
       redraw: () => {},
-      custom: { search: () => ({ by: { movetime: engineMovetime }, multiPv: 1 }) },
+      custom: {
+        search: () => ({ by: { movetime: nextSearch.movetime }, multiPv: 1, searchMoves: nextSearch.only }),
+      },
     });
     const ply = steps[steps.length - 1].ply;
     return new Promise(resolve => {

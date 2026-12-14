@@ -362,6 +362,7 @@ export class CevalCtrl {
       ply: step.ply,
       search: search.by,
       multiPv: search.multiPv,
+      searchMoves: search.searchMoves, // chessmen
       threatMode: s.threatMode,
       emit: this.makeThrottledEmitter(),
     };
