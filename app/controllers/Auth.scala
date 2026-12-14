@@ -315,11 +315,13 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
 
   def logout = Open:
     val sid = env.security.api.reqSessionId(ctx.req)
-    // chessmen: signed out here, signed out on the chess.men site too (sign-out pass, ChessmenHandover)
+    // chessmen: signed out here, signed out on the chess.men site too (sign-out pass, ChessmenHandover);
+    // an admin who impersonates signs out as themselves, and the impersonation ends
+    ctx.impersonatedBy.foreach(env.mod.impersonate.stop)
     val alsoSite = for
-      me <- ctx.me
+      number <- ctx.impersonatedBy.map(_.value).orElse(ctx.me.map(_.username.value))
       site <- lila.web.Chessmen.siteUrl
-      pass <- lila.web.ChessmenHandover.make(me.username.value, Some("signout"))
+      pass <- lila.web.ChessmenHandover.make(number, Some("signout"))
     yield s"$site/auth/signout?pass=$pass"
     for
       _ <- sid.so(env.security.store.delete)
@@ -332,7 +334,10 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
   def chessmenSignout = Open:
     val home = lila.web.Chessmen.siteUrl.fold("/")(_ + "/")
     val number = get("pass").flatMap(p => lila.web.ChessmenHandover.check(p, Some("signout")).toOption)
-    if number.isDefined && ctx.me.exists(_.username.value == number.get) then
+    // the signed-in player, or the admin behind an impersonation (which then ends)
+    val isAdmin = number.exists(n => ctx.impersonatedBy.exists(_.value == UserName(n).id.value))
+    if number.isDefined && (ctx.me.exists(_.username.value == number.get) || isAdmin) then
+      if isAdmin then ctx.impersonatedBy.foreach(env.mod.impersonate.stop)
       val sid = env.security.api.reqSessionId(ctx.req)
       for
         _ <- sid.so(env.security.store.delete)
