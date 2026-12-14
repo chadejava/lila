@@ -39,7 +39,7 @@ def ratings(user):
 
 
 NUMBERS = ratings(USER_A) | ratings(USER_B)
-KEY_RE = re.compile(r'"(rating|ratingDiff|ratingMap|perfs|prov|provisional|ratingRange|[A-Za-z]*Elo)"\s*:')
+KEY_RE = re.compile(r'"(rating|ratingDiff|ratingMap|rd|prov|provisional|ratingRange|[A-Za-z]*Elo)"\s*:')
 NUM_RE = re.compile(r"(?<![\w.#/%-])(" + "|".join(str(n) for n in sorted(NUMBERS)) + r")(?![\w%])")
 findings = []
 
@@ -142,7 +142,8 @@ ch = requests.post(f"{BASE}/api/challenge/open", headers={"User-Agent": UA},
 gid = ch.get("id")
 ra = a.post(f"{BASE}/challenge/{gid}/accept?color=white", allow_redirects=False)
 b.post(f"{BASE}/challenge/{gid}/accept?color=black", allow_redirects=False)
-full_a = (ra.headers.get("Location") or "").strip("/") or None
+m = re.search(r'"player":\{"color":"white"[^}]*?"id":"(\w{4})"', a.get(f"{BASE}/game/{gid}").text)
+full_a = gid + m.group(1) if m else None
 print("game", gid, "rated" if ch.get("rated") else "casual", "fullId", full_a)
 
 msgs = []
@@ -158,7 +159,7 @@ stream_texts = {}
 
 def read_stream(path, tok, label):
     st, text = get(requests.Session(), path, where=label, stream=True, headers=bearer(tok))
-    stream_texts[label] = (st, text[:300])
+    stream_texts[label] = (st, text[:3000])
 
 
 st_threads = [threading.Thread(target=read_stream, args=(f"/api/board/game/stream/{gid}", ta, "board stream A")),
@@ -174,6 +175,10 @@ for t in threads + st_threads:
     t.join()
 for label, msg in msgs:
     scan(label, msg)
+# the opponent's account must not appear in what A receives during the game
+for label, text in [(l, m) for l, m in msgs] + [(k, v[1]) for k, v in stream_texts.items()]:
+    if re.search(r"\b" + re.escape(USER_B) + r"\b", text, re.I):
+        findings.append(("OPPONENT", label, text[:160]))
 print("socket messages:", {l: sum(1 for x in msgs if x[0] == l) for l in {x[0] for x in msgs}}, [m for l, m in msgs if m.startswith(("CONNECT", "CLOSED"))][:3], " streams:", {k: v[0] for k, v in stream_texts.items()})
 
 # ---------- game pages, replay, exports (as A, as B, and as a stranger) ----------
@@ -232,7 +237,7 @@ delete_tokens(b)
 # ---------- report ----------
 
 seen = set()
-keys = [f for f in findings if f[0] == "KEY"]
+keys = [f for f in findings if f[0] in ("KEY", "OPPONENT")]
 nums = [f for f in findings if f[0] != "KEY"]
 print(f"\nKEY findings: {len(keys)}   NUMBER findings: {len(nums)}")
 for kind, where, ctx in keys + nums:
