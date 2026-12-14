@@ -4,7 +4,9 @@
 // Engine positions ("source":"engine", Chess Stream collection checked by Stockfish): no tablebase behind them, so
 // the AI Player is Stockfish in the visitor's browser (lib/ceval, as on the analysis board) and the game is judged
 // here: checkmate, stalemate, insufficient material, threefold repetition, 50 moves; "hold the draw" ends after the
-// objective's move count.
+// API's targetMoves.
+// "Hold the draw" (2026-12-14, TASK #001): the page shows the player's progress ("Move 3 of 10"), counting the
+// player's moves only; the game goes on to the target and evaluation changes are never shown.
 // Tablebase positions: when several moves keep the result for the program, the API lists them (`candidates`);
 // Stockfish in the browser picks the most testing one and the page sends it back as `reply` (2026-12-13).
 
@@ -28,6 +30,7 @@ interface PracticePosition {
   goal?: 'win' | 'draw' | 'save';
   source?: 'tablebase' | 'engine';
   objective?: string; // English, with the move count of "hold the draw" ("... for 20 moves.")
+  targetMoves?: number | null; // "hold the draw": the player's moves to play (API, 2026-12-14)
 }
 
 // think time of the browser Stockfish per move (it plays the defence at full strength)
@@ -68,10 +71,23 @@ export function initModule(opts: PracticeOpts): void {
   let keys: string[] = []; // board, side, castling, en passant after each move (threefold repetition)
   const engineMode = opts.position.source === 'engine';
   const goal = opts.position.goal || 'win';
-  const holdMoves = Number(/(\d+) moves/.exec(opts.position.objective || '')?.[1] || 20);
+  // the API sends the target; the objective's wording only as a fallback for an older API
+  const holdMoves =
+    opts.position.targetMoves || Number(/(\d+) moves/.exec(opts.position.objective || '')?.[1] || 20);
 
   const status = (text: string) => (statusEl.textContent = text);
   const txt = (key: string, fallback: string) => opts.text?.[key] ?? fallback;
+
+  // "Your move." and, for "hold the draw", the player's progress: "Move 3 of 10." (the player's moves only)
+  const yourMove = () => {
+    const text = txt('practice.yourMove', 'Your move.');
+    if (goal !== 'draw') return text;
+    const next = Math.min(Math.ceil(moves.length / 2) + 1, holdMoves);
+    const progress = txt('practice.progress', 'Move {0} of {1}.')
+      .replace('{0}', String(next))
+      .replace('{1}', String(holdMoves));
+    return `${text} ${progress}`;
+  };
 
   // the end-of-game message from the API's outcome code, in the visitor's language (the API's message is English)
   const outcomeText = (outcome: string, englishMessage: string) => {
@@ -104,7 +120,7 @@ export function initModule(opts: PracticeOpts): void {
     finished = false;
     renderMoves();
     sync();
-    status(txt('practice.yourMove', 'Your move.'));
+    status(yourMove());
   }
 
   // board state from pos; the player may move only when it is their turn and nothing is pending
@@ -199,7 +215,7 @@ export function initModule(opts: PracticeOpts): void {
         ? (answer.outcome && outcomeText(answer.outcome, answer.message || '')) ||
             answer.message ||
             txt('practice.over', 'The game is over.')
-        : txt('practice.yourMove', 'Your move.'),
+        : yourMove(),
     );
   }
 
@@ -255,7 +271,7 @@ export function initModule(opts: PracticeOpts): void {
     if (goal === 'draw' && Math.ceil(moves.length / 2) >= holdMoves) return finish('held', lastMove);
     renderMoves();
     sync(lastMove);
-    status(txt('practice.yourMove', 'Your move.'));
+    status(yourMove());
   }
 
   function renderMoves() {

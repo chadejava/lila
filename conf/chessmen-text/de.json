@@ -110,6 +110,7 @@
   "practice.next": "Nächste Stellung",
   "practice.yourMove": "Sie sind am Zug.",
   "practice.thinking": "KI-Spieler überlegt …",
+  "practice.progress": "Zug {0} von {1}.",
   "practice.resting": "Das Training pausiert. Bitte schauen Sie später wieder vorbei.",
   "practice.refused": "Dieser Zug wurde nicht angenommen. Versuchen Sie es erneut.",
   "practice.over": "Die Partie ist beendet.",

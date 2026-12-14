@@ -110,6 +110,7 @@
   "practice.next": "Position suivante",
   "practice.yourMove": "À vous de jouer.",
   "practice.thinking": "Le Joueur IA réfléchit…",
+  "practice.progress": "Coup {0} sur {1}.",
   "practice.resting": "L'entraînement est en pause. Veuillez revenir plus tard.",
   "practice.refused": "Ce coup n'a pas été accepté. Réessayez.",
   "practice.over": "La partie est terminée.",

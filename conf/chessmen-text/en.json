@@ -110,6 +110,7 @@
   "practice.next": "Next position",
   "practice.yourMove": "Your move.",
   "practice.thinking": "AI Player is thinking…",
+  "practice.progress": "Move {0} of {1}.",
   "practice.resting": "Practice is resting. Please come back later.",
   "practice.refused": "That move was not accepted. Try again.",
   "practice.over": "The game is over.",

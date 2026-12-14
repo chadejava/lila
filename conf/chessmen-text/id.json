@@ -110,6 +110,7 @@
   "practice.next": "Posisi berikutnya",
   "practice.yourMove": "Giliran Anda.",
   "practice.thinking": "Pemain Kecerdasan Buatan sedang berpikir…",
+  "practice.progress": "Langkah {0} dari {1}.",
   "practice.resting": "Latihan sedang beristirahat. Silakan kembali nanti.",
   "practice.refused": "Langkah itu tidak diterima. Coba lagi.",
   "practice.over": "Permainan telah selesai.",

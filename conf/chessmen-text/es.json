@@ -110,6 +110,7 @@
   "practice.next": "Siguiente posición",
   "practice.yourMove": "Le toca jugar.",
   "practice.thinking": "El Jugador de Inteligencia Artificial está pensando…",
+  "practice.progress": "Jugada {0} de {1}.",
   "practice.resting": "La práctica está en pausa. Vuelva más tarde.",
   "practice.refused": "No se aceptó esa jugada. Inténtelo de nuevo.",
   "practice.over": "La partida ha terminado.",

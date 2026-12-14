@@ -378,6 +378,7 @@ object ChessmenUi:
             "moveUrl" -> "/position/move",
             "text" -> lila.web.ChessmenText.forJs(
               "practice.yourMove",
+              "practice.progress",
               "practice.thinking",
               "practice.resting",
               "practice.refused",
