@@ -35,9 +35,14 @@ final class Env(
   val static = wire[StaticContent]
 
   // chessmen: practice positions from the chess.men practice API (config chessmen.practice-api, https only)
+  // chessmen.practice-api-direct + practice-api-host: the same API on the local network (no Cloudflare), tried first
   val chessmenPractice = ChessmenPracticeApi(
     ws,
-    appConfig.getOptional[String]("chessmen.practice-api").filter(_.startsWith("https://"))
+    appConfig.getOptional[String]("chessmen.practice-api").filter(_.startsWith("https://")),
+    for
+      url <- appConfig.getOptional[String]("chessmen.practice-api-direct").filter(_.startsWith("http"))
+      host <- appConfig.getOptional[String]("chessmen.practice-api-host").filter(_.nonEmpty)
+    yield url -> host
   )
 
   lazy val emailError = wire[EmailError]

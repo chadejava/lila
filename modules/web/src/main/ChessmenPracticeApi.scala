@@ -3,17 +3,30 @@ package lila.web
 import play.api.libs.json.*
 import play.api.libs.ws.DefaultBodyReadables.*
 import play.api.libs.ws.DefaultBodyWritables.*
-import play.api.libs.ws.StandaloneWSClient
+import play.api.libs.ws.{ StandaloneWSClient, StandaloneWSRequest }
 
 /* chessmen: client of the chess.men practice API (contract: PRACTICE_API.md in the lila-fork notes).
  *
  * The API is a separate, private service (chess.college / tbase.chess.stream). lila only knows its
  * public URL (config chessmen.practice-api): no credential, no database. Players' browsers never call
  * it; they call lila (/position/...), and this class forwards. Any failure or timeout = None, and the
- * pages fall back to the built-in positions (ChessmenPractice.winning). */
-final class ChessmenPracticeApi(ws: StandaloneWSClient, endpoint: Option[String])(using Executor):
+ * pages fall back to the built-in positions (ChessmenPractice.winning).
+ *
+ * direct (config chessmen.practice-api-direct + practice-api-host): the same API on the local network, without
+ * Cloudflare (0.2 s instead of 0.5 to 3 s on dev, 2026-12-13). Tried first; the public URL when it fails. */
+final class ChessmenPracticeApi(
+    ws: StandaloneWSClient,
+    endpoint: Option[String],
+    direct: Option[(String, String)] = None
+)(using Executor):
 
   private val timeout = 3.seconds
+  private val directTimeout = 2.seconds
+
+  /* the direct request (url, virtual host), then the public one */
+  private def requests(query: String): List[StandaloneWSRequest] =
+    direct.toList.map((url, host) => ws.url(s"$url?$query").withVirtualHost(host).withRequestTimeout(directTimeout)) :::
+      endpoint.toList.map(url => ws.url(s"$url?$query").withRequestTimeout(timeout))
 
   def enabled = endpoint.isDefined
 
@@ -26,37 +39,65 @@ final class ChessmenPracticeApi(ws: StandaloneWSClient, endpoint: Option[String]
 
   /* The player's move, forwarded as is (JSON text). Status and body of the API answer. */
   def move(body: String): Fu[(Int, String)] =
-    endpoint.fold(fuccess(503 -> unavailable)): url =>
-      ws.url(s"$url?action=move")
-        .withRequestTimeout(timeout)
-        .addHttpHeaders("Content-Type" -> "application/json")
-        .post(body)
-        .map(res => res.status -> res.body[String])
-        .recover { case _: Exception => 503 -> unavailable }
+    def post(reqs: List[StandaloneWSRequest]): Fu[(Int, String)] = reqs match
+      case Nil => fuccess(503 -> unavailable)
+      case req :: rest =>
+        req
+          .addHttpHeaders("Content-Type" -> "application/json")
+          .post(body)
+          .map(res => res.status -> res.body[String])
+          .recover { case _: Exception => 0 -> "" }
+          .flatMap: (status, text) =>
+            if status == 0 then post(rest) else fuccess(status -> text)
+    post(requests("action=move"))
 
-  /* Home page: one random position, kept a few seconds (all lila calls share one IP at the API). */
-  @volatile private var homeCache: Option[(Long, ChessmenPractice.Position)] = None
+  /* Home page: the API takes a moment to answer, so a position is fetched in advance and the next visitor gets it
+   * at once; while the next one is on its way, the last one is shown again (all lila calls share one IP at the API,
+   * at most one call in flight for the home page). */
+  @volatile private var ready: Option[ChessmenPractice.Position] = None
+  @volatile private var last: Option[ChessmenPractice.Position] = None
+  @volatile private var refilling = false
 
   def homePosition: Fu[ChessmenPractice.Position] =
-    val now = nowMillis
-    homeCache match
-      case Some((at, pos)) if now - at < 5000 => fuccess(pos)
-      case _ =>
+    ready match
+      case Some(pos) =>
+        ready = None
+        last = pos.some
+        refill(pos)
+        fuccess(pos)
+      case None if refilling && last.isDefined => fuccess(last.get)
+      case None =>
         random(0).map: js =>
           val pos = js.flatMap(ChessmenPractice.fromApi).getOrElse(ChessmenPractice.ofTheDay())
-          homeCache = (now -> pos).some
+          last = pos.some
+          refill(pos)
           pos
 
-  private def getPosition(query: String): Fu[Option[JsObject]] =
-    endpoint.fold(fuccess(none[JsObject])): url =>
-      ws.url(s"$url?$query")
-        .withRequestTimeout(timeout)
-        .get()
-        .map: res =>
-          if res.status == 200 then
-            Json.parse(res.body[String]).asOpt[JsObject].flatMap: js =>
-              (js \ "ok").asOpt[Boolean].filter(identity).flatMap(_ => (js \ "position").asOpt[JsObject])
-          else none
+  private def refill(shown: ChessmenPractice.Position): Unit =
+    if !refilling then
+      refilling = true
+      random(~shown.apiId)
+        .map(_.flatMap(ChessmenPractice.fromApi))
         .recover { case _: Exception => none }
+        .foreach: next =>
+          ready = next
+          refilling = false
+
+  private def getPosition(query: String): Fu[Option[JsObject]] =
+    def get(reqs: List[StandaloneWSRequest]): Fu[Option[JsObject]] = reqs match
+      case Nil => fuccess(none)
+      case req :: rest =>
+        req
+          .get()
+          .map: res =>
+            if res.status == 200 then
+              Json.parse(res.body[String]).asOpt[JsObject].flatMap: js =>
+                (js \ "ok").asOpt[Boolean].filter(identity).flatMap(_ => (js \ "position").asOpt[JsObject])
+            else none
+          .recover { case _: Exception => none }
+          .flatMap:
+            case None if rest.nonEmpty => get(rest)
+            case found => fuccess(found)
+    get(requests(query))
 
   private val unavailable = """{"ok":false,"error":"Practice is resting. Please come back later.","maintenance":true}"""
