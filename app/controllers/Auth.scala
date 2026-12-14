@@ -102,7 +102,12 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
             site <- lila.web.Chessmen.siteUrl
             if providerPage && !ctx.isAuth && lila.web.ChessmenHandover.canReceive
           yield
-            val back = lila.web.ChessmenHandover.safeNext(referrer.map(_.value))
+            // a valid referrer is a full URL on this site: keep only its path and query
+            val back = lila.web.ChessmenHandover.safeNext(referrer.map: r =>
+              scala.util
+                .Try(java.net.URI(r.value))
+                .toOption
+                .fold(r.value)(u => Option(u.getRawPath).getOrElse("/") + Option(u.getRawQuery).fold("")("?" + _)))
             def enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
             s"$site/login?next=${enc(s"/auth/to-play?next=${enc(back)}")}"
           siteLogin match
