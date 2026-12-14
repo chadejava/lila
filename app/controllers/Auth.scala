@@ -152,7 +152,13 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
                 case None => env.user.repo.createWithoutEmail(name, lang)
               .flatMap:
                 case Some(user) if user.enabled.yes =>
-                  authenticateUser(user, IsPwned.No, remember = true, Redirect(routes.Lobby.home).some)
+                  // chessmen: linked sign-in, once through the chess.men site (its hand-over, then its
+                  // /auth/to-play brings the player back here), so the player is signed in there too
+                  val home =
+                    if lila.web.ChessmenHandover.canSend && lila.web.Chessmen.siteUrl.isDefined then
+                      s"/auth/chessmen/to-site?next=${java.net.URLEncoder.encode("/auth/to-play?next=%2F", "UTF-8")}"
+                    else routes.Lobby.home.url
+                  authenticateUser(user, IsPwned.No, remember = true, Redirect(home).some)
                     .map(_.discardingCookies(done))
                 case _ => back("provider")
       case _ => back("provider")
