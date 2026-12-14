@@ -26,7 +26,8 @@ echo; cat conf/version.conf; echo
 echo "=== UI build $(date)"
 ./ui/build
 echo "=== server build and package $(date)"
-sbt compile stage
+sbt compile
+sbt stage
 
 if [ -n "$WS_COMMIT" ]; then
   echo "=== lila-ws $(date)"
