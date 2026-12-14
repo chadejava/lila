@@ -3,16 +3,19 @@
 # The private keys stay where they are made: Raynoe (sign-in), the chess.men C# site (hand-over),
 # Chess Stream (server API). See docs/PROD_SETUP.md, step 5.
 
-# sign-in through Raynoe (verifies Raynoe's signed pass)
-chessmen.login.key-id = "raynoe-prod"
+# sign-in through Raynoe (verifies Raynoe's signed pass). Raynoe has ONE key for all chess.men sites
+# (kid cm-2026-12, also in the C# setting CM_PassPublicKeys); play.chess.men uses the same public key.
+chessmen.login.providers = true
+chessmen.login.raynoe-url = "https://services.chessstream.com"
+chessmen.login.key-id = "cm-2026-12"
 chessmen.login.public-key = """-----BEGIN PUBLIC KEY-----
-PASTE RAYNOE'S PROD PUBLIC KEY HERE
+PASTE RAYNOE'S PUBLIC KEY HERE
 -----END PUBLIC KEY-----"""
 
 # hand-over from chess.men to play.chess.men (verifies the C# site's signature)
 chessmen.handover.site-key-id = "handover-web-prod"
 chessmen.handover.site-public-key = """-----BEGIN PUBLIC KEY-----
-PASTE THE CHESS.MEN SITE'S PROD HAND-OVER PUBLIC KEY HERE
+PASTE C:\ChessmenKeys\handover-web-prod\public.pem (YUDIS) HERE
 -----END PUBLIC KEY-----"""
 # lila's own hand-over key (to chess.men): private key in secrets.conf
 chessmen.handover.key-id = "handover-play-prod"
@@ -20,5 +23,5 @@ chessmen.handover.key-id = "handover-play-prod"
 # server API: requests from Chess Stream to /api/chessmen/... (lessons, accounts)
 chessmen.server-api.key-id = "cs-api-prod"
 chessmen.server-api.public-key = """-----BEGIN PUBLIC KEY-----
-PASTE CHESS STREAM'S PROD SERVER-API PUBLIC KEY HERE
+PASTE C:\ChessmenKeys\cs-api-prod\public.pem (YUDIS) HERE
 -----END PUBLIC KEY-----"""
