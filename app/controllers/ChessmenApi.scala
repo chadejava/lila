@@ -195,6 +195,18 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                 )
               )
 
+  /* GET /api/chessmen/study/{id}/pgn: every chapter as PGN (moves, variations, comments with arrows, orientation),
+   * for the lesson builder on chess.men (2026-12-14). Each chapter's ChapterURL tag ends with its chapter id. */
+  def studyPgn(id: StudyId) = Signed: _ =>
+    env.study.api
+      .byId(id)
+      .map:
+        case None => NotFound(jsonError("No such study."))
+        case Some(study) =>
+          val flags = lila.study.PgnDump.fullFlags.copy(clocks = false)
+          Ok.chunked(env.study.pgnDump.chaptersOf(study, _ => flags).map(p => s"${p.value.trim}\n\n\n"))
+            .as("application/x-chess-pgn; charset=utf-8")
+
   /* DELETE /api/chessmen/study/{id}: deletes the study, its chapters and its display names */
   def studyDelete(id: StudyId) = Signed: _ =>
     env.study.api

@@ -941,6 +941,7 @@ POST  /api/chessmen/study/$id<\w{8}>/import-pgn            controllers.ChessmenA
 PUT   /api/chessmen/study/$id<\w{8}>/member/$number<\d{6,15}> controllers.ChessmenApi.studyMemberPut(id: StudyId, number: String)
 DELETE /api/chessmen/study/$id<\w{8}>/member/$number<\d{6,15}> controllers.ChessmenApi.studyMemberDelete(id: StudyId, number: String)
 GET   /api/chessmen/study/$id<\w{8}>/members               controllers.ChessmenApi.studyMembers(id: StudyId)
+GET   /api/chessmen/study/$id<\w{8}>/pgn                   controllers.ChessmenApi.studyPgn(id: StudyId)
 DELETE /api/chessmen/study/$id<\w{8}>                      controllers.ChessmenApi.studyDelete(id: StudyId)
 GET   /position/next                   controllers.Main.practiceNext(exclude: Int ?= 0, goal: String ?= "win")
 GET   /position/random                 controllers.Main.practiceRandom(exclude: Int ?= 0, goal: String ?= "win")
