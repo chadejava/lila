@@ -10,9 +10,11 @@ cd $APP
 
 echo "=== sbt (coursier)"
 if [ ! -x "$HOME/.local/share/coursier/bin/sbt" ]; then
-  curl -fL https://github.com/coursier/coursier/releases/latest/download/cs-x86_64-pc-linux.gz | gzip -d > cs
+  # the JVM launcher of coursier, not the native one: the native build needs AVX2, which older CPUs
+  # (INDRA's AMD FX-8320) do not have. Uses the installed Java 21.
+  curl -fL https://github.com/coursier/launchers/raw/master/coursier -o cs
   chmod +x cs
-  ./cs setup --yes --apps sbt
+  ./cs install --install-dir "$HOME/.local/share/coursier/bin" sbt
   rm -f cs
 fi
 

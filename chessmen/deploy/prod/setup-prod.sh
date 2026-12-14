@@ -20,8 +20,19 @@ APP=/srv/chessmen
 
 echo "=== 1. packages"
 apt-get update
-apt-get install -y git curl gnupg ca-certificates nginx redis-server openjdk-21-jdk-headless \
-  build-essential unzip ufw logrotate cron
+apt-get install -y git curl gnupg ca-certificates nginx redis-server sudo \
+  build-essential unzip ufw logrotate cron unattended-upgrades
+# Java 21: Debian 12 has only Java 17; Eclipse Temurin (Adoptium) publishes Java 21 for Debian 12
+if ! command -v java >/dev/null || ! java -version 2>&1 | grep -q '"21'; then
+  curl -fsSL https://packages.adoptium.net/artifactory/api/gpg/key/public | gpg --dearmor -o /usr/share/keyrings/adoptium.gpg
+  echo "deb [signed-by=/usr/share/keyrings/adoptium.gpg] https://packages.adoptium.net/artifactory/deb bookworm main" \
+    > /etc/apt/sources.list.d/adoptium.list
+  apt-get update
+  apt-get install -y temurin-21-jdk
+fi
+# security updates every day, installed automatically (no automatic restarts)
+echo 'APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";' > /etc/apt/apt.conf.d/20auto-upgrades
 if ! command -v mongod >/dev/null; then
   curl -fsSL https://www.mongodb.org/static/pgp/server-7.0.asc | gpg --dearmor -o /usr/share/keyrings/mongodb-server-7.0.gpg
   echo "deb [ signed-by=/usr/share/keyrings/mongodb-server-7.0.gpg ] http://repo.mongodb.org/apt/debian bookworm/mongodb-org/7.0 main" \
@@ -63,8 +74,10 @@ systemctl enable lila-ws lila
 install -m 644 "$HERE/play.chess.men.nginx.conf" /etc/nginx/sites-available/play.chess.men.conf
 rm -f /etc/nginx/sites-enabled/default
 install -m 755 "$HERE/backup-mongo.sh" $APP/backup-mongo.sh
-crontab -u chessmen -l 2>/dev/null | grep -q backup-mongo.sh || \
-  (crontab -u chessmen -l 2>/dev/null; echo "15 3 * * * $APP/backup-mongo.sh >> $APP/logs/backup.log 2>&1") | crontab -u chessmen -
+# (a user without a crontab yet makes "crontab -l" fail: that is not an error here)
+if ! { crontab -u chessmen -l 2>/dev/null || true; } | grep -q backup-mongo.sh; then
+  { crontab -u chessmen -l 2>/dev/null || true; echo "15 3 * * * $APP/backup-mongo.sh >> $APP/logs/backup.log 2>&1"; } | crontab -u chessmen -
+fi
 cat > /etc/logrotate.d/chessmen <<EOF
 $APP/logs/*.log {
   weekly
