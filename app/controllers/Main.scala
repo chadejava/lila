@@ -73,6 +73,24 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
         .map: (status, json) =>
           Status(status)(json).as(JSON)
 
+  /* chessmen: lesson page (/lesson/:key), a lesson's chapters played against the lesson player in tbase
+   * (docs/LESSON_PLAYER.md). As for practice, lila only forwards and holds no credential. */
+  def lessonPage(key: String, chapter: Option[String]) = Open:
+    val lang = ctx.lang.language.filter(_.isLetter).take(5).toLowerCase
+    env.web.chessmenPractice
+      .lesson(key, if lang.isEmpty then "en" else lang)
+      .flatMap:
+        case Some(js) => Ok.page(lila.web.ui.ChessmenUi.lessonPage(js, chapter, lang))
+        case None => Redirect("/#practice") // unknown lesson, or tbase is resting
+
+  def lessonMove = AnonBodyOf(parse.tolerantText): body =>
+    if body.length > 20000 then BadRequest(jsonError("Too many moves."))
+    else
+      env.web.chessmenPractice
+        .lessonMove(body)
+        .map: (status, json) =>
+          Status(status)(json).as(JSON)
+
   // chessmen: "Support chess.men" form (one-time amount) -> PayPal.me link with that amount in USD
   def supportPaypal = Anon:
     lila.web.Chessmen.supportUrl match

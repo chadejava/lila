@@ -201,6 +201,11 @@ export class Protocol {
       this.setOption('Threads', this.work.threads);
       this.setOption('Hash', this.work.hashSize || 16);
       this.setOption('MultiPV', Math.max(1, this.work.multiPv));
+      // chessmen: play at a given strength (lesson page); back to full strength only if it was ever set
+      if (this.work.elo) {
+        this.setOption('UCI_LimitStrength', 'true');
+        this.setOption('UCI_Elo', Math.min(3190, Math.max(1320, Math.round(this.work.elo))));
+      } else if (this.options.has('UCI_LimitStrength')) this.setOption('UCI_LimitStrength', 'false');
 
       if (this.gameId && this.gameId !== this.work.gameId) this.send('ucinewgame');
       this.gameId = this.work.gameId;

@@ -38,7 +38,16 @@ final class ChessmenPracticeApi(
   def position(id: Int): Fu[Option[JsObject]] = getPosition(s"action=position&id=$id")
 
   /* The player's move, forwarded as is (JSON text). Status and body of the API answer. */
-  def move(body: String): Fu[(Int, String)] =
+  def move(body: String): Fu[(Int, String)] = postJson("action=move", body)
+
+  /* chessmen: lessons (docs/LESSON_PLAYER.md). The lesson's chapters (start, intro, goal; never the rules or the
+   * answers), and the student's move in a chapter, forwarded as is. key and lang are checked by the caller. */
+  def lesson(key: String, lang: String): Fu[Option[JsObject]] =
+    getField(s"action=lesson&key=$key&lang=$lang", "lesson")
+
+  def lessonMove(body: String): Fu[(Int, String)] = postJson("action=lesson-move", body)
+
+  private def postJson(query: String, body: String): Fu[(Int, String)] =
     def post(reqs: List[StandaloneWSRequest]): Fu[(Int, String)] = reqs match
       case Nil => fuccess(503 -> unavailable)
       case req :: rest =>
@@ -49,7 +58,7 @@ final class ChessmenPracticeApi(
           .recover { case _: Exception => 0 -> "" }
           .flatMap: (status, text) =>
             if status == 0 then post(rest) else fuccess(status -> text)
-    post(requests("action=move"))
+    post(requests(query))
 
   /* Home page: the API takes a moment to answer, so a position is fetched in advance and the next visitor gets it
    * at once; while the next one is on its way, the last one is shown again (all lila calls share one IP at the API,
@@ -83,7 +92,9 @@ final class ChessmenPracticeApi(
           ready = next
           refilling = false
 
-  private def getPosition(query: String): Fu[Option[JsObject]] =
+  private def getPosition(query: String): Fu[Option[JsObject]] = getField(query, "position")
+
+  private def getField(query: String, field: String): Fu[Option[JsObject]] =
     def get(reqs: List[StandaloneWSRequest]): Fu[Option[JsObject]] = reqs match
       case Nil => fuccess(none)
       case req :: rest =>
@@ -92,7 +103,7 @@ final class ChessmenPracticeApi(
           .map: res =>
             if res.status == 200 then
               Json.parse(res.body[String]).asOpt[JsObject].flatMap: js =>
-                (js \ "ok").asOpt[Boolean].filter(identity).flatMap(_ => (js \ "position").asOpt[JsObject])
+                (js \ "ok").asOpt[Boolean].filter(identity).flatMap(_ => (js \ field).asOpt[JsObject])
             else none
           .recover { case _: Exception => none }
           .flatMap:

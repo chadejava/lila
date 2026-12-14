@@ -9,8 +9,15 @@ import type { CevalCtrl } from './ctrl';
 
 export type WinningChances = number;
 export type SearchBy = { movetime: number } | { depth: number } | { nodes: number };
-// chessmen: searchMoves limits the search to these moves (UCI `go ... searchmoves`), for the practice page
-export type Search = { by: SearchBy; multiPv: number; indeterminate?: boolean; searchMoves?: string[] };
+// chessmen: searchMoves limits the search to these moves (UCI `go ... searchmoves`), for the practice page;
+// elo plays at that strength (UCI_LimitStrength + UCI_Elo), for the lesson page
+export type Search = {
+  by: SearchBy;
+  multiPv: number;
+  indeterminate?: boolean;
+  searchMoves?: string[];
+  elo?: number;
+};
 export type NodeEfficiencyVsFishnet = Partial<Record<'chess' | 'variant', number>>;
 
 export interface EvalMeta {
@@ -29,6 +36,7 @@ export interface Work extends EvalMeta {
   search: SearchBy;
   multiPv: number;
   searchMoves?: string[]; // chessmen
+  elo?: number; // chessmen
   initialFen: string;
   currentFen: string;
   moves: string[];

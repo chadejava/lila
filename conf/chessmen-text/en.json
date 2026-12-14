@@ -163,5 +163,26 @@
   "philosophy.motto": "Train your brain, not your engine.",
 
   "privacy.note": "Your opponent sees a random name for each game, never your username or rating. Games in progress cannot be watched; finished games can be replayed by anyone with the link, under the same random names.",
-  "privacy.about": "About chess.men"
+  "privacy.about": "About chess.men",
+
+  "lesson.eyebrow": "Lesson",
+  "lesson.untitled": "Lesson",
+  "lesson.by": "By {0}",
+  "lesson.chapters": "Chapters",
+  "lesson.soon": "coming soon",
+  "lesson.hint": "Play each chapter against the AI Player. You can restart a chapter at any time.",
+  "lesson.nothingToPlay": "This lesson has no chapter to play yet.",
+  "lesson.changed": "The lesson has changed. Please reload the page.",
+  "lesson.goal.none": "Play it out.",
+  "lesson.goal.win": "Win the game.",
+  "lesson.goal.mateAny": "Give checkmate.",
+  "lesson.goal.mate": "Give checkmate within {0} moves.",
+  "lesson.goal.draw": "Hold the draw for {0} moves.",
+  "lesson.goal.survive": "Survive {0} moves.",
+  "lesson.outcome.goal_reached": "Goal reached. Well done!",
+  "lesson.outcome.goal_failed": "The goal was not reached. Restart and try again.",
+  "lesson.outcome.checkmate_student": "Checkmate. The AI Player won this time.",
+  "lesson.outcome.checkmate_computer": "Checkmate. You won!",
+  "lesson.outcome.draw": "The game is a draw.",
+  "lesson.outcome.moves": "The chapter's move limit is reached."
 }

@@ -434,6 +434,77 @@ object ChessmenUi:
           )
         )
 
+  /* ---------- Lesson page (/lesson/:key): a lesson's chapters, played against the lesson player in tbase ----------
+   * docs/LESSON_PLAYER.md. The board is driven by ui/bits/src/bits.chessmenLesson.ts; moves go to lila
+   * (/lesson/move), which forwards them to tbase. Only "play" chapters are played here so far. */
+  def lessonPage(lesson: JsObject, chapter: Option[String], lang: String)(using Translate) =
+    val title = (lesson \ "title").asOpt[String].filter(_.nonEmpty) | t("lesson.untitled")
+    val author = (lesson \ "author").asOpt[String].filter(_.nonEmpty)
+    val chapters = (lesson \ "chapters").asOpt[List[JsObject]].orZero
+    Page(title)
+      .csp(_.withWebAssembly) // Stockfish (WebAssembly) in the browser, when the lesson asks for it
+      .js(
+        PageModule(
+          "bits.chessmenLesson",
+          Json
+            .obj(
+              "lesson" -> lesson,
+              "lang" -> lang,
+              "moveUrl" -> "/lesson/move",
+              "text" -> lila.web.ChessmenText.forJs(
+                "practice.yourMove",
+                "practice.thinking",
+                "practice.resting",
+                "practice.refused",
+                "practice.over",
+                "practice.promotion",
+                "practice.piece.",
+                "practice.outcome.",
+                "practice.engineFailed",
+                "lesson."
+              )
+            ) ++ chapter.fold(Json.obj())(c => Json.obj("chapter" -> c))
+        )
+      ):
+        main(cls := "cm-practice-page cm-lesson-page")(
+          div(cls := "cm-practice-page__board")(div(cls := "cg-wrap is2d cm-practice-board")),
+          div(cls := "cm-practice-page__side")(
+            p(cls := "cm-eyebrow")(t("lesson.eyebrow")),
+            h1(cls := "cm-practice-page__title")(title),
+            author.map(a => p(cls := "cm-lesson__author")(t("lesson.by", a))),
+            st.nav(cls := "cm-lesson__chapters", aria.label := t("lesson.chapters"))(
+              ol(
+                chapters.map: c =>
+                  val id = (c \ "id").asOpt[String] | ""
+                  val playable = (c \ "kind").asOpt[String].contains("play") && (c \ "student").asOpt[String].isDefined
+                  li(
+                    button(
+                      tpe := "button",
+                      cls := "cm-lesson__chapter",
+                      attr("data-chapter") := id,
+                      (!playable).option(st.disabled)
+                    )(
+                      (c \ "title").asOpt[String].filter(_.nonEmpty) | id,
+                      (!playable).option(span(cls := "cm-lesson__soon")(" · ", t("lesson.soon")))
+                    )
+                  )
+              )
+            ),
+            h2(cls := "cm-lesson__chapter-title")(),
+            p(cls := "cm-lesson__intro")(),
+            p(cls := "cm-flagship__objective")(strong(cls := "cm-lesson__goal")()),
+            p(cls := "cm-practice-page__status", role := "status", aria("live") := "polite")(t("practice.yourMove")),
+            st.section(cls := "cm-practice-page__moves", aria.label := t("practice.moves"))(
+              h2(cls := "cm-practice-page__moves-title")(t("practice.moves")),
+              ol(cls := "cm-practice-page__movelist")
+            ),
+            div(cls := "cm-practice-page__actions")(
+              button(cls := "button button-metal cm-practice-restart", tpe := "button")(t("practice.restart"))
+            ),
+            p(cls := "cm-flagship__hint")(t("lesson.hint"))
+          )
+        )
+
   /* ---------- Play a game ---------- */
 
   /* The play card. `content` is the lobby app placeholder, or a message when the player

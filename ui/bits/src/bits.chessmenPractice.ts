@@ -16,10 +16,10 @@ import { makeFen, parseFen } from 'chessops/fen';
 import { makeSan } from 'chessops/san';
 import { makeSquare } from 'chessops/util';
 
-import { CevalCtrl } from 'lib/ceval';
-import type { EvalMeta, Step } from 'lib/ceval';
-import type { LocalEval } from 'lib/tree/types';
+import type { Step } from 'lib/ceval';
 import * as xhr from 'lib/xhr';
+
+import { browserEngine, choosePromotion } from './chessmenBoard';
 
 interface PracticePosition {
   id: number;
@@ -140,54 +140,9 @@ export function initModule(opts: PracticeOpts): void {
     const piece = cg.state.pieces.get(dest);
     const promotes = piece?.role === 'pawn' && (dest[1] === '8' || dest[1] === '1');
     // promotion: the player always chooses (a queen can stalemate; a rook or knight may be the win)
-    const promo = promotes ? await choosePromotion(dest) : '';
+    const promo = promotes ? await choosePromotion(boardEl, player, dest, txt) : '';
     if (promo === undefined) return sync(); // cancelled: the pawn goes back
     await send(orig + dest + promo);
-  }
-
-  // queen, rook, bishop, knight over the board, on the promotion square's file; Escape or a click outside cancels
-  function choosePromotion(dest: Key): Promise<string | undefined> {
-    return new Promise(resolve => {
-      const roles: [string, string, string][] = [
-        ['q', 'queen', txt('practice.piece.q', 'Queen')],
-        ['r', 'rook', txt('practice.piece.r', 'Rook')],
-        ['b', 'bishop', txt('practice.piece.b', 'Bishop')],
-        ['n', 'knight', txt('practice.piece.n', 'Knight')],
-      ];
-      const file = dest.charCodeAt(0) - 97;
-      const col = player === 'white' ? file : 7 - file;
-      const box = document.createElement('div');
-      box.className = 'cm-promotion';
-      box.setAttribute('role', 'dialog');
-      box.setAttribute('aria-label', txt('practice.promotion', 'Choose the promotion piece'));
-      const done = (letter: string | undefined) => {
-        box.remove();
-        document.removeEventListener('keydown', onKey);
-        resolve(letter);
-      };
-      const onKey = (e: KeyboardEvent) => e.key === 'Escape' && done(undefined);
-      roles.forEach(([letter, role, label], i) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'cm-promotion__choice';
-        btn.style.left = `${col * 12.5}%`;
-        btn.style.top = `${i * 12.5}%`;
-        btn.setAttribute('aria-label', label);
-        btn.title = label;
-        const pc = document.createElement('piece');
-        pc.className = `${role} ${player}`;
-        btn.appendChild(pc);
-        btn.addEventListener('click', e => {
-          e.stopPropagation();
-          done(letter);
-        });
-        box.appendChild(btn);
-      });
-      box.addEventListener('click', () => done(undefined));
-      document.addEventListener('keydown', onKey);
-      boardEl.appendChild(box);
-      (box.querySelector('button') as HTMLButtonElement).focus();
-    });
   }
 
   async function send(uci: string) {
@@ -250,47 +205,13 @@ export function initModule(opts: PracticeOpts): void {
 
   // ---------- engine positions: Stockfish in the browser ----------
 
-  let ceval: CevalCtrl | undefined;
-  let waiting: { ply: number; resolve: (uci: string | undefined) => void } | undefined;
-
-  function onEval(ev: LocalEval | undefined, meta: EvalMeta) {
-    if (!waiting) return;
-    if (!ev || (ev.bestmove && meta.ply === waiting.ply)) {
-      const w = waiting;
-      waiting = undefined;
-      w.resolve(ev?.bestmove && ev.bestmove !== '(none)' ? ev.bestmove : undefined);
-    }
-  }
-
   async function postMove(body: object): Promise<MoveAnswer> {
     const res = await xhr.jsonAnyResponse(opts.moveUrl, { method: 'POST', body: JSON.stringify(body) });
     return await res.json();
   }
 
-  // the search of the next engineMove: think time and, for tablebase positions, the allowed moves
-  let nextSearch: { movetime: number; only?: string[] } = { movetime: engineMovetime };
-
-  function engineMove(only?: string[], movetime = engineMovetime): Promise<string | undefined> {
-    nextSearch = { movetime, only };
-    ceval ??= new CevalCtrl({
-      variant: { key: 'standard', name: 'Standard', short: 'Std' },
-      initialFen: opts.position.fen,
-      emit: onEval,
-      onUciHover: () => {},
-      redraw: () => {},
-      custom: {
-        search: () => ({ by: { movetime: nextSearch.movetime }, multiPv: 1, searchMoves: nextSearch.only }),
-      },
-    });
-    const ply = steps[steps.length - 1].ply;
-    return new Promise(resolve => {
-      waiting = { ply, resolve };
-      if (!ceval!.start(`p${ply}`, steps)) {
-        waiting = undefined;
-        resolve(undefined);
-      }
-    });
-  }
+  const engine = browserEngine(opts.position.fen);
+  const engineMove = (only?: string[], movetime = engineMovetime) => engine(steps, { movetime, only });
 
   // the game is over: the outcome code (the same codes as the API, texts practice.outcome.*), else undefined
   function gameEnd(): string | undefined {

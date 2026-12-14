@@ -363,6 +363,7 @@ export class CevalCtrl {
       search: search.by,
       multiPv: search.multiPv,
       searchMoves: search.searchMoves, // chessmen
+      elo: search.elo, // chessmen
       threatMode: s.threatMode,
       emit: this.makeThrottledEmitter(),
     };
