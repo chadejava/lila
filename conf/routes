@@ -932,6 +932,8 @@ GET   /auth/chessmen/callback          controllers.Auth.chessmenCallback
 GET   /auth/chessmen/handover          controllers.Auth.chessmenHandover
 GET   /auth/chessmen/to-site           controllers.Auth.chessmenToSite
 GET   /auth/chessmen/signout           controllers.Auth.chessmenSignout
+GET   /auth/chessmen/impersonate       controllers.Auth.chessmenImpersonate
+GET   /auth/chessmen/impersonate-stop  controllers.Auth.chessmenImpersonateStop
 GET   /apple-touch-icon.png            controllers.Main.appleTouchIcon
 # chessmen: server API for Chess Stream (signed requests, docs/COACHING_DESIGN.md §4)
 GET   /api/chessmen/ping               controllers.ChessmenApi.ping

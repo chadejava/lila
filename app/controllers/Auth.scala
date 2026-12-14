@@ -340,6 +340,43 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
       yield Redirect(home).withCookies(env.security.lilaCookie.newSession)
     else Redirect(home)
 
+  /* chessmen: impersonation started on the chess.men site by an admin (pass "impersonate", n = admin, t = player).
+   * The admin must be signed in here as themselves (or already impersonating) and hold lila's Impersonate
+   * permission: the pass alone never lets anyone impersonate. Then back to the chess.men site (fixed address). */
+  def chessmenImpersonate = Open:
+    val home = lila.web.Chessmen.siteUrl.fold("/")(_ + "/")
+    get("pass").map(lila.web.ChessmenHandover.checkImpersonate) match
+      case Some(Right((admin, target))) =>
+        val realId = ctx.impersonatedBy.map(_.value).orElse(ctx.me.map(_.userId.value))
+        if !realId.contains(UserName(admin).id.value) then
+          lila.log("chessmen").warn(s"Impersonation refused: $admin is not the one signed in here")
+          fuccess(Redirect(home))
+        else
+          for
+            adminUser <- env.user.repo.byId(UserName(admin).id)
+            targetUser <- env.user.repo.byId(UserName(target).id).flatMap:
+              case Some(u) => fuccess(u.some)
+              case None => env.user.repo.createWithoutEmail(UserName(target), none)
+          yield (adminUser, targetUser) match
+            case (Some(a), Some(t)) if lila.mod.canImpersonate(t.id)(using Me(a)) =>
+              env.mod.impersonate.start(Me(a).modId, t)
+              Redirect(home)
+            case _ =>
+              lila.log("chessmen").warn(s"Impersonation refused: $admin has no Impersonate permission here")
+              Redirect(home)
+      case Some(Left(why)) =>
+        lila.log("chessmen").warn(s"Impersonation pass refused: $why")
+        fuccess(Redirect(home))
+      case None => fuccess(Redirect(home))
+
+  /* chessmen: the chess.men site stopped impersonating: stop here too, only for that admin. */
+  def chessmenImpersonateStop = Open:
+    val back = lila.web.Chessmen.siteUrl.fold("/")(_ + "/admin/impersonate?done=stopped")
+    val admin = get("pass").flatMap(p => lila.web.ChessmenHandover.check(p, Some("impersonate-stop")).toOption)
+    admin.foreach: a =>
+      ctx.impersonatedBy.filter(_.value == UserName(a).id.value).foreach(env.mod.impersonate.stop)
+    Redirect(back)
+
   // mobile app BC logout with GET
   def logoutGet = Auth { ctx ?=> _ ?=>
     negotiate(

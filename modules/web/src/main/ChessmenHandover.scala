@@ -17,6 +17,8 @@ import play.api.libs.json.*
  * dev / play for the playground, web / home for the C# site).
  *
  * A sign-out pass has "act":"signout": the other site then signs out the same player too (and only them).
+ * Impersonation (admins only): "act":"impersonate" with "t" = the player to view as, from the C# site;
+ * "act":"impersonate-stop" in both directions. The receiving site still checks the admin's own permission.
  * Each site signs with its own private key and checks the other's passes with the other's public key.
  * lila's private key lives only in the server config (chessmen.handover.private-key), never in the code. */
 object ChessmenHandover:
@@ -109,6 +111,16 @@ object ChessmenHandover:
   /* The chess.men number of a valid incoming pass of this kind (act None = sign-in, Some("signout")).
    * Left = why not (for the log only). */
   def check(pass: String, act: Option[String] = None): Either[String, String] =
+    checkPayload(pass, act).map(p => (p \ "n").as[String])
+
+  /* An impersonation pass: (admin number, number of the player to view as). */
+  def checkImpersonate(pass: String): Either[String, (String, String)] =
+    checkPayload(pass, Some("impersonate")).flatMap: p =>
+      (p \ "t").asOpt[String].filter(_.matches("[0-9]{6,15}")) match
+        case Some(t) => Right((p \ "n").as[String] -> t)
+        case None => Left("bad target")
+
+  private def checkPayload(pass: String, act: Option[String]): Either[String, JsObject] =
     pass.split('.') match
       case Array(head, sig) =>
         val payload = scala.util.Try(Json.parse(Base64.getUrlDecoder.decode(head))).toOption.flatMap(_.asOpt[JsObject])
@@ -126,7 +138,7 @@ object ChessmenHandover:
         else if !str("nonce").exists(_.matches("[A-Za-z0-9_-]{16,64}")) then Left("bad nonce")
         else if !str("n").exists(_.matches("[0-9]{6,15}")) then Left("bad number")
         else if !markUsed(str("nonce").get, exp.get) then Left("already used")
-        else Right(str("n").get)
+        else Right(payload.get)
       case _ => Left("unreadable pass")
 
   private def verify(key: PublicKey, head: String, sig: String): Boolean =

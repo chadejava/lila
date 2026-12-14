@@ -155,7 +155,12 @@ final class Mod(
     ctx.impersonatedBy match
       case Some(modId) =>
         env.mod.impersonate.stop(modId)
-        Redirect(routes.User.show(me.username))
+        // chessmen: impersonation is linked with the chess.men site: stop it there too
+        val alsoSite = for
+          site <- lila.web.Chessmen.siteUrl
+          pass <- lila.web.ChessmenHandover.make(modId.value, Some("impersonate-stop"))
+        yield s"$site/auth/impersonate-stop?pass=$pass"
+        alsoSite.fold(Redirect(routes.User.show(me.username)))(Redirect(_))
       case None =>
         UserStr
           .read(username)
