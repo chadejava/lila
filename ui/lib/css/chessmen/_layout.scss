@@ -190,6 +190,104 @@ html:not(.transp) body {
       top: 2px;
     }
 
+    // chessmen: challenge and notification buttons only while something is waiting (count above 0);
+    // otherwise the signed-in header ends like the chess.men site's: account (number) and settings
+    > div:has(> #challenge-toggle .data-count[data-count='0']),
+    > div:has(> #notify-toggle .data-count[data-count='0']) {
+      display: none;
+    }
+
+    // account button: same as the chess.men C# site (.cm-user in its site.css)
+    .cm-user {
+      position: relative;
+    }
+
+    .cm-user__toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 44px;
+      padding: 0 10px;
+      border-radius: var(--cm-radius-sm);
+      color: $c-font-dim;
+      font-size: 15px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      svg {
+        width: 20px;
+        height: 20px;
+      }
+    }
+
+    .cm-user__toggle:hover,
+    .cm-user[open] .cm-user__toggle {
+      color: $c-font;
+      background: $c-bg-low;
+    }
+
+    .cm-user__menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      z-index: $z-dropdown-109;
+      min-width: 224px;
+      padding: 6px;
+      background: $c-bg-header-dropdown;
+      border: 1px solid $c-border;
+      border-radius: var(--cm-radius);
+      box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+
+      form {
+        margin: 0;
+      }
+    }
+
+    .cm-user__who {
+      margin: 0 0 6px;
+      padding: 10px 12px;
+      color: $c-font-dim;
+      font-size: 14px;
+      border-bottom: 1px solid $c-border;
+
+      strong {
+        color: $c-font;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
+    .cm-user__item {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      padding: 10px 12px;
+      border: none;
+      border-radius: var(--cm-radius-sm);
+      background: none;
+      color: $c-font;
+      font: inherit;
+      font-size: 15px;
+      text-align: start;
+      text-decoration: none;
+      cursor: pointer;
+
+      &:hover {
+        background: $c-bg-low;
+      }
+    }
+
+    @media (max-width: 649.98px) {
+      .cm-user__number {
+        display: none;
+      }
+    }
+
     .signin-or-signup {
       display: flex;
       align-items: center;

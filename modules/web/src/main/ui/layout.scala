@@ -145,6 +145,39 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
       div(id := "dasher_app", cls := "dropdown")
     )
 
+  /* chessmen: the signed-in header ends like the chess.men C# site's: the person icon with the player's number
+   * (shown only to its owner) opening a small menu, then the settings button (lila's own account and settings
+   * menu, "dasher"). Coaching links go to the chess.men site through the sign-in hand-over. */
+  def chessmenAccount(me: User)(using ctx: Context) =
+    val number = me.username.value
+    val prefs = trans.preferences.preferences.txt()
+    def siteLink(path: String) =
+      if ChessmenHandover.canSend then s"/auth/chessmen/to-site?next=${java.net.URLEncoder.encode(path, "UTF-8")}"
+      else Chessmen.siteUrl.fold(path)(_ + path)
+    frag(
+      tag("details")(cls := "cm-user")(
+        tag("summary")(cls := "cm-user__toggle", title := "Your account", aria.label := "Your account")(
+          ChessmenUi.icon("user-round"),
+          span(cls := "cm-user__number")(number)
+        ),
+        div(cls := "cm-user__menu")(
+          p(cls := "cm-user__who")("Signed in as ", strong(number)),
+          Chessmen.siteUrl.isDefined.option(
+            frag(
+              a(cls := "cm-user__item", href := siteLink("/my-coach"))("My coach"),
+              a(cls := "cm-user__item", href := siteLink("/coach"))("Coaching")
+            )
+          ),
+          postForm(action := routes.Auth.logout):
+            button(cls := "cm-user__item", tpe := "submit")(trans.site.logOut())
+        )
+      ),
+      div(cls := "dasher")(
+        button(cls := "toggle link", title := prefs, aria.label := prefs)(ChessmenUi.icon("settings")),
+        div(id := "dasher_app", cls := "dropdown")
+      )
+    )
+
   def anonDasher(using ctx: Context) =
     val prefs = trans.preferences.preferences.txt()
     frag(
@@ -347,7 +380,8 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
                 frag(
                   // chessmen: no online-friends box (no social features)
                   allNotifications(challenges, notifications),
-                  dasher(me)
+                  // chessmen: same account button as the chess.men site (number + menu), then settings
+                  chessmenAccount(me)
                 )
               .getOrElse:
                 error.not.option(anonDasher)
