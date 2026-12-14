@@ -254,7 +254,10 @@ export default class LobbyController {
   };
 
   // a guest's own seek, shown as the active preset
-  ownHook = (): Hook | undefined => this.hooks.hooks.find(h => h.action === 'cancel');
+  // chessmen: a seek the player has just cancelled counts as gone at once, before the server confirms
+  private cancelledHook?: string;
+  ownHook = (): Hook | undefined =>
+    this.hooks.hooks.find(h => h.action === 'cancel' && h.id !== this.cancelledHook);
 
   // chessmen: the waiting panel on the home page (view/main.ts renderWaiting). Only time and the player's own
   // choices: no player counts, no ratings, no claims about the search that the client cannot know.
@@ -281,7 +284,11 @@ export default class LobbyController {
   // stop searching: pool membership (signed in) or the guest's own seek
   cancelWait = () => {
     const own = this.ownHook();
-    if (own) this.clickHook(own.id);
+    // straight to the server: clickHook ignores clicks while the seek list is animating (hooks.stepping)
+    if (own) {
+      this.socket.send('cancel', own.id);
+      this.cancelledHook = own.id;
+    }
     this.leavePool();
     this.waitSince = undefined;
     this.redraw();
@@ -296,7 +303,8 @@ export default class LobbyController {
     this.waitSince = undefined;
     const own = this.ownHook();
     if (own) {
-      this.clickHook(own.id); // cancel the waiting seek
+      this.socket.send('cancel', own.id); // cancel the waiting seek (not clickHook: it can ignore the click)
+      this.cancelledHook = own.id;
       if (own.clock === id) return;
     }
     this.clickPool(id);
