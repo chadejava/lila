@@ -218,3 +218,76 @@ final class ChessmenApi(env: Env) extends LilaController(env):
             _ <- env.study.api.delete(study)
             _ <- env.study.chessmenNames.removeStudy(study.id)
           yield JsonOk(Json.obj("ok" -> true, "deleted" -> study.id.value))
+
+  /* ---- Playing strength (TASK #005 phase 1, docs/RATINGS.md) ----
+   * Ratings stay server-side: these two actions answer only signed Chess Stream requests. */
+
+  private val seedPerfs: List[PerfKey] = List(PerfKey.bullet, PerfKey.blitz, PerfKey.rapid, PerfKey.classical)
+
+  /* POST /api/chessmen/rating/seed
+   * {"number":"1001001234","perfs":{"blitz":{"rating":1300,"deviation":350}, ...}}
+   * Sets the starting rating of a time control ONLY while it has no rated game: an established rating is never
+   * overwritten. Rating kept within lila's limits (400..4000), deviation within 45..500. */
+  def ratingSeed = Signed: body =>
+    jsonBody(body) match
+      case None => bad("JSON body expected.")
+      case Some(js) =>
+        val number = (js \ "number").asOpt[String].filter(_.matches(numberRegex))
+        val asked = seedPerfs.flatMap: pk =>
+          (js \ "perfs" \ pk.value).asOpt[JsObject].flatMap: o =>
+            for
+              r <- (o \ "rating").asOpt[Int]
+              d = (o \ "deviation").asOpt[Int].getOrElse(lila.rating.Glicko.maxDeviation.toInt)
+            yield (pk, r, d)
+        number match
+          case None => bad("number expected.")
+          case Some(_) if asked.isEmpty => bad("perfs expected (bullet, blitz, rapid, classical).")
+          case Some(n) =>
+            ensurePlayer(n).flatMap:
+              case None => fuccess(NotFound(jsonError("Account closed.")))
+              case Some(u) =>
+                asked
+                  .sequentially: (pk, r, d) =>
+                    env.user.perfsRepo
+                      .perfOf(u.id, pk)
+                      .flatMap: cur =>
+                        if cur.nb > 0 then fuccess(pk.value -> JsString("established"))
+                        else
+                          val glicko = lila.rating.Glicko.default.copy(
+                            rating = r.toDouble.atLeast(lila.rating.Glicko.minRating.value.toDouble)
+                              .atMost(lila.rating.Glicko.maxRating.value.toDouble),
+                            deviation = d.toDouble.atLeast(lila.rating.Glicko.minDeviation.toDouble)
+                              .atMost(lila.rating.Glicko.maxDeviation)
+                          )
+                          env.user.perfsRepo
+                            .setPerf(u.id, pk, cur.copy(glicko = glicko))
+                            .inject(pk.value -> JsString("seeded"))
+                  .map: res =>
+                    lila.log("chessmen").info(s"Server API: rating seed $n ${res.map((k, v) => s"$k=${v.value}").mkString(" ")}")
+                    JsonOk(Json.obj("ok" -> true, "number" -> n, "perfs" -> JsObject(res)))
+
+  /* GET /api/chessmen/rating/:number: the internal playing strength, for Chess Stream only (diagnostics,
+   * improvement snapshots). Never forwarded to a browser. */
+  def ratingGet(number: String) = Signed: _ =>
+    env.user.repo
+      .byId(UserName(number).id)
+      .flatMap:
+        case None => fuccess(NotFound(jsonError("No such player.")))
+        case Some(u) =>
+          env.user.perfsRepo
+            .perfsOf(u)
+            .map: perfs =>
+              JsonOk(
+                Json.obj(
+                  "number" -> number,
+                  "perfs" -> JsObject(seedPerfs.map: pk =>
+                    val p = perfs(pk)
+                    pk.value -> Json.obj(
+                      "rating" -> p.glicko.rating.toInt,
+                      "deviation" -> p.glicko.deviation.toInt,
+                      "volatility" -> p.glicko.volatility,
+                      "games" -> p.nb,
+                      "provisional" -> p.glicko.provisional.yes
+                    ))
+                )
+              )

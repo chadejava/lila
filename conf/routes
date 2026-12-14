@@ -943,6 +943,8 @@ DELETE /api/chessmen/study/$id<\w{8}>/member/$number<\d{6,15}> controllers.Chess
 GET   /api/chessmen/study/$id<\w{8}>/members               controllers.ChessmenApi.studyMembers(id: StudyId)
 GET   /api/chessmen/study/$id<\w{8}>/pgn                   controllers.ChessmenApi.studyPgn(id: StudyId)
 DELETE /api/chessmen/study/$id<\w{8}>                      controllers.ChessmenApi.studyDelete(id: StudyId)
+POST  /api/chessmen/rating/seed       controllers.ChessmenApi.ratingSeed
+GET   /api/chessmen/rating/$number<\d{6,15}> controllers.ChessmenApi.ratingGet(number: String)
 GET   /position/next                   controllers.Main.practiceNext(exclude: Int ?= 0, goal: String ?= "win")
 GET   /position/random                 controllers.Main.practiceRandom(exclude: Int ?= 0, goal: String ?= "win")
 POST  /position/move                   controllers.Main.practiceMove
