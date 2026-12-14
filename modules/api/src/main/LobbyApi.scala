@@ -32,7 +32,8 @@ final class LobbyApi(
               "rounds" -> lobbySocket.counters.rounds
             )
           )
-          .add("ratingMap", me.map(_.perfs).map(ratingMap))
+          // chessmen: the player's own ratings stay on the server when anonymous (no rating-range sliders)
+          .add("ratingMap", me.map(_.perfs).map(ratingMap).filter(_ => !lila.core.chessmen.anonymous))
           .add(
             "me",
             me.map: u =>

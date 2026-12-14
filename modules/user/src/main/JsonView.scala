@@ -83,7 +83,9 @@ object JsonView:
         "id" -> l.user.id,
         "username" -> l.user.name,
         "perfs" -> Json.obj(
-          l.perfKey.value -> Json.obj("rating" -> l.rating, "progress" -> l.progress)
+          // chessmen: ratings are never sent to a browser or an API client when anonymous
+          l.perfKey.value -> (if lila.core.chessmen.anonymous then Json.obj()
+                              else Json.obj("rating" -> l.rating, "progress" -> l.progress))
         )
       )
       .add("title" -> l.user.title)
@@ -91,14 +93,17 @@ object JsonView:
       .add("patronColor" -> l.user.patronAndColor.map(_.color))
 
   given perfWrites: OWrites[Perf] = OWrites: o =>
-    Json
-      .obj(
-        "games" -> o.nb,
-        "rating" -> o.glicko.rating.toInt,
-        "rd" -> o.glicko.deviation.toInt,
-        "prog" -> o.progress
-      )
-      .add("prov", o.glicko.provisional)
+    // chessmen: only the number of games when anonymous: no rating, deviation, progress or provisional flag
+    if lila.core.chessmen.anonymous then Json.obj("games" -> o.nb)
+    else
+      Json
+        .obj(
+          "games" -> o.nb,
+          "rating" -> o.glicko.rating.toInt,
+          "rd" -> o.glicko.deviation.toInt,
+          "prog" -> o.progress
+        )
+        .add("prov", o.glicko.provisional)
 
   def keyedPerfJson(p: KeyedPerf): JsObject =
     Json.obj(p.key.value -> p.perf)

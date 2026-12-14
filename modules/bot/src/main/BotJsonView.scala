@@ -14,16 +14,18 @@ final class BotJsonView(
     rematches: lila.game.Rematches
 )(using Executor):
 
-  def gameFull(game: Game)(using Translate): Fu[JsObject] = gameRepo.withInitialFen(game).flatMap(gameFull)
+  def gameFull(game: Game)(using Translate): Fu[JsObject] =
+    gameRepo.withInitialFen(game).flatMap(gameFull(_))
 
-  def gameFull(wf: WithInitialFen)(using Translate): Fu[JsObject] =
+  // chessmen: `as` = the side of the player who streams the game (their own side keeps its account)
+  def gameFull(wf: WithInitialFen, as: Option[Color] = None)(using Translate): Fu[JsObject] =
     gameState(wf).map: state =>
-      gameImmutable(wf) ++ Json.obj(
+      gameImmutable(wf, as) ++ Json.obj(
         "type" -> "gameFull",
         "state" -> state
       )
 
-  def gameImmutable(wf: WithInitialFen)(using Translate): JsObject =
+  def gameImmutable(wf: WithInitialFen, as: Option[Color] = None)(using Translate): JsObject =
     import wf.*
     Json
       .obj(
@@ -33,8 +35,8 @@ final class BotJsonView(
         "perf" -> Json.obj("name" -> game.perfType.trans),
         "rated" -> game.rated,
         "createdAt" -> game.createdAt,
-        "white" -> playerJson(game.pov(Color.white)),
-        "black" -> playerJson(game.pov(Color.black)),
+        "white" -> playerJson(game.pov(Color.white), as),
+        "black" -> playerJson(game.pov(Color.black), as),
         "initialFen" -> fen.fold("startpos")(_.value)
       )
       .add("clock" -> game.clock.map(_.config))
@@ -86,17 +88,20 @@ final class BotJsonView(
     "gone" -> false
   )
 
-  private def playerJson(pov: Pov) =
-    val light = pov.player.userId.flatMap(lightUserApi.sync)
+  private def playerJson(pov: Pov, as: Option[Color] = None) =
+    // chessmen: anonymous players: no rating for anyone (own included); the opponent is the per-game alias
+    val anon = lila.core.chessmen.anonymous && pov.player.aiLevel.isEmpty
+    val light = pov.player.userId.flatMap(lightUserApi.sync).filter(_ => !anon || as.contains(pov.color))
     Json
       .obj()
       .add("aiLevel" -> pov.player.aiLevel)
       .add("id" -> light.map(_.id))
-      .add("name" -> light.map(_.name))
+      .add("name" -> light.map(_.name.value).orElse:
+        anon.option(lila.core.chessmen.alias(pov.player.id.value, pov.color.white)))
       .add("title" -> light.map(_.title))
-      .add("rating" -> pov.player.rating)
-      .add("ratingDiff" -> pov.player.ratingDiff)
-      .add("provisional" -> pov.player.provisional)
+      .add("rating" -> pov.player.rating.filter(_ => !lila.core.chessmen.anonymous))
+      .add("ratingDiff" -> pov.player.ratingDiff.filter(_ => !lila.core.chessmen.anonymous))
+      .add("provisional" -> (pov.player.provisional.yes && !lila.core.chessmen.anonymous))
 
   private given OWrites[chess.Clock.Config] = OWrites: c =>
     Json.obj(

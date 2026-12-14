@@ -42,10 +42,11 @@ final class Lobby(env: Env) extends LilaController(env):
   def seeks = OpenOrScoped():
     negotiateJson:
       ctx.me.fold(env.lobby.seekApi.forAnon)(me => env.lobby.seekApi.forMe(using me)).map { seeks =>
-        // chessmen: other players' seeks show no username or rating when anonymous
+        // chessmen: other players' seeks show no username when anonymous, and no seek shows a rating
+        // (not even the player's own: ratings never reach the browser)
         val anon = lila.core.chessmen.anonymous
         Ok(JsArray(seeks.map: seek =>
-          if anon && !ctx.me.exists(_.is(seek.user.id))
-          then seek.render - "username" - "rating" - "provisional"
-          else seek.render)).privateCache(10.seconds)
+          if !anon then seek.render
+          else if ctx.me.exists(_.is(seek.user.id)) then seek.render - "rating" - "provisional"
+          else seek.render - "username" - "rating" - "provisional")).privateCache(10.seconds)
       }

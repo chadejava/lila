@@ -82,7 +82,7 @@ final class GameStateStream(
       Bus.subscribeActorRef[lila.core.game.FinishGame](self)
       Bus.subscribeActorRef[lila.core.game.AbortedBy](self)
       Bus.subscribeActorRefDyn(self, classifiers)
-      jsonView.gameFull(init).foreach { json =>
+      jsonView.gameFull(init, as.some).foreach { json => // chessmen: own side known
         // prepend the full game JSON at the start of the stream
         queue.offer(json.some)
         // close stream if game is over
