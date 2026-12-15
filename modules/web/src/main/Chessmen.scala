@@ -29,6 +29,8 @@ object Chessmen:
     ),
     "learn" -> List("/learn", "/practice"),
     "study" -> List("/study", "/api/study"),
+    // chessmen: fishnet worker endpoints and the "get fishnet" page: we run no fishnet workers (TASK #019)
+    "fishnet" -> List("/fishnet", "/get-fishnet"),
     "broadcasts" -> List(
       "/broadcast",
       "/api/broadcast",
@@ -127,6 +129,8 @@ object Chessmen:
       hiddenPrefixes = prefixesOf(hidden)
     // anonymous playground (lila.core.chessmen): players never see each other's identity
     lila.core.chessmen.setAnonymous(config.getOptional[Boolean]("chessmen.anonymous").getOrElse(true))
+    // server-side game analysis off unless switched on (TASK #019)
+    lila.core.chessmen.setServerAnalysis(config.getOptional[Boolean]("chessmen.server-analysis").getOrElse(false))
     // challenges and rematches never change ratings (TASK #005 phase 2a)
     lila.core.chessmen.setCasualChallenges(
       config.getOptional[Boolean]("chessmen.casual-challenges").getOrElse(true)

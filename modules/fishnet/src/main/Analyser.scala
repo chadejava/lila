@@ -33,10 +33,20 @@ final class Analyser(
       .flatMap:
         apply(_, systemSender, Origin.autoTutor.some).void
 
+  // chessmen: server analysis switched off (TASK #019): nothing is queued, whoever asks
+  // (button, API, automatic cheat checks, tutor); the upstream body is queueGame below
   def apply(
       game: Game,
       sender: Sender,
       originOpt: Option[Origin] = none
+  ): Fu[Analyser.Result] =
+    if lila.core.chessmen.serverAnalysis then queueGame(game, sender, originOpt)
+    else fuccess(Analyser.Result.NotAnalysable)
+
+  private def queueGame(
+      game: Game,
+      sender: Sender,
+      originOpt: Option[Origin]
   ): Fu[Analyser.Result] =
     game.metadata.analysed
       .so(analysisRepo.exists(game.id))
@@ -85,7 +95,12 @@ final class Analyser(
         _.fold[Fu[Analyser.Result]](fuccess(Analyser.Result.NoGame)): game =>
           apply(game, sender)
 
+  // chessmen: server analysis switched off (TASK #019); the upstream body is queueStudy below
   def study(req: lila.core.fishnet.Bus.StudyChapterRequest): Fu[Analyser.Result] =
+    if lila.core.chessmen.serverAnalysis then queueStudy(req)
+    else fuccess(Analyser.Result.NotAnalysable)
+
+  private def queueStudy(req: lila.core.fishnet.Bus.StudyChapterRequest): Fu[Analyser.Result] =
     analysisRepo
       .chapterExists(req.chapterId)
       .flatMap:

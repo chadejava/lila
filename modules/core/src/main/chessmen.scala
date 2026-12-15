@@ -31,6 +31,13 @@ object chessmen:
     if casualPicked then _root_.chess.Rated.No else rated
   def setAliasSecret(secret: String): Unit = mac = newMac(secret)
 
+  /* Server-side game analysis (fishnet) is off for the MVP (TASK #019): no request is queued, from the
+   * button, studies or automatic triggers; browser analysis is unaffected. Config chessmen.server-analysis,
+   * default false. Later: an entitlement check per user can replace this switch (Analyser.allowed). */
+  @volatile private var serverAnalysisOn = false
+  def serverAnalysis: Boolean = serverAnalysisOn
+  def setServerAnalysis(value: Boolean): Unit = serverAnalysisOn = value
+
   private def newMac(secret: String) =
     val m = javax.crypto.Mac.getInstance("HmacSHA256")
     m.init(javax.crypto.spec.SecretKeySpec(secret.getBytes("UTF-8"), "HmacSHA256"))
