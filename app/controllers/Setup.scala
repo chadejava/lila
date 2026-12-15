@@ -113,7 +113,9 @@ final class Setup(
                     userConfig.withinLimits,
                     sri,
                     req.sid,
-                    lila.core.pool.Blocking(blocking)
+                    lila.core.pool.Blocking(blocking),
+                    // chessmen: quick pairing for guests: ai=1 unless the player chose People only (TASK #011)
+                    aiFallback = get("ai").contains("1")
                   )(using me)
                 yield hookResponse(res)
         )
@@ -137,7 +139,14 @@ final class Setup(
                 )(hookConfig.withRatingRange)
                 .updateFrom(game)
               allBlocking = lila.core.pool.Blocking(blocking ++ game.userIds)
-              hookResult <- processor.hook(hookConfigWithRating, sri, ctx.req.sid, allBlocking)(using orig)
+              hookResult <- processor.hook(
+                hookConfigWithRating,
+                sri,
+                ctx.req.sid,
+                allBlocking,
+                // chessmen: "New opponent" after a guest's game keeps the People only choice (TASK #011)
+                aiFallback = get("ai").contains("1")
+              )(using orig)
             yield hookResponse(hookResult)
 
   def boardApiHook = WithBoardApiHookAuthor { (author, reqSri) => ctx ?=>

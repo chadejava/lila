@@ -1,0 +1,202 @@
+package lila.fishnet
+
+import java.io.{ BufferedReader, InputStreamReader, OutputStreamWriter }
+import java.util.concurrent.{ ArrayBlockingQueue, LinkedBlockingQueue, TimeUnit }
+import java.util.concurrent.atomic.{ AtomicInteger, AtomicLong }
+
+/* chessmen: a small fixed pool of local Stockfish processes for Chess Intelligence opponents in Quick Pairing
+ * (TASK #011 phase 2). Not fishnet: no queue in Redis, no clients, no analysis. Each process searches one
+ * position at a time with one thread, MultiPV lines, no pondering, and is free again at "bestmove": the AI's
+ * thinking time is waited elsewhere, without an engine. Requests wait in one bounded queue; a full queue
+ * refuses at once. A process that dies or stops answering is killed and started again.
+ *
+ * Lines are reported for the side to move (UCI scores).
+ */
+final class ChessmenEnginePool(
+    binary: String,
+    processes: Int,
+    hashMb: Int,
+    queueSize: Int,
+    nice: Int
+)(using ec: Executor):
+
+  import ChessmenEnginePool.*
+
+  private val log = lila.log("chessmenAi")
+  private val queue = ArrayBlockingQueue[Job](queueSize.atLeast(1))
+  private val busy = AtomicInteger(0)
+  private val restarts = AtomicInteger(0)
+  private val searches = AtomicLong(0)
+  private val aliveFlags = Array.fill(processes.atLeast(1) + 1)(false)
+
+  /* Candidate moves of a position: `moves` are the game's UCI moves from the standard start. */
+  def search(moves: Seq[String], multiPv: Int, movetimeMs: Int): Fu[Result] =
+    val p = Promise[Result]()
+    if !queue.offer(Job(moves, multiPv, movetimeMs, nowMillis, p)) then fufail(Exception("engine queue full"))
+    else p.future
+
+  def queueLength: Int = queue.size
+  def busyWorkers: Int = busy.get
+  def aliveWorkers: Int = aliveFlags.count(identity)
+  def restartCount: Int = restarts.get
+  def searchCount: Long = searches.get
+  def size: Int = processes
+  def queueCapacity: Int = queueSize
+
+  private def nowMillis = System.currentTimeMillis
+
+  private def workerLoop(n: Int): Unit =
+    var engine: Option[Engine] = None
+    while true do
+      val job = queue.take()
+      busy.incrementAndGet()
+      try
+        if engine.forall(!_.isAlive) then
+          engine.foreach(_.kill())
+          engine = startEngine(n)
+        engine match
+          case None => job.promise.tryFailure(Exception("engine could not start"))
+          case Some(e) =>
+            val waited = nowMillis - job.queuedAt
+            val started = nowMillis
+            e.run(job) match
+              case Right(lines) =>
+                searches.incrementAndGet()
+                job.promise.trySuccess(
+                  Result(lines.lines, lines.depth, (nowMillis - started).toInt, waited.toInt)
+                )
+              case Left(err) =>
+                log.warn(s"engine $n: $err, restarting")
+                e.kill()
+                engine = None
+                restarts.incrementAndGet()
+                job.promise.tryFailure(Exception(err))
+      catch
+        case e: Throwable =>
+          log.warn(s"engine $n: ${e.getMessage}")
+          engine.foreach(_.kill())
+          engine = None
+          restarts.incrementAndGet()
+          job.promise.tryFailure(e)
+      finally busy.decrementAndGet()
+
+  private def startEngine(n: Int): Option[Engine] =
+    try
+      val cmd = if nice > 0 then List("nice", "-n", nice.toString, binary) else List(binary)
+      val proc = ProcessBuilder(cmd*).redirectErrorStream(true).start()
+      val e = Engine(n, proc)
+      e.send("uci")
+      if !e.waitFor("uciok", 10000) then
+        e.kill()
+        None
+      else
+        e.send("setoption name Threads value 1")
+        e.send(s"setoption name Hash value ${hashMb.atLeast(1)}")
+        e.send("setoption name Ponder value false")
+        e.send("setoption name UCI_Chess960 value false")
+        e.send("isready")
+        if e.waitFor("readyok", 10000) then
+          aliveFlags(n) = true
+          Some(e)
+        else
+          e.kill()
+          None
+    catch
+      case e: Exception =>
+        log.warn(s"engine $n cannot start $binary: ${e.getMessage}")
+        None
+
+  private final class Engine(n: Int, proc: Process):
+    private val out = OutputStreamWriter(proc.getOutputStream)
+    private val lines = LinkedBlockingQueue[String]()
+    private val reader = Thread(
+      () =>
+        val in = BufferedReader(InputStreamReader(proc.getInputStream))
+        try
+          var l = in.readLine()
+          while l != null do
+            lines.put(l)
+            l = in.readLine()
+        catch case _: Exception => ()
+      ,
+      s"chessmen-engine-$n-out"
+    )
+    reader.setDaemon(true)
+    reader.start()
+
+    def isAlive = proc.isAlive
+    def kill(): Unit =
+      aliveFlags(n) = false
+      proc.destroyForcibly()
+
+    def send(cmd: String): Unit =
+      out.write(cmd + "\n")
+      out.flush()
+
+    def waitFor(prefix: String, ms: Long): Boolean =
+      val end = System.currentTimeMillis + ms
+      var found = false
+      while !found && System.currentTimeMillis < end do
+        val l = lines.poll(end - System.currentTimeMillis, TimeUnit.MILLISECONDS)
+        if l != null && l.startsWith(prefix) then found = true
+      found
+
+    def run(job: Job): Either[String, Lines] =
+      lines.clear()
+      send(s"setoption name MultiPV value ${job.multiPv.atLeast(1).atMost(20)}")
+      send("position startpos" + (if job.moves.isEmpty then "" else job.moves.mkString(" moves ", " ", "")))
+      send(s"go movetime ${job.movetimeMs.atLeast(10)}")
+      val end = System.currentTimeMillis + job.movetimeMs + 5000
+      val best = scala.collection.mutable.Map.empty[Int, (Int, Line)] // multipv -> (depth, line)
+      var done = false
+      var error = Option.empty[String]
+      while !done && error.isEmpty do
+        val left = end - System.currentTimeMillis
+        if left <= 0 then error = Some("no bestmove in time")
+        else
+          val l = lines.poll(left, TimeUnit.MILLISECONDS)
+          if l == null then error = Some("no bestmove in time")
+          else if l.startsWith("bestmove") then done = true
+          else if l.startsWith("info ") && l.contains(" multipv ") && l.contains(" pv ") then
+            parseInfo(l).foreach: (pv, depth, line) =>
+              if best.get(pv).forall(_._1 <= depth) then best(pv) = depth -> line
+      error match
+        case Some(e) => Left(e)
+        case None =>
+          // the last complete depth: every line reported at it, else what each line reached
+          val ordered = best.toList.sortBy(_._1).map(_._2)
+          if ordered.isEmpty then Left("no lines")
+          else Right(Lines(ordered.map(_._2), ordered.map(_._1).min))
+
+  // started last: every field above exists before a worker runs
+  (1 to processes.atLeast(1)).foreach: i =>
+    val t = Thread(() => workerLoop(i), s"chessmen-engine-$i")
+    t.setDaemon(true)
+    t.start()
+
+private object ChessmenEnginePool:
+
+  case class Line(uci: String, cp: Option[Int], mate: Option[Int])
+  case class Lines(lines: List[Line], depth: Int)
+  case class Result(lines: List[Line], depth: Int, searchMs: Int, queueMs: Int)
+  case class Job(moves: Seq[String], multiPv: Int, movetimeMs: Int, queuedAt: Long, promise: Promise[Result])
+
+  private val Depth = """ depth (\d+)""".r.unanchored
+  private val MultiPv = """ multipv (\d+)""".r.unanchored
+  private val Cp = """ score cp (-?\d+)""".r.unanchored
+  private val Mate = """ score mate (-?\d+)""".r.unanchored
+  private val Pv = """ pv ([a-h][1-8][a-h][1-8][qrbn]?)""".r.unanchored
+
+  // "info depth 12 seldepth 20 multipv 1 score cp 22 ... pv e2e4 c7c5 ..."; bound scores are skipped
+  def parseInfo(l: String): Option[(Int, Int, Line)] =
+    if l.contains(" lowerbound") || l.contains(" upperbound") then None
+    else
+      for
+        depth <- l match { case Depth(d) => d.toIntOption; case _ => None }
+        pv <- l match { case MultiPv(d) => d.toIntOption; case _ => None }
+        uci <- l match { case Pv(m) => Some(m); case _ => None }
+        line <- l match
+          case Mate(m) => m.toIntOption.map(x => Line(uci, None, Some(x)))
+          case Cp(c) => c.toIntOption.map(x => Line(uci, Some(x), None))
+          case _ => None
+      yield (pv, depth, line)

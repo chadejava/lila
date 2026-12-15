@@ -93,6 +93,9 @@ final class LobbySocket(
         send.exec(P.Out.tellSri(hook.sri, gameStartRedirect(game.pov(creatorColor))))
         send.exec(P.Out.tellSri(sri, gameStartRedirect(game.pov(!creatorColor))))
 
+      case AiJoined(sri, _, game, humanColor) =>
+        send.exec(P.Out.tellSri(sri, gameStartRedirect(game.pov(humanColor))))
+
       case JoinSeek(userId, seek, game, creatorColor) =>
         lila.mon.lobby.seek.join.increment()
         send.exec(Out.tellLobbyUsers(List(seek.user.id), gameStartRedirect(game.pov(creatorColor))))
@@ -219,7 +222,9 @@ final class LobbySocket(
                 provisional = glicko.forall(_.provisional.yes),
                 ratingRange = ratingRange,
                 marks = user.marks,
-                blocking = user.blocking.map(_ ++ blocking)
+                blocking = user.blocking.map(_ ++ blocking),
+                // chessmen: "ai": false when the player chose People only (TASK #011 phase 2)
+                aiFallback = d.boolean("ai") | false
               )
             )
     // leaving a pool

@@ -35,7 +35,8 @@ case class PoolMember(
     marks: UserMarks,
     blocking: Blocking,
     rageSitCounter: Int = 0,
-    misses: Int = 0 // how many waves they missed
+    misses: Int = 0, // how many waves they missed
+    aiFallback: Boolean = false // chessmen: an AI Player may take over after the fallback window (TASK #011)
 )
 
 case class Pairing(players: ByColor[(Sri, GameFullId)])

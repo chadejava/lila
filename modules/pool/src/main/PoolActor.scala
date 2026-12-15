@@ -28,6 +28,9 @@ final private class PoolActor(
         waitLog(ev, sid, config.id.value, waitLog.since(start) + extra)
         searches = searches - userId
 
+  // chessmen: AI fallback deadlines of the searches that allow an AI Player (TASK #011 phase 2)
+  private var aiDeadlines = Map.empty[UserId, Instant]
+
   var nextWave: Cancellable = scala.compiletime.uninitialized
 
   given Executor = context.dispatcher
@@ -53,7 +56,12 @@ final private class PoolActor(
           if joiner.from == PoolFrom.Socket then
             val sid = ThreadLocalRandom.nextString(8)
             searches = searches + (joiner.userId -> (sid, nowInstant))
-            waitLog("start", sid, config.id.value)
+            // chessmen: one fallback deadline per search, drawn once
+            val ai = lila.core.chessmenAi.settings
+            val deadline = joiner.aiFallback
+              .so(ai.drawDeadlineSeconds(lila.core.chessmenAi.speedOf(config.clock)))
+            deadline.foreach(s => aiDeadlines = aiDeadlines + (joiner.userId -> nowInstant.plusSeconds(s)))
+            waitLog("start", sid, config.id.value, if joiner.aiFallback then " mode=mixed" else " mode=people")
           // #TODO #FIXME race condition. several full waves can be sent here.
           if members.sizeIs >= config.wave.players.value then self ! FullWave
         case Some(existing) if existing.ratingRange != joiner.ratingRange =>
@@ -114,13 +122,28 @@ final private class PoolActor(
 
       gameStarter(config, pairings)
 
+      // chessmen: searches past their fallback deadline get an AI Player, one at a time while there is engine
+      // capacity; without capacity they keep searching for a person. The actor handles one message at a
+      // time, so a search ends exactly once: paired, AI, or cancelled (LeaveAck).
+      aiDeadlines = aiDeadlines.filter((u, _) => members.exists(_.userId == u))
+      val now = nowInstant
+      val aiPaired = members
+        .filter(m => aiDeadlines.get(m.userId).exists(!_.isAfter(now)))
+        .filter(_ => lila.core.chessmenAi.canStartGame)
+        .take(2)
+      aiPaired.foreach: m =>
+        members = members.filterNot(_.userId == m.userId)
+        aiDeadlines = aiDeadlines - m.userId
+        endSearch(m.userId, "ai", s" pair=ai-${ThreadLocalRandom.nextString(6)}")
+        gameStarter.ai(config, m)
+
       monitor.candidates(monId).record(candidates.size)
       monitor.paired(monId).record(pairedMembers.size)
       monitor.missed(monId).record(members.size)
       pairings.foreach: p =>
         monitor.ratingDiff(monId).record(p.ratingDiff.value)
 
-      lastPairedUserIds = pairedMembers.view.map(_.userId).toSet
+      lastPairedUserIds = pairedMembers.view.map(_.userId).toSet ++ aiPaired.map(_.userId)
 
       scheduleWave()
 

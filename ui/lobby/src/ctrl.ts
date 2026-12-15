@@ -357,6 +357,15 @@ export default class LobbyController {
     this.redraw();
   };
 
+  // chessmen: People only (TASK #011 phase 2): remembered in this browser; without it, an AI Player may take
+  // over a search that finds no person within its fallback window
+  peopleOnly = localStorage.getItem('cm-people-only') === '1';
+  togglePeopleOnly = () => {
+    this.peopleOnly = !this.peopleOnly;
+    localStorage.setItem('cm-people-only', this.peopleOnly ? '1' : '0');
+  };
+  aiAllowed = (): boolean => !!this.opts.aiFallback && !this.peopleOnly;
+
   clickPreset = (id: string) => {
     // a second click within a moment (double click, impatient tap) is ignored: no duplicate request
     const now = Date.now();
@@ -376,7 +385,7 @@ export default class LobbyController {
     if (!this.me) {
       this.pendingPool = { id, sent: true };
       xhr
-        .anonPoolSeek(this.pools.find(p => p.id === id)!)
+        .anonPoolSeek(this.pools.find(p => p.id === id)!, this.aiAllowed())
         .then(data => {
           this.onHookCreate(data);
           this.pendingPool = undefined;
@@ -404,7 +413,7 @@ export default class LobbyController {
   enterPool = (member: PoolMember) => {
     poolRangeStorage.set(this.me?.username, member.id, member.range);
     this.setTab('pools');
-    this.poolMember = member;
+    this.poolMember = { ...member, ai: this.aiAllowed() };
     this.poolIn();
     site.mousetrap.bind(
       'esc',
@@ -487,7 +496,9 @@ export default class LobbyController {
       this.revealWait = true;
       const regex = /^#pool\/(\d+\+\d+)(?:\/(.+))?$/;
       const match = regex.exec(location.hash);
-      const member: PoolMember = { id: match![1], blocking: match![2] };
+      // chessmen: #pool/10+5/people = People only, from the chess.men site (TASK #011 phase 2)
+      if (match?.[2] === 'people' && !this.peopleOnly) this.togglePeopleOnly();
+      const member: PoolMember = { id: match![1], blocking: match?.[2] === 'people' ? undefined : match![2] };
       const range = poolRangeStorage.get(this.me?.username, member.id);
       if (range) member.range = range;
       if (match) {

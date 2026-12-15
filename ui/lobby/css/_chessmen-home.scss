@@ -847,3 +847,33 @@ a.cm-option--link {
     border-color: var(--cm-accent);
   }
 }
+
+// chessmen: "Your opponent may be a person or an AI Player", with People only (TASK #011 phase 2)
+.cm-mixed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3em 1.2em;
+  margin: 0.6em 0 0.2em;
+  font-size: 0.9em;
+  color: $c-font-dim;
+
+  &__note {
+    margin: 0;
+    flex: 1 1 18em;
+  }
+
+  &__people {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    min-height: 44px;
+    cursor: pointer;
+
+    input {
+      width: 1.2em;
+      height: 1.2em;
+      margin: 0;
+    }
+  }
+}

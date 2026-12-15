@@ -139,7 +139,9 @@ trait GameHelper:
   }.toString
 
   def aiName(level: Int)(using Translate): String =
-    trans.site.aiNameLevelAiLevel.txt("Stockfish", level)
+    // chessmen: Chess Intelligence opponents (TASK #011): "AI Player · Casual"
+    if lila.core.chessmenAi.is(level) then lila.core.chessmenAi.label(level)
+    else trans.site.aiNameLevelAiLevel.txt("Stockfish", level)
 
   def aiNameFrag(level: Int)(using Translate) =
     raw(aiName(level).replace(" ", "&nbsp;"))

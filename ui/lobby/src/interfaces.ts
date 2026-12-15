@@ -52,7 +52,8 @@ export interface LobbyOpts {
   data: LobbyData;
   bots?: boolean;
   aiOpponent?: boolean; // chessmen: server-side computer opponent (fishnet) available
-  aiPlay?: boolean; // chessmen: Play with AI through Chess Intelligence, the /ai page (TASK #011)
+  aiPlay?: boolean;
+  aiFallback?: boolean; // chessmen: Quick Pairing may give an AI Player after a while (TASK #011 phase 2) // chessmen: Play with AI through Chess Intelligence, the /ai page (TASK #011)
   aiWipSince?: string; // chessmen: "under development" since (ISO instant)
   cmText?: Record<string, string>; // chessmen: our texts in the visitor's language (ChessmenUi.lobbyText)
 }
@@ -103,6 +104,7 @@ export interface PoolMember {
   id: PoolId;
   range?: PoolRange;
   blocking?: string;
+  ai?: boolean; // chessmen: an AI Player may take over after the fallback window (TASK #011 phase 2)
 }
 
 export type PoolId = string;

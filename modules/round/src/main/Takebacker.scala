@@ -123,7 +123,9 @@ final private class Takebacker(
     s"$base (${rollbackMoves.mkString(" ")})"
 
   private def isAllowedByPrefs(game: Game, prefs: Preload[ByColor[Pref]]): Fu[Boolean] =
-    if game.hasAi then fuTrue
+    // chessmen: no takebacks against a Chess Intelligence opponent: it plays like a person who allows none
+    if lila.core.chessmenAi.isCi(game.aiLevel) then fuFalse
+    else if game.hasAi then fuTrue
     else
       prefs
         .orLoad:

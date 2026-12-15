@@ -51,7 +51,11 @@ final private class Rematcher(
     pov match
       case Pov(game, color) if couldRematch(game) =>
         if isOffering(!pov.ref) || game.opponent(color).isAi
-        then rematches.getAcceptedId(game.id).fold(rematchJoin(pov))(rematchExists(pov))
+        then
+          // chessmen: a Chess Intelligence opponent accepts at once (TASK #011): logged for the AI statistics
+          if lila.core.chessmenAi.isCi(game.opponent(color).aiLevel) then
+            lila.log("chessmenAi").info(s"cmai t=${java.time.Instant.now} ev=rematch game=${game.id}")
+          rematches.getAcceptedId(game.id).fold(rematchJoin(pov))(rematchExists(pov))
         else if !declined.get(pov.flip.fullId) && rateLimit.zero(pov.fullId)(true)
         then rematchCreate(pov)
         else fuccess(List(Event.RematchOffer(by = none)))

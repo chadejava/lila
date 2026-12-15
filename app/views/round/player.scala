@@ -59,7 +59,9 @@ def player(
             "userId" -> ctx.userId,
             "chat" -> chatJson
           )
-          .add("noab" -> (pov.game.hasAi || ctx.me.exists(_.marks.engine)))
+          // chessmen: a Chess Intelligence opponent behaves like a person here too (TASK #011)
+          .add("noab" -> ((pov.game.hasAi && !lila.core.chessmenAi.isCi(pov.game.aiLevel)) ||
+            ctx.me.exists(_.marks.engine)))
       )
     .graph(ui.povOpenGraph(pov))
     .flag(_.zen)

@@ -16,7 +16,8 @@ object RoundGame:
     def mobilePushable: Boolean = g.isCorrespondence && g.playable && g.nonAi
     def alarmable: Boolean = g.hasCorrespondenceClock && g.playable && g.nonAi
 
-    def hasChat = !g.isTournament && !g.isSimul && !g.isSwiss && g.nonAi
+    // chessmen: a Chess Intelligence opponent keeps the chat of a game between people (TASK #011)
+    def hasChat = !g.isTournament && !g.isSimul && !g.isSwiss && (g.nonAi || lila.core.chessmenAi.isCi(g.aiLevel))
 
     def moretimeable(color: Color) =
       g.playable && g.canTakebackOrAddTime && !g.hasRule(_.noGiveTime) && {

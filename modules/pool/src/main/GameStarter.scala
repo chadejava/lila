@@ -36,6 +36,48 @@ final private class GameStarter(
           do Bus.publishDyn(pairing, s"hookRemove:$sri")
           Bus.pub(Pairings(pairings))
 
+  /* chessmen: a Quick Pairing game with a Chess Intelligence opponent (TASK #011 phase 2): casual, same clock,
+   * profile from the member's hidden rating for this time control, a timing personality drawn once. */
+  def ai(pool: PoolConfig, member: lila.core.pool.PoolMember): Funit =
+    workQueue:
+      import lila.core.chessmenAi as cai
+      for
+        perfs <- userApi.perfOf(List(member.userId), pool.perfKey)
+        id <- idGenerator.game
+        perf <- perfs.get(member.userId).fold(fufail(s"No perf for ${member.userId}"))(fuccess)
+        settings = cai.settings
+        level = cai.level(settings.profileForRating(perf.intRating.value), settings.drawPersonality)
+        humanColor = Color.fromWhite(scalalib.ThreadLocalRandom.nextBoolean())
+        game = Game(
+          id = id,
+          chess = chess.Game(
+            position = chess.variant.Standard.initialPosition,
+            clock = pool.clock.toClock.some
+          ),
+          players = ByColor: c =>
+            if c == humanColor then newPlayer(c, member.userId -> perf) else newPlayer.anon(c, level.some),
+          rated = chess.Rated.No,
+          status = chess.Status.Created,
+          daysPerTurn = none,
+          metadata = lila.core.game.newMetadata(Source.Pool)
+        ).start
+        _ <- gameRepo.insertDenormalized(game)
+      yield
+        onStart(game.id)
+        lila.log("chessmenAi").info:
+          s"cmai t=${java.time.Instant.now} ev=start game=${game.id} who=member tc=${pool.id.value} " +
+            s"profile=${cai.profileOf(level)} personality=${cai.personalityOf(level)}"
+        Bus.pub:
+          Pairings(
+            List(
+              Pairing(
+                ByColor: c =>
+                  if c == humanColor then member.sri -> game.fullIdOf(c)
+                  else lila.core.socket.Sri("ai") -> game.fullIdOf(c)
+              )
+            )
+          )
+
   private def one(pool: PoolConfig, perfs: Map[UserId, Perf])(
       couple: MatchMaking.Couple,
       id: GameId

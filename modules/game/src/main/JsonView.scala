@@ -80,7 +80,7 @@ final class JsonView(rematches: Rematches):
           )
           .add("rating" -> pov.opponent.rating.ifTrue(!lila.core.chessmen.anonymous))
           .add("ratingDiff" -> pov.opponent.ratingDiff.ifTrue(!lila.core.chessmen.anonymous))
-          .add("ai" -> pov.opponent.aiLevel),
+          .add("ai" -> pov.opponent.aiLevel.filterNot(lila.core.chessmenAi.is)),
         "isMyTurn" -> pov.isMyTurn
       )
       .add("secondsLeft" -> pov.remainingSeconds)
@@ -96,7 +96,7 @@ final class JsonView(rematches: Rematches):
 
   def player(p: Player, user: Option[LightUser]) =
     // chessmen: anonymous players: per-game alias only, no account or rating
-    val anon = lila.core.chessmen.anonymous && p.aiLevel.isEmpty
+    val anon = lila.core.chessmen.anonymous && p.aiLevel.forall(lila.core.chessmenAi.is)
     Json
       .obj()
       .add("user", user.ifTrue(!anon))
@@ -107,7 +107,7 @@ final class JsonView(rematches: Rematches):
         if anon then lila.core.chessmen.alias(p.id.value, p.color.white).some else p.name.map(_.value)
       )
       .add("provisional" -> (p.provisional.yes && !anon))
-      .add("aiLevel" -> p.aiLevel)
+      .add("aiLevel" -> p.aiLevel.filterNot(lila.core.chessmenAi.is))
       .add("blindfold" -> p.blindfold)
 
 object JsonView:

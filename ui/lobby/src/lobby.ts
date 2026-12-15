@@ -64,7 +64,14 @@ export function initModule(opts: LobbyOpts) {
     if (!gameId || !idRegex.test(gameId)) return;
     const { ratingMin, ratingMax } = lobbyCtrl.setupCtrl.makeSetupStore('hook')();
     xhr
-      .json(xhr.url(`/setup/hook/${site.sri}/like/${gameId}`, { deltaMin: ratingMin, deltaMax: ratingMax }), {
+      .json(
+        xhr.url(`/setup/hook/${site.sri}/like/${gameId}`, {
+          deltaMin: ratingMin,
+          deltaMax: ratingMax,
+          // chessmen: an AI Player may take over unless the player chose People only (TASK #011)
+          ...(lobbyCtrl.aiAllowed() ? { ai: '1' } : {}),
+        }),
+        {
         method: 'post',
       })
       .then(lobbyCtrl.onHookCreate);

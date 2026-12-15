@@ -1,0 +1,71 @@
+package lila.core
+
+/* chessmen: Chess Intelligence opponents in Quick Pairing (TASK #011 phase 2, lila-fork/docs/CHESS_INTELLIGENCE.md).
+ *
+ * A search that finds no person within its fallback window gets an AI Player instead: a normal lila game
+ * with an AI player whose aiLevel encodes the difficulty profile and the time-management personality,
+ *   aiLevel = 100 + 10 x personality + profile      (profile 1-5, personality 0-4: 101 to 145)
+ * so a rematch (which copies aiLevel) keeps both, and no other storage is needed. lila's own AI levels are
+ * 1-8, so a level from 100 is always ours. During the game it looks like any anonymous opponent; after the
+ * game it is shown as an AI Player. lila never rates AI games.
+ *
+ * Settings are loaded by lila.fishnet.Env (config chessmen.ai-fallback, which owns the engine pool); the
+ * lobby (guests) and the pools (members) read them on every check. Off unless configured.
+ */
+object chessmenAi:
+
+  val profiles = Vector("beginner", "casual", "intermediate", "advanced", "expert")
+  val personalities = Vector("impulsive", "fast", "normal", "thoughtful", "deliberate")
+
+  def level(profile: Int, personality: Int): Int = 100 + 10 * personality + profile
+  def is(level: Int): Boolean = level >= 101 && level <= 145 && level % 10 >= 1 && level % 10 <= 5
+  def isCi(aiLevel: Option[Int]): Boolean = aiLevel.exists(is)
+  def profileOf(level: Int): String = profiles((level % 10) - 1)
+  def personalityOf(level: Int): String = personalities(math.min(4, math.max(0, (level - 100) / 10)))
+
+  /* During the game a CI opponent is an anonymous player like any other; after it, an AI Player. */
+  def hidden(aiLevel: Option[Int], gameOver: Boolean): Boolean = isCi(aiLevel) && !gameOver
+  def label(level: Int): String = s"AI Player · ${profileOf(level).capitalize}"
+
+  case class Settings(
+      enabled: Boolean = false,
+      // seconds [min, max] per speed; one deadline is drawn per search
+      windows: Map[String, (Int, Int)] = Map(
+        "bullet" -> (10, 20),
+        "blitz" -> (20, 35),
+        "rapid" -> (35, 50),
+        "classical" -> (50, 70)
+      ),
+      // lowest hidden rating of each profile after the first (900 = casual from 900, ...)
+      bands: Vector[Int] = Vector(900, 1300, 1700, 2100),
+      guestProfile: Int = 2,
+      // drawing weights of the timing personalities (impulsive .. deliberate)
+      personalityWeights: Vector[Double] = Vector(5, 15, 60, 15, 5)
+  ):
+    def window(speed: String): Option[(Int, Int)] = windows.get(speed)
+    def profileForRating(rating: Int): Int = 1 + bands.count(rating >= _)
+    def drawDeadlineSeconds(speed: String): Option[Int] =
+      window(speed).map: (lo, hi) =>
+        lo + scalalib.ThreadLocalRandom.nextInt(math.max(0, hi - lo) + 1)
+    def drawPersonality: Int =
+      val total = personalityWeights.sum
+      var x = scalalib.ThreadLocalRandom.nextDouble() * total
+      val i = personalityWeights.indexWhere { w =>
+        x -= w
+        x < 0
+      }
+      if i < 0 then 2 else i
+
+  @volatile private var current = Settings()
+  def settings: Settings = current
+  def setSettings(s: Settings): Unit = current = s
+
+  /* Set by the engine pool: true when another AI game can start now (engine up, queue short, game limit). */
+  @volatile private var capacity: () => Boolean = () => false
+  def setCapacity(f: () => Boolean): Unit = capacity = f
+  def canStartGame: Boolean = current.enabled && capacity()
+
+  // lila's speed limits on the estimated game time (limit + 40 x increment)
+  def speedOf(clock: _root_.chess.Clock.Config): String =
+    val t = clock.estimateTotalSeconds
+    if t < 180 then "bullet" else if t < 480 then "blitz" else if t < 1500 then "rapid" else "classical"

@@ -24,7 +24,8 @@ case class Hook(
     user: Option[LobbyUser],
     ratingRange: RatingRange,
     createdAt: Instant,
-    boardApi: Boolean
+    boardApi: Boolean,
+    aiFallback: Boolean = false // chessmen: an AI Player may take over after the fallback window (TASK #011)
 ):
 
   val realVariant = Variant.orDefault(variant)

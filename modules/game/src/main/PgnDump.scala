@@ -68,7 +68,8 @@ final class PgnDump(
       // chessmen: anonymous players are named by their per-game alias
       if lila.core.chessmen.anonymous then lila.core.chessmen.alias(p.id.value, p.color.white)
       else u.fold(p.nameSplit.map(_._1.value).orElse(p.name.map(_.value)) | UserName.anonymous)(_.name)
-    )("Stockfish level " + _) // chessmen: was "lichess AI level"
+    ): level => // chessmen: was "lichess AI level"
+      if lila.core.chessmenAi.is(level) then lila.core.chessmenAi.label(level) else s"Stockfish level $level"
 
   private val customStartPosition: Set[chess.variant.Variant] =
     Set(chess.variant.Chess960, chess.variant.FromPosition, chess.variant.Horde, chess.variant.RacingKings)

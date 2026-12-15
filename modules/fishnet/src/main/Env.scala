@@ -124,5 +124,70 @@ final class Env(
     case req: lila.core.fishnet.Bus.StudyChapterDelete => analysisRepo.removeChapters(req.chapterIds)
     case req: lila.core.fishnet.Bus.StudyChapterOrphan => analysisRepo.setOrphans(req.chapterIds)
 
+  /* chessmen: Chess Intelligence opponents in Quick Pairing (TASK #011 phase 2): their moves come from a local
+   * Stockfish pool and Chess Intelligence on tbase, never from fishnet. Config block chessmen.ai-fallback, off
+   * unless enabled = true; the stockfish path must be set. lila-fork/docs/CHESS_INTELLIGENCE.md section 10. */
+  private val aiConf = appConfig.getOptional[Configuration]("chessmen.ai-fallback") | Configuration.empty
+  private def aiInt(k: String, d: Int) = aiConf.getOptional[Int](k) | d
+  val chessmenAi: Option[ChessmenAiPlayer] =
+    for
+      binary <- aiConf.getOptional[String]("stockfish").filter(_.nonEmpty)
+      ci <- appConfig.getOptional[String]("chessmen.practice-api").filter(_.startsWith("https://"))
+    yield
+      val pool = ChessmenEnginePool(
+        binary,
+        processes = aiInt("processes", 2),
+        hashMb = aiInt("hash-mb", 16),
+        queueSize = aiInt("queue", 16),
+        nice = aiInt("nice", 5)
+      )
+      val direct =
+        for
+          url <- appConfig.getOptional[String]("chessmen.practice-api-direct").filter(_.startsWith("http"))
+          host <- appConfig.getOptional[String]("chessmen.practice-api-host").filter(_.nonEmpty)
+        yield url.replace("/chessmen.ashx", "/ci.ashx") -> host.some
+      ChessmenAiPlayer(
+        pool,
+        ws,
+        uciMemo,
+        direct.toList :+ (ci.replace("/chessmen.ashx", "/ci.ashx") -> none),
+        maxGames = aiInt("max-games", 20),
+        multiPv = aiInt("multipv", 10),
+        searchMs = Map(
+          "bullet" -> aiInt("search-ms.bullet", 100),
+          "blitz" -> aiInt("search-ms.blitz", 200),
+          "rapid" -> aiInt("search-ms.rapid", 300),
+          "classical" -> aiInt("search-ms.classical", 300)
+        ),
+        attempts = aiInt("attempts", 4)
+      )
+
+  locally:
+    import lila.core.chessmenAi as cai
+    def window(k: String, d: (Int, Int)) =
+      aiConf.getOptional[Seq[Int]](s"window.$k") match
+        case Some(Seq(lo, hi)) if lo >= 0 && hi >= lo => lo -> hi
+        case _ => d
+    val defaults = cai.Settings()
+    cai.setSettings(
+      cai.Settings(
+        enabled = chessmenAi.isDefined && (aiConf.getOptional[Boolean]("enabled") | false),
+        windows = defaults.windows.map((k, d) => k -> window(k, d)),
+        bands = aiConf.getOptional[Seq[Int]]("bands").filter(_.size == 4).fold(defaults.bands)(_.toVector),
+        guestProfile = aiInt("guest-profile", defaults.guestProfile).atLeast(1).atMost(5),
+        personalityWeights = aiConf
+          .getOptional[Seq[Double]]("personality-weights")
+          .filter(w => w.size == 5 && w.forall(_ >= 0) && w.sum > 0)
+          .fold(defaults.personalityWeights)(_.toVector)
+      )
+    )
+    chessmenAi.foreach(p => cai.setCapacity(() => p.capacity()))
+    if cai.settings.enabled then lila.log("chessmenAi").info(s"AI fallback on: ${cai.settings}")
+
   Bus.sub[lila.core.fishnet.FishnetMoveRequest]: req =>
-    player(req.game)
+    // chessmen: Chess Intelligence opponents never go to fishnet
+    if lila.core.chessmenAi.isCi(req.game.aiLevel) then chessmenAi.foreach(_(req.game))
+    else player(req.game)
+
+  Bus.sub[lila.core.game.FinishGame]: fin =>
+    chessmenAi.foreach(_.finished(fin.game))

@@ -41,10 +41,13 @@ final class JsonView(
   ): JsObject =
     import withFlags.me
     // chessmen: anonymous players get their per-game alias instead of account and rating
-    val anon = lila.core.chessmen.anonymous && !p.isAi
+    // chessmen: a Chess Intelligence opponent is an anonymous player until the game is over (TASK #011)
+    val ciHidden = lila.core.chessmenAi.hidden(p.aiLevel, g.finishedOrAborted)
+    val anon = lila.core.chessmen.anonymous && (!p.isAi || ciHidden)
     Json
       .obj("color" -> p.color.name)
-      .add("name" -> anon.option(lila.core.chessmen.alias(p.id.value, p.color.white)))
+      .add("name" -> (if anon then lila.core.chessmen.alias(p.id.value, p.color.white).some
+                      else p.aiLevel.filter(lila.core.chessmenAi.is).map(lila.core.chessmenAi.label)))
       .add("user" -> (if anon then none
                       else
                         user.match
@@ -92,7 +95,7 @@ final class JsonView(
         "opponent" -> {
           commonPlayerJson(game, opponent, users(pov.opponent.color), flags) ++ Json
             .obj("color" -> opponent.color.name)
-            .add("ai" -> opponent.aiLevel)
+            .add("ai" -> opponent.aiLevel.filterNot(lila.core.chessmenAi.is))
             .add("isGone" -> (pov.game.forceDrawable && socket.isGone(opponent.color)))
             .add("onGame" -> (opponent.isAi || socket.onGame(opponent.color)))
         },
@@ -148,13 +151,16 @@ final class JsonView(
   ): JsObject =
     import withFlags.me
     // chessmen: anonymous players get their per-game alias instead of account and rating
-    val anon = lila.core.chessmen.anonymous && !p.isAi
+    // chessmen: a Chess Intelligence opponent is an anonymous player until the game is over (TASK #011)
+    val ciHidden = lila.core.chessmenAi.hidden(p.aiLevel, g.finishedOrAborted)
+    val anon = lila.core.chessmen.anonymous && (!p.isAi || ciHidden)
     Json
       .obj(
         "color" -> p.color.name,
         "name" -> p.name
       )
-      .add("name" -> anon.option(lila.core.chessmen.alias(p.id.value, p.color.white)))
+      .add("name" -> (if anon then lila.core.chessmen.alias(p.id.value, p.color.white).some
+                      else p.aiLevel.filter(lila.core.chessmenAi.is).map(lila.core.chessmenAi.label)))
       .add("user" -> (if anon then none
                       else
                         user.match
@@ -163,7 +169,7 @@ final class JsonView(
                             userJsonView.roundPlayer(user, kp).some
                           case _ if p.hasUser => userJsonView.ghost.some
                           case _ => none))
-      .add("ai" -> p.aiLevel)
+      .add("ai" -> p.aiLevel.filterNot(lila.core.chessmenAi.is))
       .add("rating" -> p.rating.ifTrue(withFlags.rating && !anon))
       .add("ratingDiff" -> p.ratingDiff.ifTrue(withFlags.rating && !anon))
       .add("provisional" -> (p.provisional.yes && withFlags.rating && !anon))
@@ -267,7 +273,7 @@ final class JsonView(
         ),
         "opponent" -> Json.obj(
           "color" -> opponent.color.name,
-          "ai" -> opponent.aiLevel
+          "ai" -> opponent.aiLevel.filterNot(lila.core.chessmenAi.is)
         ),
         "orientation" -> orientation.name,
         "pref" -> Json

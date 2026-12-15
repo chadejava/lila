@@ -160,6 +160,8 @@
   "play.timeControls": "Ritmos de juego",
   "play.looking": "Buscando un rival ({0})…",
   "play.cancel": "Cancelar",
+  "play.mixed.note": "Tu rival puede ser una persona o un Jugador IA. Lo sabrás después de la partida.",
+  "play.mixed.peopleOnly": "Solo personas",
   "play.wait.finding": "Buscando un rival…",
   "play.wait.still": "Seguimos buscando un rival…",
   "play.wait.longer": "Encontrar un rival está tardando un poco más.",

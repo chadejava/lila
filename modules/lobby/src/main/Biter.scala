@@ -51,6 +51,32 @@ final private class Biter(
       _ <- gameRepo.insertDenormalized(game)
     yield JoinSeek(joiner.id, seek, game, ownerColor)
 
+  /* chessmen: a guest's Quick Pairing game with a Chess Intelligence opponent (TASK #011 phase 2): casual, the
+   * search's clock, the guest profile, a timing personality drawn once, random colours. */
+  def ai(hook: Hook): Fu[AiJoined] =
+    import lila.core.chessmenAi as cai
+    val settings = cai.settings
+    val level = cai.level(settings.guestProfile, settings.drawPersonality)
+    val humanColor = Color.fromWhite(scalalib.ThreadLocalRandom.nextBoolean())
+    for
+      game <- idGenerator.withUniqueId:
+        lila.core.game
+          .newGame(
+            chess = ChessGame(position = hook.realVariant.initialPosition, clock = hook.clock.toClock.some),
+            players = ByColor: c =>
+              if c == humanColor then newPlayer(c, none) else newPlayer.anon(c, level.some),
+            rated = chess.Rated.No,
+            source = lila.core.game.Source.Lobby,
+            pgnImport = None
+          )
+          .start
+      _ <- gameRepo.insertDenormalized(game)
+    yield
+      lila.log("chessmenAi").info:
+        s"cmai t=${java.time.Instant.now} ev=start game=${game.id} who=guest tc=${hook.clock.show} " +
+          s"profile=${cai.profileOf(level)} personality=${cai.personalityOf(level)}"
+      AiJoined(hook.sri, hook, game, humanColor)
+
   private def assignCreatorColor(
       creator: Option[WithPerf],
       joiner: Option[WithPerf],

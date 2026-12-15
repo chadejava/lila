@@ -28,6 +28,7 @@ export const icon = (name: IconName, sel = 'span.cm-icon-wrap'): VNode =>
 export default function (ctrl: LobbyController) {
   return div(`.lobby__app.cm-app.lobby__app-${ctrl.tab}`, [
     renderPresets(ctrl),
+    renderMixed(ctrl),
     renderSearching(ctrl),
     // side by side when there is room, wrapping on narrow screens and with long translations
     div('.cm-play-actions', [
@@ -57,6 +58,27 @@ function friendButton(ctrl: LobbyController) {
     },
     [icon('link'), h('span', i18n.site.challengeAFriend)],
   );
+}
+
+// chessmen: Quick Pairing may give an AI Player (TASK #011 phase 2): said before searching, with People only
+function renderMixed(ctrl: LobbyController) {
+  if (!ctrl.opts.aiFallback) return null;
+  const waiting = !!waitingOn(ctrl);
+  return div('.cm-mixed', [
+    ctrl.peopleOnly
+      ? null
+      : h(
+          'p.cm-mixed__note',
+          cmText(ctrl, 'play.mixed.note', "Your opponent may be a person or an AI Player. You'll see which after the game."),
+        ),
+    h('label.cm-mixed__people', [
+      h('input', {
+        attrs: { type: 'checkbox', checked: ctrl.peopleOnly, disabled: waiting },
+        hook: bind('change', ctrl.togglePeopleOnly, ctrl.redraw),
+      }),
+      h('span', cmText(ctrl, 'play.mixed.peopleOnly', 'People only')),
+    ]),
+  ]);
 }
 
 // chessmen: our texts in the visitor's language, sent by the server (ChessmenUi.lobbyText)

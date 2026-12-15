@@ -30,13 +30,14 @@ final private[setup] class Processor(
       config: HookConfig,
       sri: lila.core.socket.Sri,
       sid: Option[SessionId],
-      blocking: lila.core.pool.Blocking
+      blocking: lila.core.pool.Blocking,
+      aiFallback: Boolean = false // chessmen: TASK #011 phase 2
   )(using me: Option[UserWithPerfs]): Fu[Processor.HookResult] =
     import Processor.HookResult.*
     config.hook(sri, me, sid, blocking) match
       case Left(hook) =>
         fuccess:
-          Bus.pub(SetupBus.AddHook(hook))
+          Bus.pub(SetupBus.AddHook(hook.copy(aiFallback = aiFallback)))
           Created(hook.id)
       case Right(Some(seek)) => me.fold(fuccess(Refused))(u => createSeekIfAllowed(seek, u.id))
       case _ => fuccess(Refused)

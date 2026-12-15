@@ -13,8 +13,9 @@ type NowPlayingRes = {
 
 export const nowPlaying = () => xhrJson<NowPlayingRes>('/account/now-playing');
 
-export const anonPoolSeek = (pool: Pool) =>
-  xhrJson('/setup/hook/' + site.sri, {
+// chessmen: ai = an AI Player may take over after the fallback window (TASK #011 phase 2)
+export const anonPoolSeek = (pool: Pool, ai = false) =>
+  xhrJson('/setup/hook/' + site.sri + (ai ? '?ai=1' : ''), {
     method: 'POST',
     body: form({
       variant: 1,

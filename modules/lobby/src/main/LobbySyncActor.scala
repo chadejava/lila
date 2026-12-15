@@ -36,6 +36,9 @@ final private class LobbySyncActor(
     val cutoff = nowInstant.minusSeconds(60)
     justPaired = justPaired.filter(_._2._1.isAfter(cutoff)) + (sri -> (nowInstant, url))
 
+  // chessmen: AI fallback deadlines of guest searches that allow an AI Player: hook id -> deadline (TASK #011)
+  private var aiDeadlines = Map.empty[String, Instant]
+
   private def tc(hook: Hook) = hook.clock.show
   private def logEnd(hook: Hook, ev: String, extra: String = "") =
     if hook.user.isEmpty then waitLog(ev, hook.id, tc(hook), waitLog.since(hook.createdAt) + extra)
@@ -63,7 +66,12 @@ final private class LobbySyncActor(
           publishRemoveHook(hook)
         case None =>
           hookRepo.save(msg.hook)
-          if hook.user.isEmpty then waitLog("start", hook.id, tc(hook))
+          if hook.user.isEmpty then
+            waitLog("start", hook.id, tc(hook), if hook.aiFallback then " mode=mixed" else " mode=people")
+            if hook.aiFallback then
+              lila.core.chessmenAi.settings
+                .drawDeadlineSeconds(lila.core.chessmenAi.speedOf(hook.clock))
+                .foreach(s => aiDeadlines = aiDeadlines + (hook.id -> nowInstant.plusSeconds(s)))
           socket ! msg
 
     case msg @ SetupBus.AddSeek(seek) =>
@@ -126,10 +134,24 @@ final private class LobbySyncActor(
       socket ! msg
       socket ! RemoveSeek(seek.id)
 
+    // chessmen: the AI game exists: redirect the guest; a cancel now answers "paired" with its url
+    case msg @ AiJoined(sri, _, game, humanColor) =>
+      markPaired(sri, s"/${game.pov(humanColor).fullId}".some)
+      onStart.exec(game.id)
+      socket ! msg
+
+    // the AI game could not be created: the search goes on, without a second AI attempt
+    case AiJoinFailed(hook) =>
+      justPaired = justPaired - hook.sri
+      if hookRepo.bySri(hook.sri).isEmpty then
+        hookRepo.save(hook.copy(aiFallback = false))
+        socket ! SetupBus.AddHook(hook)
+
     case LeaveAll => remoteDisconnectAllAt = nowInstant
 
     case Tick(promise) =>
       hookRepo.truncateIfNeeded()
+      aiFallback()
       socket
         .ask[Sris](GetSrisP.apply)
         .chronometer
@@ -172,6 +194,29 @@ final private class LobbySyncActor(
 
     case HookThieve.HookBus.StolenHookIds(ids) =>
       hookRepo.byIds(ids.toSet).foreach(remove)
+
+  /* chessmen: guest searches past their fallback deadline get an AI Player while there is engine capacity
+   * (TASK #011 phase 2). Runs inside the actor: the hook is removed here, so a human pairing, an AI pairing and
+   * a confirmed cancel can never all happen for one search. */
+  private def aiFallback(): Unit =
+    aiDeadlines = aiDeadlines.filter((id, _) => hookRepo.byId(id).isDefined)
+    val now = nowInstant
+    aiDeadlines
+      .filter((_, at) => !at.isAfter(now))
+      .keys
+      .take(2)
+      .flatMap(hookRepo.byId)
+      .foreach: hook =>
+        if lila.core.chessmenAi.canStartGame then
+          aiDeadlines = aiDeadlines - hook.id
+          remove(hook)
+          markPaired(hook.sri, None)
+          logEnd(hook, "ai", s" pair=ai-${ThreadLocalRandom.nextString(6)}")
+          val joined = biter.ai(hook)
+          joined.foreach(this.!)
+          joined.failed.foreach: e =>
+            logger.warn(s"AI game for hook ${hook.id}: ${e.getMessage}")
+            this ! AiJoinFailed(hook)
 
   private def NoPlayban(user: Option[LobbyUser])(f: => Unit): Unit =
     user

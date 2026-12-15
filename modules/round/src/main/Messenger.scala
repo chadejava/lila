@@ -16,7 +16,7 @@ final class Messenger(api: ChatApi):
     case Messenger.SystemMessage.Volatile(msg) => system(persistent = false)(game, msg)
 
   def system(persistent: Boolean)(game: Game, message: String, watcherChat: Boolean = true): Unit =
-    if game.nonAi then
+    if game.nonAi || lila.core.chessmenAi.isCi(game.aiLevel) then // chessmen: TASK #011
       if watcherChat then api.userChat.volatile(chatWatcherId(game.id.into(ChatId)), message, _.round)
       if persistent then api.userChat.system(game.id.into(ChatId), message, _.round)
       else api.userChat.volatile(game.id.into(ChatId), message, _.round)

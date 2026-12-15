@@ -1,0 +1,184 @@
+package lila.fishnet
+
+import java.util.concurrent.ConcurrentHashMap
+import play.api.libs.json.*
+import play.api.libs.ws.JsonBodyWritables.*
+import play.api.libs.ws.JsonBodyReadables.*
+import play.api.libs.ws.{ StandaloneWSClient, StandaloneWSRequest }
+
+import lila.common.{ Bus, LilaFuture }
+import lila.core.chessmenAi
+import lila.core.round.{ ResignAi, RoundBus, Tell }
+
+/* chessmen: plays the moves of Chess Intelligence opponents in Quick Pairing games (TASK #011 phase 2).
+ *
+ * On the AI's turn: the game's moves go to the local Stockfish pool (candidate lines), the candidates go to
+ * Chess Intelligence on tbase (ci.ashx, the move choice and the thinking time), then lila waits the rest of
+ * the thinking time without a thread or an engine (LilaFuture.delay) and hands the move to the game with the
+ * position signature, like a fishnet move: the game refuses it if the position changed meanwhile, and checks
+ * its legality and the AI's clock. Everything happens on the server; the human's browser plays no part.
+ *
+ * A failure (engine, queue, tbase) is tried again a few times; when the AI still cannot move, it resigns, so no
+ * game is left with a silent opponent. Each failure is logged as technical, apart from a real loss on time.
+ */
+final class ChessmenAiPlayer(
+    pool: ChessmenEnginePool,
+    ws: StandaloneWSClient,
+    uciMemo: lila.core.game.UciMemo,
+    endpoints: List[(String, Option[String])], // ci.ashx URLs, with the virtual host of a direct one
+    maxGames: Int,
+    multiPv: Int,
+    searchMs: Map[String, Int],
+    attempts: Int
+)(using Executor, Scheduler):
+
+  private val log = lila.log("chessmenAi")
+
+  // games with an AI move in the last 10 minutes: the concurrent AI game count for the capacity check
+  private val active = ConcurrentHashMap[GameId, Long]()
+  private val sessions = ConcurrentHashMap[GameId, (String, String)]()
+  @volatile private var failedUntil = 0L
+
+  def activeGames: Int =
+    val cutoff = nowMillis - 10 * 60 * 1000
+    active.entrySet.removeIf(_.getValue < cutoff)
+    active.size
+
+  /* Can another AI game start now? Engine queue below half, game limit, no failure in the last minute. */
+  def capacity(): Boolean =
+    nowMillis > failedUntil && pool.queueLength * 2 < pool.queueCapacity && activeGames < maxGames
+
+  def apply(game: Game): Funit =
+    game.aiLevel.filter(chessmenAi.is).so: level =>
+      active.put(game.id, nowMillis)
+      play(game, level, 1)
+
+  def finished(game: Game): Unit =
+    if chessmenAi.isCi(game.aiLevel) then
+      active.remove(game.id)
+      sessions.remove(game.id)
+      val aiColor = game.players.find(_.isAi).map(_.color)
+      val result = game.winnerColor match
+        case None => "draw"
+        case Some(c) if aiColor.contains(c) => "ai-won"
+        case _ => "ai-lost"
+      val level = ~game.aiLevel
+      log.info:
+        s"cmai t=${java.time.Instant.now} ev=end game=${game.id} profile=${chessmenAi.profileOf(level)} " +
+          s"personality=${chessmenAi.personalityOf(level)} tc=${game.clock.so(_.config.show)} result=$result " +
+          s"status=${game.status.name} plies=${game.ply.value}"
+
+  private def nowMillis = System.currentTimeMillis
+
+  private def play(game: Game, level: Int, attempt: Int): Funit =
+    val started = nowMillis
+    val aiColor = game.turnColor
+    val speed = game.clock.fold("rapid")(c => chessmenAi.speedOf(c.config))
+    val movetime = searchMs.getOrElse(speed, 300)
+    (for
+      moves <- uciMemo.get(game)
+      sign <- uciMemo.sign(game)
+      found <- pool.search(moves, multiPv, movetime)
+      answer <- choose(game, level, speed, found)
+    yield (sign, found, answer))
+      .flatMap: (sign, found, answer) =>
+        val waitMs = (answer.thinkingMs - (nowMillis - started)).atLeast(0).atMost(120000)
+        log.debug(
+          s"game=${game.id} ply=${game.ply.value} move=${answer.move} queue=${found.queueMs}ms " +
+            s"search=${found.searchMs}ms think=${answer.thinkingMs}ms wait=${waitMs}ms"
+        )
+        LilaFuture.delay(waitMs.millis):
+          fuccess:
+            Bus.pub(Tell(game.id, RoundBus.FishnetPlay(chess.format.Uci(answer.move).get, sign)))
+      .recoverWith { case e: Exception =>
+        failedUntil = nowMillis + 60 * 1000
+        if attempt < attempts then
+          log.info(s"game=${game.id} attempt $attempt failed: ${e.getMessage}")
+          LilaFuture.delay((1000 * attempt).millis)(play(game, level, attempt + 1))
+        else
+          log.warn(s"cmai ev=technical game=${game.id} aiColor=${aiColor.name} error=${e.getMessage}: AI resigns")
+          fuccess(Bus.pub(Tell(game.id, ResignAi)))
+      }
+
+  private case class Answer(move: String, thinkingMs: Int)
+
+  private def choose(
+      game: Game,
+      level: Int,
+      speed: String,
+      found: ChessmenEnginePool.Result
+  ): Fu[Answer] =
+    session(game.id).flatMap: (sid, token) =>
+      val color = game.turnColor
+      val clock = game.clock.map: c =>
+        Json.obj(
+          "remainingMs" -> c.remainingTime(color).millis.toInt,
+          "incrementMs" -> c.config.increment.millis.toInt,
+          "initialMs" -> c.config.limit.millis.toInt
+        )
+      val body = Json.obj(
+        "sessionId" -> sid,
+        "sessionToken" -> token,
+        "requestId" -> s"${game.id}-${game.ply.value}",
+        "gameId" -> game.id.value,
+        "fen" -> chess.format.Fen.write(game.chess).value,
+        "ply" -> game.ply.value,
+        "difficulty" -> chessmenAi.profileOf(level),
+        "mode" -> "practice",
+        "engine" -> Json.obj(
+          "name" -> "Stockfish",
+          "depth" -> found.depth,
+          "searchTimeMs" -> found.searchMs,
+          "scorePerspective" -> "side-to-move"
+        ),
+        "candidates" -> found.lines.distinctBy(_.uci).map: l =>
+          Json.obj(
+            "move" -> l.uci,
+            "score" -> l.mate.fold(Json.obj("type" -> "cp", "value" -> ~l.cp))(m =>
+              Json.obj("type" -> "mate", "value" -> m)
+            )
+          ),
+        "timing" -> Json
+          .obj("timeControl" -> speed, "personality" -> chessmenAi.personalityOf(level))
+          .add("clock" -> clock)
+      )
+      post("action=select", body).flatMap:
+        case (200, js) =>
+          (js \ "move").asOpt[String] match
+            case Some(m) if (js \ "requestId").asOpt[String].contains(s"${game.id}-${game.ply.value}") =>
+              fuccess(Answer(m, ~(js \ "thinkingTimeMs").asOpt[Int]))
+            case _ => fufail(Exception(s"bad CI answer $js"))
+        case (_, js) if (js \ "code").asOpt[String].contains("session") =>
+          sessions.remove(game.id)
+          fufail(Exception("CI session expired"))
+        case (status, js) => fufail(Exception(s"CI $status ${(js \ "code").asOpt[String] | ""}"))
+
+  /* One CI session per game (the per-session rate limit then counts one game). */
+  private def session(id: GameId): Fu[(String, String)] =
+    Option(sessions.get(id)) match
+      case Some(s) => fuccess(s)
+      case None =>
+        post("action=session", Json.obj()).flatMap:
+          case (200, js) =>
+            (for
+              sid <- (js \ "sessionId").asOpt[String]
+              token <- (js \ "sessionToken").asOpt[String]
+            yield sid -> token) match
+              case Some(s) =>
+                sessions.put(id, s)
+                fuccess(s)
+              case None => fufail(Exception("bad CI session answer"))
+          case (status, _) => fufail(Exception(s"CI session $status"))
+
+  /* the direct endpoint first (local network), then the public one */
+  private def post(query: String, body: JsObject): Fu[(Int, JsValue)] =
+    def go(eps: List[(String, Option[String])]): Fu[(Int, JsValue)] = eps match
+      case Nil => fufail(Exception("CI unreachable"))
+      case (url, host) :: rest =>
+        val req: StandaloneWSRequest = host.foldLeft(ws.url(s"$url?$query"))(_.withVirtualHost(_))
+        req
+          .withRequestTimeout(4.seconds)
+          .post(body)
+          .map(res => res.status -> (scala.util.Try(res.body[JsValue]).toOption | JsNull))
+          .recoverWith { case _: Exception => go(rest) }
+    go(endpoints)
