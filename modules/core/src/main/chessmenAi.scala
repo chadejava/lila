@@ -46,10 +46,10 @@ object chessmenAi:
     def profileForRating(rating: Int): Int = 1 + bands.count(rating >= _)
     def drawDeadlineSeconds(speed: String): Option[Int] =
       window(speed).map: (lo, hi) =>
-        lo + scalalib.ThreadLocalRandom.nextInt(math.max(0, hi - lo) + 1)
+        lo + java.util.concurrent.ThreadLocalRandom.current().nextInt(math.max(0, hi - lo) + 1)
     def drawPersonality: Int =
       val total = personalityWeights.sum
-      var x = scalalib.ThreadLocalRandom.nextDouble() * total
+      var x = java.util.concurrent.ThreadLocalRandom.current().nextDouble() * total
       val i = personalityWeights.indexWhere { w =>
         x -= w
         x < 0

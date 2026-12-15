@@ -205,7 +205,7 @@ final private class RoundAsyncActor(
           else finisher.other(pov.game, _.Resign, Some(!pov.color))
         )
 
-    case ResignAi =>
+    case ResignAi | RoundBus.ChessmenResignAi => // chessmen: also from the AI Player (TASK #011 phase 2)
       handleAi: pov =>
         pov.game.resignable.so(finisher.other(pov.game, _.Resign, Some(!pov.color)))
 

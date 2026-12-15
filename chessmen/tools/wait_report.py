@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta, timezone
 
 LINE = re.compile(r"cmwait (?P<kv>t=\S+ ev=\S+ .*)$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-ENDS = ("paired", "cancel", "gone", "switch")
+ENDS = ("paired", "ai", "cancel", "gone", "switch")
 
 
 def parse(paths):
@@ -54,7 +54,7 @@ def build(events):
             if sid in searches:
                 dups += 1
                 continue
-            searches[sid] = {"start": e["t"], "tc": e.get("tc", "?"), "who": e.get("who", "?"), "end": None}
+            searches[sid] = {"start": e["t"], "tc": e.get("tc", "?"), "who": e.get("who", "?"), "mode": e.get("mode", "people"), "end": None}
         elif ev in ENDS:
             s = searches.get(sid)
             if s is None:  # end without a start (log began mid-search): not a valid search
@@ -80,7 +80,8 @@ def stats(xs):
 
 def report(title, group):
     n = len(group)
-    paired = [s for s in group if s["end"] == "paired"]
+    paired = [s for s in group if s["end"] == "paired"]  # people only: an AI game never counts as a pairing
+    ai = [s for s in group if s["end"] == "ai"]
     abandoned = [s for s in group if s["end"] in ("cancel", "gone", "switch")]
     open_ = [s for s in group if s["end"] is None]
     reasons = defaultdict(int)
@@ -95,6 +96,9 @@ def report(title, group):
         k = sum(1 for s in paired if s["wait"] <= limit)
         print(f"  paired within {limit:>3}s  {k}  {pct(k, n)}")
     print(f"  wait when paired    {stats(s['wait'] for s in paired)}")
+    mixed = sum(1 for s in group if s["mode"] == "mixed")
+    print(f"  searches allowing AI {mixed}  {pct(mixed, n)}   (people only: {n - mixed})")
+    print(f"  AI Player instead   {len(ai)}  {pct(len(ai), n)}   wait {stats(s['wait'] for s in ai)}")
     print(f"  wait when given up  {stats(s['wait'] for s in abandoned)}")
     cancels = sum(reasons.values())
     print(f"  cancelled           {cancels}  {pct(cancels, n)}")

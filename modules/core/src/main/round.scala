@@ -34,6 +34,7 @@ enum RoundBus extends NotBuseable:
   case ResignForce(playerId: GamePlayerId)
   case DrawForce(playerId: GamePlayerId)
   case Takeback(playerId: GamePlayerId, takeback: Boolean)
+  case ChessmenResignAi // chessmen: an AI Player that cannot move any more resigns (TASK #011 phase 2)
 
 case class Tell(id: GameId, msg: RoundBus)
 case class TellMany(ids: Seq[GameId], msg: StartClock.type | RoundBus.QuietFlagCheck.type)

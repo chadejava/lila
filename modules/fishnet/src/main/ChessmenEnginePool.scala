@@ -18,7 +18,7 @@ final class ChessmenEnginePool(
     hashMb: Int,
     queueSize: Int,
     nice: Int
-)(using ec: Executor):
+):
 
   import ChessmenEnginePool.*
 
@@ -109,18 +109,15 @@ final class ChessmenEnginePool(
   private final class Engine(n: Int, proc: Process):
     private val out = OutputStreamWriter(proc.getOutputStream)
     private val lines = LinkedBlockingQueue[String]()
-    private val reader = Thread(
-      () =>
-        val in = BufferedReader(InputStreamReader(proc.getInputStream))
-        try
-          var l = in.readLine()
-          while l != null do
-            lines.put(l)
-            l = in.readLine()
-        catch case _: Exception => ()
-      ,
-      s"chessmen-engine-$n-out"
-    )
+    private def readAll(): Unit =
+      val in = BufferedReader(InputStreamReader(proc.getInputStream))
+      try
+        var l = in.readLine()
+        while l != null do
+          lines.put(l)
+          l = in.readLine()
+      catch case _: Exception => ()
+    private val reader = Thread(() => readAll(), s"chessmen-engine-$n-out")
     reader.setDaemon(true)
     reader.start()
 
@@ -174,7 +171,7 @@ final class ChessmenEnginePool(
     t.setDaemon(true)
     t.start()
 
-private object ChessmenEnginePool:
+object ChessmenEnginePool:
 
   case class Line(uci: String, cp: Option[Int], mate: Option[Int])
   case class Lines(lines: List[Line], depth: Int)

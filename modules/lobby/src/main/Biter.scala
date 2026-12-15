@@ -57,14 +57,14 @@ final private class Biter(
     import lila.core.chessmenAi as cai
     val settings = cai.settings
     val level = cai.level(settings.guestProfile, settings.drawPersonality)
-    val humanColor = Color.fromWhite(scalalib.ThreadLocalRandom.nextBoolean())
+    val humanColor = Color.fromWhite(java.util.concurrent.ThreadLocalRandom.current().nextBoolean())
     for
       game <- idGenerator.withUniqueId:
         lila.core.game
           .newGame(
             chess = ChessGame(position = hook.realVariant.initialPosition, clock = hook.clock.toClock.some),
             players = ByColor: c =>
-              if c == humanColor then newPlayer(c, none) else newPlayer.anon(c, level.some),
+              if c == humanColor then newPlayer.anon(c) else newPlayer.anon(c, level.some),
             rated = chess.Rated.No,
             source = lila.core.game.Source.Lobby,
             pgnImport = None

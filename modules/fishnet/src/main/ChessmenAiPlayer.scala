@@ -8,7 +8,7 @@ import play.api.libs.ws.{ StandaloneWSClient, StandaloneWSRequest }
 
 import lila.common.{ Bus, LilaFuture }
 import lila.core.chessmenAi
-import lila.core.round.{ ResignAi, RoundBus, Tell }
+import lila.core.round.{ RoundBus, Tell }
 
 /* chessmen: plays the moves of Chess Intelligence opponents in Quick Pairing games (TASK #011 phase 2).
  *
@@ -66,7 +66,7 @@ final class ChessmenAiPlayer(
       log.info:
         s"cmai t=${java.time.Instant.now} ev=end game=${game.id} profile=${chessmenAi.profileOf(level)} " +
           s"personality=${chessmenAi.personalityOf(level)} tc=${game.clock.so(_.config.show)} result=$result " +
-          s"status=${game.status.name} plies=${game.ply.value}"
+          s"status=${game.status} plies=${game.ply.value}"
 
   private def nowMillis = System.currentTimeMillis
 
@@ -97,7 +97,7 @@ final class ChessmenAiPlayer(
           LilaFuture.delay((1000 * attempt).millis)(play(game, level, attempt + 1))
         else
           log.warn(s"cmai ev=technical game=${game.id} aiColor=${aiColor.name} error=${e.getMessage}: AI resigns")
-          fuccess(Bus.pub(Tell(game.id, ResignAi)))
+          fuccess(Bus.pub(Tell(game.id, RoundBus.ChessmenResignAi)))
       }
 
   private case class Answer(move: String, thinkingMs: Int)
@@ -113,8 +113,8 @@ final class ChessmenAiPlayer(
       val clock = game.clock.map: c =>
         Json.obj(
           "remainingMs" -> c.remainingTime(color).millis.toInt,
-          "incrementMs" -> c.config.increment.millis.toInt,
-          "initialMs" -> c.config.limit.millis.toInt
+          "incrementMs" -> c.config.incrementSeconds.value * 1000,
+          "initialMs" -> c.config.limitSeconds.value * 1000
         )
       val body = Json.obj(
         "sessionId" -> sid,
@@ -131,16 +131,18 @@ final class ChessmenAiPlayer(
           "searchTimeMs" -> found.searchMs,
           "scorePerspective" -> "side-to-move"
         ),
-        "candidates" -> found.lines.distinctBy(_.uci).map: l =>
-          Json.obj(
-            "move" -> l.uci,
-            "score" -> l.mate.fold(Json.obj("type" -> "cp", "value" -> ~l.cp))(m =>
-              Json.obj("type" -> "mate", "value" -> m)
+        "candidates" -> found.lines
+          .distinctBy(_.uci)
+          .map { l =>
+            Json.obj(
+              "move" -> l.uci,
+              "score" -> l.mate.fold(Json.obj("type" -> "cp", "value" -> ~l.cp))(m =>
+                Json.obj("type" -> "mate", "value" -> m)
+              )
             )
-          ),
-        "timing" -> Json
-          .obj("timeControl" -> speed, "personality" -> chessmenAi.personalityOf(level))
-          .add("clock" -> clock)
+          },
+        "timing" -> (Json.obj("timeControl" -> speed, "personality" -> chessmenAi.personalityOf(level)) ++
+          clock.fold(Json.obj())(c => Json.obj("clock" -> c)))
       )
       post("action=select", body).flatMap:
         case (200, js) =>

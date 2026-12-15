@@ -47,7 +47,7 @@ final private class GameStarter(
         perf <- perfs.get(member.userId).fold(fufail(s"No perf for ${member.userId}"))(fuccess)
         settings = cai.settings
         level = cai.level(settings.profileForRating(perf.intRating.value), settings.drawPersonality)
-        humanColor = Color.fromWhite(scalalib.ThreadLocalRandom.nextBoolean())
+        humanColor = Color.fromWhite(java.util.concurrent.ThreadLocalRandom.current().nextBoolean())
         game = Game(
           id = id,
           chess = chess.Game(
