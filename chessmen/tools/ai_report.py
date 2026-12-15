@@ -39,7 +39,9 @@ def parse(line):
         d["error"] = err
     if "t" in d:
         try:
-            d["time"] = datetime.fromisoformat(d["t"].replace("Z", "+00:00"))
+            # lila writes nanoseconds; Python reads at most microseconds
+            t = re.sub(r"(\.\d{6})\d+", r"\1", d["t"]).replace("Z", "+00:00")
+            d["time"] = datetime.fromisoformat(t)
         except ValueError:
             d["time"] = None
     else:
