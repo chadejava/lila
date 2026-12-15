@@ -40,6 +40,7 @@ interface Answer {
   error?: string;
   requestId?: string;
   move?: string;
+  thinkingTimeMs?: number;
 }
 
 const STRENGTHS = ['beginner', 'casual', 'intermediate', 'advanced', 'expert'];
@@ -92,6 +93,8 @@ export function initModule(opts: AiOpts): void {
   let keys: string[] = [];
   let gen = 0; // +1 on every new game and takeback: an older AI answer is dropped
   let turnNo = 0;
+  // one id per game: the server keeps the AI Player's time-management personality for the whole game
+  let gameId = '';
   let thinking = false;
   let paused: { text: string; retry: () => void } | undefined;
 
@@ -122,6 +125,7 @@ export function initModule(opts: AiOpts): void {
 
   function newGame() {
     gen++;
+    gameId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     thinking = false;
     paused = undefined;
     strength = strengthEl.value;
@@ -291,6 +295,7 @@ export function initModule(opts: AiOpts): void {
     const myGen = gen;
     const fen = makeFen(pos.toSetup());
     const requestId = `g${myGen}-p${steps[steps.length - 1].ply}-${++turnNo}`;
+    const started = performance.now();
     thinking = true;
     update();
 
@@ -348,6 +353,9 @@ export function initModule(opts: AiOpts): void {
       fen,
       ply: steps[steps.length - 1].ply,
       difficulty: strength,
+      gameId,
+      // no clock on this page: Rapid timing (CI-1.1 thinking time, lila-fork/docs/CHESS_INTELLIGENCE.md)
+      timing: { timeControl: 'rapid' },
       engine: { name: 'Stockfish', depth, searchTimeMs: Math.round(millis), scorePerspective: 'white' },
       candidates,
     });
@@ -364,6 +372,10 @@ export function initModule(opts: AiOpts): void {
       pause(txt('ai.unavailable', 'The AI Player is not available right now.'), aiTurn);
       return;
     }
+    // natural thinking time: the server says how long the move should take in all; the engine is idle meanwhile
+    const wait = Math.min(60000, Math.max(0, (answer.thinkingTimeMs ?? 0) - (performance.now() - started)));
+    if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+    if (myGen !== gen || makeFen(pos.toSetup()) !== fen) return; // takeback or new game while waiting
     thinking = false;
     const last = play(answer.move);
     if (!last) {
