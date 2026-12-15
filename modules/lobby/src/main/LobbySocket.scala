@@ -167,7 +167,7 @@ final class LobbySocket(
         }
     // chessmen: the home page's waiting panel sends d.cm (why: cancel, other, practice, friend, switch)
     // and waits for "cmWaitAck" before it says the search stopped (TASK #005 phase 2b)
-    case ("cancel", o) if o.obj("d").exists(_.contains("cm")) =>
+    case ("cancel", o) if o.obj("d").exists(_.keys.contains("cm")) =>
       HookPoolLimit(member, cost = 1, msg = "cancel"):
         val reason = cmReason(o)
         lobby
@@ -223,7 +223,7 @@ final class LobbySocket(
               )
             )
     // leaving a pool
-    case ("poolOut", o) if o.obj("d").exists(_.contains("cm")) =>
+    case ("poolOut", o) if o.obj("d").exists(_.keys.contains("cm")) =>
       HookPoolLimit(member, cost = 1, msg = s"poolOut $o"):
         for
           d <- o.obj("d")
