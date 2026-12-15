@@ -56,7 +56,6 @@ def home(homepage: Homepage, practice: lila.web.ChessmenPractice.Position)(using
       )(
         cm.hero,
         cm.homeTabs,
-        embedJsUnsafe(cm.homeTabsScript)(ctx.nonce),
         div(cls := "cm-primary")(
           cm.practiceFlagship(practice),
           cm.playCard(playContent, cm.secondaryPlaceholder(lila.web.Chessmen.aiOpponent))

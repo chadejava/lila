@@ -336,8 +336,8 @@ object ChessmenUi:
       )
     )
 
-  /* Home page, phones and tablets: two tabs under the headline (app/views/home.scala). The script right
-   * after them picks the tab before the page is drawn: a link to play (#pool/…, #play, #more, #friend) or
+  /* Home page, phones and tablets: two tabs under the headline (app/views/home.scala). ui/lobby/src/lobby.inline.ts
+   * (inline at the end of the page) picks the tab: a link to play (#pool/…, #play, #more, #friend) or
    * #practice wins, else the tab the visitor last chose (localStorage), else Practice. Clicks:
    * ui/lobby/src/view/homeTabs.ts. Desktop shows both columns and hides the tabs. */
   def homeTabs(using Translate) =
@@ -360,13 +360,6 @@ object ChessmenUi:
         attr("data-tab") := "play"
       )(icon("swords"), t("home.tab.play"))
     )
-
-  val homeTabsScript: String =
-    """(function(){var m=document.querySelector('main.cm-home');if(!m)return;var h=location.hash,t=null;""" +
-      """if(/^#(pool\/|play|more|friend|hook|ai)/.test(h))t='play';else if(h==='#practice')t='practice';""" +
-      """else{try{t=localStorage.getItem('cm-home-tab')}catch(e){}}t=t==='play'?'play':'practice';""" +
-      """m.setAttribute('data-tab',t);m.querySelectorAll('.cm-tabs [role=tab]').forEach(function(b){""" +
-      """var on=b.getAttribute('data-tab')===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;});})();"""
 
   // built 2026-12-12 (were "under development"): a random drawn / losing position from the collection
   def practiceMore(using Translate) =

@@ -1,5 +1,5 @@
 // chessmen: the Practice / Play tabs of the home page on narrow screens (TASK #005 phase 2b.1).
-// The first choice is made before the page is drawn, by the inline script in ChessmenUi.homeTabsScript
+// The first choice is made when the page loads, by ui/lobby/src/lobby.inline.ts
 // (hash first, then the last tab the visitor chose, else Practice). This adds clicks and arrow keys,
 // and remembers a deliberate choice. On wide screens both panels show side by side and the tabs are hidden.
 
