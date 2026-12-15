@@ -1320,74 +1320,331 @@ main.page-menu .page-menu__content h2 {
   font-size: 15px;
 }
 
-/* ---------- My games (Chacha 2026-12-15, ChessmenUi.myGames) ---------- */
+/* ---------- My games (Chacha 2026-12-15; redesigned in TASK #017, ChessmenUi.myGames) ----------
+   One row per game, a link: board | time control and date | players | result | moves | action.
+   Phones: the board on the left, the rest stacked beside it. No fixed heights; names never overlap. */
 
 .cm-mygames {
-  &__intro,
-  &__empty {
-    padding: 0 var(--box-padding, 2em) 1em;
+  padding-bottom: 1em;
+}
+
+.cm-mg {
+  &__head {
+    padding: 1.2em var(--box-padding, 2em) 0.6em;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 1.6em;
+    line-height: 1.2;
+  }
+
+  &__subtitle {
+    margin: 0.2em 0 0;
     color: $c-font-dim;
   }
 
+  &__filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 0.4em var(--box-padding, 2em) 0.8em;
+  }
+
+  &__select {
+    min-height: 40px;
+    padding: 0 10px;
+    font-size: 15px;
+    max-width: 100%;
+  }
+
+  &__filters--auto &__apply {
+    display: none;
+  }
+
+  &__clear {
+    padding: 8px 4px;
+    font-size: 15px;
+  }
+
+  &__count {
+    margin: 0;
+    padding: 0 var(--box-padding, 2em) 0.4em;
+    color: $c-font-dim;
+    font-size: 14px;
+  }
+
   &__list {
-    td,
-    th {
-      vertical-align: middle;
+    border-top: 1px solid $c-border;
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: 88px minmax(9em, 1.1fr) minmax(11em, 1.6fr) minmax(8em, 1fr) 6.5em auto;
+    align-items: center;
+    column-gap: 24px;
+    padding: 10px var(--box-padding, 2em);
+    border-bottom: 1px solid $c-border;
+    color: $c-font;
+    text-decoration: none;
+
+    &:hover {
+      background: $c-bg-zebra;
+      color: $c-font;
     }
 
-    td:last-child {
-      text-align: right;
+    &:focus-visible {
+      outline: 2px solid var(--cm-highlight, $c-primary);
+      outline-offset: -2px;
     }
   }
 
-  &__color {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    margin-right: 8px;
-    border: 1px solid $c-border;
+  &__board {
+    display: block;
+    width: 88px;
+    height: 88px;
+  }
+
+  &__when,
+  &__players,
+  &__result {
+    min-width: 0;
+  }
+
+  &__tc {
+    font-weight: 600;
+    white-space: nowrap;
+
+    &::before {
+      margin-right: 6px;
+      opacity: 0.8;
+    }
+  }
+
+  &__date {
+    display: block;
+    margin-top: 2px;
+    color: $c-font-dim;
+    font-size: 14px;
+  }
+
+  &__player {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    line-height: 1.6;
+  }
+
+  &__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // the side's colour: a disc with a border that shows on light and dark backgrounds
+  &__swatch {
+    flex: 0 0 auto;
+    width: 13px;
+    height: 13px;
     border-radius: 50%;
-    vertical-align: middle;
+    border: 1.5px solid $c-font-dim;
 
     &--white {
       background: #fff;
     }
 
     &--black {
-      background: #222;
+      background: #1a1a1a;
     }
   }
 
   &__result {
-    font-weight: 600;
-
-    &--won {
-      color: var(--cm-highlight);
+    strong {
+      display: block;
+      font-size: 16px;
     }
 
-    &--lost {
-      color: $c-bad;
+    &--won strong {
+      color: $c-good;
+    }
+
+    &--lost strong {
+      color: color-mix(in srgb, $c-bad 80%, $c-font);
+    }
+
+    &--draw strong {
+      color: $c-primary;
+    }
+
+    &--aborted strong,
+    &--playing strong {
+      color: $c-font-dim;
     }
   }
 
   &__reason {
-    font-weight: normal;
     color: $c-font-dim;
+    font-size: 14px;
   }
 
   &__moves {
+    color: $c-font-dim;
+    white-space: nowrap;
+  }
+
+  &__action {
+    color: $c-link;
+    font-weight: 600;
+    white-space: nowrap;
     text-align: right;
+  }
+
+  &__row:hover &__action {
+    text-decoration: underline;
+  }
+
+  &__empty {
+    padding: 2em var(--box-padding, 2em);
+    text-align: center;
+
+    p {
+      margin-bottom: 1em;
+      color: $c-font-dim;
+      font-size: 16px;
+    }
   }
 
   &__pager {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    padding: 1em var(--box-padding, 2em);
+    gap: 10px;
+    padding: 1em var(--box-padding, 2em) 0;
   }
 
+  &__pages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  &__page,
+  &__step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+    border-radius: 6px;
+    text-decoration: none;
+  }
+
+  &__page--current {
+    background: $c-primary;
+    color: $c-over;
+    font-weight: 700;
+  }
+
+  &__step--off {
+    color: $c-font-dimmer;
+  }
+
+  &__gap {
+    padding: 0 4px;
+    color: $c-font-dim;
+  }
+
+  // tablets: the action moves under the moves count
+  @media (max-width: at-most($small)) {
+    &__row {
+      grid-template-columns: 80px minmax(8em, 1fr) minmax(10em, 1.4fr) minmax(7em, 1fr) auto;
+      column-gap: 16px;
+    }
+
+    &__board {
+      width: 80px;
+      height: 80px;
+    }
+
+    &__action {
+      display: none;
+    }
+  }
+
+  // phones: board on the left, the rest stacked; no table squeezed into the screen
   @media (max-width: at-most($x-small)) {
+    &__head,
+    &__filters,
+    &__count,
+    &__pager {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+
+    &__filters {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    &__select {
+      width: 100%;
+    }
+
+    &__row {
+      grid-template-columns: 76px minmax(0, 1fr) auto;
+      grid-template-areas:
+        'board tc result'
+        'board players players'
+        'board date date';
+      column-gap: 12px;
+      row-gap: 2px;
+      padding: 10px 12px;
+      align-items: start;
+    }
+
+    &__board {
+      grid-area: board;
+      width: 76px;
+      height: 76px;
+    }
+
+    &__when {
+      display: contents;
+    }
+
+    &__tc {
+      grid-area: tc;
+    }
+
+    &__date {
+      grid-area: date;
+      margin: 0;
+    }
+
+    &__players {
+      grid-area: players;
+    }
+
+    &__result {
+      grid-area: result;
+      text-align: right;
+    }
+
     &__moves {
       display: none;
+    }
+
+    &__page--far {
+      display: none;
+    }
+
+    &__step {
+      padding: 0 6px;
     }
   }
 }

@@ -82,11 +82,15 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
   /* chessmen: the signed-in player's own games, newest first (Chacha 2026-12-15). Only the player sees the
    * list: profiles and other players' game lists stay hidden. Opponents are shown by their per-game alias,
    * an AI Player by its strength once the game is over; no ratings. */
-  def myGames(page: Int) = Auth { _ ?=> me ?=>
+  def myGames(page: Int) = Auth { ctx ?=> me ?=>
+    // TASK #017: filters in the address (result, speed, color), 20 games a page, newest first
+    val filter = lila.game.ChessmenMyGames.parse(get("result"), get("speed"), get("color"))
     env.game.paginator
-      .recentlyCreatedPaged(lila.game.Query.user(me.userId), perPage = 30)(page.atLeast(1).atMost(1000))
+      .recentlyCreatedPaged(lila.game.ChessmenMyGames.selector(me.userId, filter), perPage = 20)(
+        page.atLeast(1).atMost(5000)
+      )
       .flatMap: pager =>
-        Ok.page(lila.web.ui.ChessmenUi.myGames(pager, me.userId))
+        Ok.page(lila.web.ui.ChessmenUi.myGames(pager, me.userId, filter.query))
   }
 
   def aiSession = Anon:
