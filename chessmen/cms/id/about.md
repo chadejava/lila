@@ -24,6 +24,8 @@ Anonim tidak berarti bermain melawan lawan yang kekuatannya sama sekali berbeda.
 
 Tujuan kami adalah menggunakan rating catur yang sudah ada secara tertutup untuk mempertemukan pemain dengan kekuatan bermain yang sebanding, tanpa mengungkapkan identitas maupun rating mereka satu sama lain.
 
+Jika lawan dengan kekuatan serupa tidak segera ditemukan, Anda dapat dipasangkan dengan Pemain Kecerdasan Buatan berkekuatan serupa, sehingga Anda tidak perlu menunggu lama untuk bermain.
+
 Anda juga dapat menantang seseorang secara langsung dengan membagikan tautan permainan, atau berlatih bersama Kecerdasan Buatan yang cara bermainnya menyerupai manusia.
 
 ## Belajar, Berlatih, Berkembang

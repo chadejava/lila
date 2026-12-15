@@ -24,6 +24,8 @@ Anonymität bedeutet nicht, gegen Gegner von völlig unterschiedlicher Spielstä
 
 Unser Ziel ist es, bestehende Wertungen vertraulich zu nutzen, um Spieler vergleichbarer Spielstärke zusammenzubringen, ohne ihnen gegenseitig ihre Identität oder ihre Wertung zu verraten.
 
+Wird nicht schnell ein Gegner ähnlicher Spielstärke gefunden, können Sie stattdessen mit einem KI-Spieler ähnlicher Spielstärke gepaart werden, damit Sie nie lange auf eine Partie warten.
+
 Sie können auch jemanden direkt herausfordern, indem Sie einen Partie-Link teilen, oder mit menschenähnlicher Künstlicher Intelligenz üben.
 
 ## Lernen, üben, besser werden

@@ -24,6 +24,8 @@ L'anonymat ne signifie pas affronter des adversaires de force totalement différ
 
 Notre objectif est d'utiliser, en toute confidentialité, les classements Elo existants pour apparier des joueurs de force de jeu comparable, sans révéler à l'un ni l'identité ni le classement Elo de l'autre.
 
+Si aucun adversaire de force similaire n'est trouvé rapidement, vous pouvez être apparié avec un Joueur IA de force similaire, pour ne jamais attendre longtemps une partie.
+
 Vous pouvez aussi défier quelqu'un directement en partageant un lien de partie, ou vous entraîner avec une Intelligence Artificielle au jeu proche de celui d'un humain.
 
 ## Apprendre, s'entraîner, progresser
