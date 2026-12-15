@@ -33,7 +33,8 @@ final class ChessmenAiPlayer(
     maxGames: Int,
     multiPv: Int,
     searchMs: Map[String, Int],
-    attempts: Int
+    attempts: Int,
+    diagnostics: Boolean // one "cmai ev=move" line per AI move at info level (else debug)
 )(using Executor, Scheduler):
 
   private val log = lila.log("chessmenAi")
@@ -43,6 +44,10 @@ final class ChessmenAiPlayer(
   private val sessions = ConcurrentHashMap[GameId, (String, String)]()
   // "gameId:ply" of the moves being worked on: a second request for the same move is ignored
   private val inFlight = ConcurrentHashMap[String, java.lang.Boolean]()
+  // per game: the kind of the AI's last move and the reply its line expected (for CI's thinking rhythm)
+  private val lastMoves = ConcurrentHashMap[GameId, ChessmenAiPlayer.Previous]()
+  // per game: why the AI resigned, when it was a technical failure
+  private val technical = ConcurrentHashMap[GameId, String]()
   @volatile private var failedUntil = 0L
 
   def activeGames: Int =
@@ -61,64 +66,110 @@ final class ChessmenAiPlayer(
       if inFlight.putIfAbsent(key, java.lang.Boolean.TRUE) != null then
         log.debug(s"game=${game.id} ply=${game.ply.value}: move already requested")
         funit
-      else play(game, level, 1).addEffectAnyway(inFlight.remove(key))
+      else play(game, level, 1, nowMillis).addEffectAnyway(inFlight.remove(key))
 
   def finished(game: Game): Unit =
     if chessmenAi.isCi(game.aiLevel) then
       active.remove(game.id)
       sessions.remove(game.id)
       inFlight.keySet.removeIf(_.startsWith(s"${game.id}:"))
+      lastMoves.remove(game.id)
+      val tech = Option(technical.remove(game.id))
       val aiColor = game.players.find(_.isAi).map(_.color)
       val result = game.winnerColor match
         case None => "draw"
         case Some(c) if aiColor.contains(c) => "ai-won"
         case _ => "ai-lost"
+      val status = game.status.toString
+      // why the game ended, for the reports: a technical resignation is never counted as a normal one
+      val normal = status match
+        case "Mate" => "checkmate"
+        case "Resign" => if result == "ai-won" then "human-resigned" else "ai-resigned"
+        case "Outoftime" => if result == "ai-won" then "human-timeout" else "ai-timeout"
+        case "Timeout" => "human-left"
+        case "Draw" | "Stalemate" => "draw"
+        case "Aborted" | "NoStart" => "aborted"
+        case other => if game.winnerColor.isEmpty then s"draw-${other.toLowerCase}" else s"other-${other.toLowerCase}"
+      val reason = tech | normal
       val level = game.aiLevel.getOrElse(0)
+      val clocks = game.clock.so: c =>
+        s" aiClockMs=${aiColor.so(col => c.remainingTime(col).millis.toInt)}" +
+          s" humanClockMs=${aiColor.so(col => c.remainingTime(!col).millis.toInt)}"
       log.info:
         s"cmai t=${java.time.Instant.now} ev=end game=${game.id} profile=${chessmenAi.profileOf(level)} " +
           s"personality=${chessmenAi.personalityOf(level)} tc=${game.clock.so(_.config.show)} result=$result " +
-          s"status=${game.status} plies=${game.ply.value}"
+          s"status=$status reason=$reason plies=${game.ply.value}$clocks"
 
   private def nowMillis = System.currentTimeMillis
 
-  private def play(game: Game, level: Int, attempt: Int): Funit =
-    val started = nowMillis
+  /* turnStart: when the first attempt for this move began (the AI's clock was already running) */
+  private def play(game: Game, level: Int, attempt: Int, turnStart: Long): Funit =
     val aiColor = game.turnColor
     val speed = game.clock.fold("rapid")(c => chessmenAi.speedOf(c.config))
     val movetime = searchMs.getOrElse(speed, 300)
+    val clockBefore = game.clock.map(_.remainingTime(aiColor).millis.toInt)
     (for
       moves <- uciMemo.get(game)
       sign <- uciMemo.sign(game)
+      std = ChessmenAiPlayer.standardCastling(moves, game.sans)
       found <- pool.search(ChessmenAiPlayer.position(game, moves), multiPv, movetime)
-      answer <- choose(game, level, speed, found)
-    yield (sign, found, answer))
-      .flatMap: (sign, found, answer) =>
-        val waitMs = (answer.thinkingMs - (nowMillis - started)).atLeast(0).atMost(120000)
-        log.debug(
-          s"game=${game.id} ply=${game.ply.value} move=${answer.move} queue=${found.queueMs}ms " +
-            s"search=${found.searchMs}ms think=${answer.thinkingMs}ms wait=${waitMs}ms"
+      ciStart = nowMillis
+      answer <- choose(game, level, speed, found, ChessmenAiPlayer.Context(std.lastOption, game.sans, Option(lastMoves.get(game.id))))
+    yield (sign, found, answer, nowMillis - ciStart))
+      .flatMap: (sign, found, answer, ciMs) =>
+        val waitMs = (answer.thinkingMs - (nowMillis - turnStart)).atLeast(0).atMost(120000)
+        lastMoves.put(
+          game.id,
+          ChessmenAiPlayer.Previous(answer.category, found.lines.find(_.uci == answer.move).flatMap(_.reply))
         )
         LilaFuture.delay(waitMs.millis):
           fuccess:
             Bus.pub(Tell(game.id, RoundBus.FishnetPlay(chess.format.Uci(answer.move).get, sign)))
+            val line =
+              s"cmai t=${java.time.Instant.now} ev=move game=${game.id} ply=${game.ply.value} " +
+                s"tc=${game.clock.so(_.config.show)} profile=${chessmenAi.profileOf(level)} " +
+                s"personality=${chessmenAi.personalityOf(level)} category=${answer.category} " +
+                s"tempo=${answer.tempo} flags=${answer.flags} move=${answer.move} rank=${answer.rank} " +
+                s"lossCp=${answer.lossCp} budgetMs=${answer.budgetMs} clockBeforeMs=${clockBefore.fold("-")(_.toString)} " +
+                s"thinkMs=${answer.thinkingMs} queueMs=${found.queueMs} searchMs=${found.searchMs} ciMs=$ciMs " +
+                s"waitMs=$waitMs elapsedMs=${nowMillis - turnStart} retries=${attempt - 1}"
+            if diagnostics then log.info(line) else log.debug(line)
       .recoverWith { case e: Exception =>
         val badInput = e.isInstanceOf[ChessmenEnginePool.BadInput]
         if !badInput then failedUntil = nowMillis + 60 * 1000
         if attempt < attempts && !badInput then
-          log.info(s"game=${game.id} attempt $attempt failed: ${e.getMessage}")
-          LilaFuture.delay((1000 * attempt).millis)(play(game, level, attempt + 1))
+          log.info(
+            s"cmai t=${java.time.Instant.now} ev=retry game=${game.id} ply=${game.ply.value} attempt=$attempt " +
+              s"kind=${ChessmenAiPlayer.failureKind(e)} error=${e.getMessage}"
+          )
+          LilaFuture.delay((1000 * attempt).millis)(play(game, level, attempt + 1, turnStart))
         else
-          log.warn(s"cmai ev=technical game=${game.id} aiColor=${aiColor.name} error=${e.getMessage}: AI resigns")
+          val kind = ChessmenAiPlayer.failureKind(e)
+          technical.put(game.id, s"technical-$kind")
+          log.warn(
+            s"cmai t=${java.time.Instant.now} ev=technical game=${game.id} ply=${game.ply.value} " +
+              s"aiColor=${aiColor.name} kind=$kind retries=${attempt - 1} error=${e.getMessage}: AI resigns"
+          )
           fuccess(Bus.pub(Tell(game.id, RoundBus.ChessmenResignAi)))
       }
 
-  private case class Answer(move: String, thinkingMs: Int)
+  private case class Answer(
+      move: String,
+      thinkingMs: Int,
+      category: String,
+      tempo: String,
+      flags: String,
+      rank: String,
+      lossCp: String,
+      budgetMs: String
+  )
 
   private def choose(
       game: Game,
       level: Int,
       speed: String,
-      found: ChessmenEnginePool.Result
+      found: ChessmenEnginePool.Result,
+      ctx: ChessmenAiPlayer.Context
   ): Fu[Answer] =
     session(game.id).flatMap: (sid, token) =>
       val color = game.turnColor
@@ -154,13 +205,33 @@ final class ChessmenAiPlayer(
             )
           },
         "timing" -> (Json.obj("timeControl" -> speed, "personality" -> chessmenAi.personalityOf(level)) ++
-          clock.fold(Json.obj())(c => Json.obj("clock" -> c)))
+          clock.fold(Json.obj())(c => Json.obj("clock" -> c)) ++ ctx.timing),
+        "diagnostics" -> true // the move's kind and rank for our log; never shown to the player
       )
       post("action=select", body).flatMap:
         case (200, js) =>
           (js \ "move").asOpt[String] match
             case Some(m) if (js \ "requestId").asOpt[String].contains(s"${game.id}-${game.ply.value}") =>
-              fuccess(Answer(m, (js \ "thinkingTimeMs").asOpt[Int].getOrElse(0)))
+              val d = js \ "diagnostics"
+              val th = d \ "thinking"
+              def text(v: JsLookupResult): String =
+                v.toOption match
+                  case Some(JsString(x)) => if x.isEmpty then "-" else x
+                  case Some(JsNumber(n)) => n.toString
+                  case Some(JsBoolean(b)) => b.toString
+                  case _ => "-"
+              fuccess(
+                Answer(
+                  m,
+                  (js \ "thinkingTimeMs").asOpt[Int].getOrElse(0),
+                  (th \ "category").asOpt[String] | "",
+                  text(th \ "tempo"),
+                  text(th \ "flags"),
+                  text(d \ "rank"),
+                  text(d \ "lossCp"),
+                  text(th \ "budgetMs")
+                )
+              )
             case _ => fufail(Exception(s"bad CI answer $js"))
         case (_, js) if (js \ "code").asOpt[String].contains("session") =>
           sessions.remove(game.id)
@@ -199,6 +270,33 @@ final class ChessmenAiPlayer(
     go(endpoints)
 
 object ChessmenAiPlayer:
+
+  /* the AI's last move in a game: its kind (CI category) and the reply its line expected */
+  case class Previous(category: String, expectedReply: Option[String])
+
+  /* what CI needs to know about the game so far for the thinking rhythm */
+  case class Context(lastMove: Option[String], sans: Seq[chess.format.pgn.SanStr], previous: Option[Previous]):
+    def timing: JsObject =
+      val reply = for
+        prev <- previous
+        expected <- prev.expectedReply
+        last <- lastMove
+      yield if expected == last then "expected" else "unexpected"
+      def opt(k: String, v: Option[String]) = v.fold(Json.obj())(x => Json.obj(k -> x))
+      Json.obj("lastMoveCapture" -> sans.lastOption.exists(_.value.contains('x'))) ++
+        opt("lastMove", lastMove) ++
+        opt("opponentReply", reply) ++
+        opt("previousCategory", previous.map(_.category).filter(_.nonEmpty))
+
+  /* for the logs and the end reason: what kind of failure made the AI unable to move */
+  def failureKind(e: Throwable): String =
+    val m = Option(e.getMessage) | ""
+    e match
+      case _: ChessmenEnginePool.BadInput if m.startsWith("CI") => "ci-refused"
+      case _: ChessmenEnginePool.BadInput => "invalid-position"
+      case _ if m.contains("engine") || m.contains("bestmove") || m == "no lines" => "engine-failure"
+      case _ if m.startsWith("CI") || m.startsWith("bad CI") => "ci-failure"
+      case _ => "other"
 
   /* The UCI position command's argument for the game: its moves from the start with castling written the
    * standard way (king to the g- or c-file), so Stockfish keeps the game's history for repetitions. When the

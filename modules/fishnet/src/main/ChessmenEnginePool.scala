@@ -191,7 +191,8 @@ final class ChessmenEnginePool(
 
 object ChessmenEnginePool:
 
-  case class Line(uci: String, cp: Option[Int], mate: Option[Int])
+  // reply: the opponent's answer Stockfish expects (the line's second move), for the AI's thinking rhythm
+  case class Line(uci: String, cp: Option[Int], mate: Option[Int], reply: Option[String] = None)
   case class Lines(lines: List[Line], depth: Int)
   case class Result(lines: List[Line], depth: Int, searchMs: Int, queueMs: Int)
   case class Job(position: String, multiPv: Int, movetimeMs: Int, queuedAt: Long, promise: Promise[Result])
@@ -209,7 +210,7 @@ object ChessmenEnginePool:
   private val MultiPv = """ multipv (\d+)""".r.unanchored
   private val Cp = """ score cp (-?\d+)""".r.unanchored
   private val Mate = """ score mate (-?\d+)""".r.unanchored
-  private val Pv = """ pv ([a-h][1-8][a-h][1-8][qrbn]?)""".r.unanchored
+  private val Pv = """ pv ([a-h][1-8][a-h][1-8][qrbn]?)(?: ([a-h][1-8][a-h][1-8][qrbn]?))?""".r.unanchored
 
   // "info depth 12 seldepth 20 multipv 1 score cp 22 ... pv e2e4 c7c5 ..."; bound scores are skipped
   def parseInfo(l: String): Option[(Int, Int, Line)] =
@@ -218,9 +219,9 @@ object ChessmenEnginePool:
       for
         depth <- l match { case Depth(d) => d.toIntOption; case _ => None }
         pv <- l match { case MultiPv(d) => d.toIntOption; case _ => None }
-        uci <- l match { case Pv(m) => Some(m); case _ => None }
+        (uci, reply) <- l match { case Pv(m, r) => Some(m -> Option(r)); case _ => None }
         line <- l match
-          case Mate(m) => m.toIntOption.map(x => Line(uci, None, Some(x)))
-          case Cp(c) => c.toIntOption.map(x => Line(uci, Some(x), None))
+          case Mate(m) => m.toIntOption.map(x => Line(uci, None, Some(x), reply))
+          case Cp(c) => c.toIntOption.map(x => Line(uci, Some(x), None, reply))
           case _ => None
       yield (pv, depth, line)

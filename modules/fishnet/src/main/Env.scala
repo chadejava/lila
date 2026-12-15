@@ -159,7 +159,8 @@ final class Env(
           "rapid" -> aiInt("search-ms.rapid", 300),
           "classical" -> aiInt("search-ms.classical", 300)
         ),
-        attempts = aiInt("attempts", 4)
+        attempts = aiInt("attempts", 4),
+        diagnostics = aiConf.getOptional[Boolean]("diagnostics") | false
       )
 
   locally:
