@@ -41,7 +41,11 @@ final class ChallengeUi(helpers: Helpers):
     val speed = c.clock.map(_.config).fold(chess.Speed.Correspondence.name) { clock =>
       s"${chess.Speed(clock).name} (${clock.show})"
     }
-    val variant = c.variant.exotic.so(s" ${c.variant.name}")
+    val variant =
+      // chessmen: a "Surprise me" challenge is named as such, not "From Position"
+      if lila.challenge.ChessmenSurprise.is(c) then
+        s" ${lila.core.chessmen.text(ctx.lang.language, "play.surprise.label")}"
+      else c.variant.exotic.so(s" ${c.variant.name}")
     // chessmen: no names or ratings in the page title when players are anonymous
     val anon = lila.core.chessmen.anonymous
     val challenger = c.challengerUser.filter(_ => !anon).fold(trans.site.anonymous.txt()): reg =>
