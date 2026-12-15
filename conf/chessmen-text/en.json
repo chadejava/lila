@@ -1,14 +1,11 @@
 {
   "_comment": "chessmen: texts of our own chess.men screens (lila.web.ChessmenText). One file per language (en, id, es, fr, de); a missing key falls back to English. {0}, {1} = values filled in by the code. Indonesian: approved by Chacha; Spanish, French, German: Claude's translation, used as is.",
-
   "slogan": "Play the board, not your opponent.",
   "hero.sub": "Leave your chess identity behind.",
-
   "footer.lichessProject": "Lichess project",
   "footer.support": "Support chess.men",
   "footer.line": "Powered by the open-source {0}. Free software under the {1}. Not affiliated with Lichess.",
   "footer.aria": "Footer",
-
   "wip.underDevelopment": "Under development",
   "wip.since": "Since {0}",
   "wip.difficulty": "Position difficulty",
@@ -17,7 +14,6 @@
   "wip.support": "Support chess.men payment link",
   "wip.login": "Sign-in with Google, Lichess and Chess.com",
   "wip.monthly": "Monthly support (PayPal subscriptions)",
-
   "login.title": "Sign in to chess.men",
   "login.lead": "Use an account you already have. No new password.",
   "login.continueWith": "Continue with {0}",
@@ -46,7 +42,6 @@
   "login.a8": "No. You can play and practise as a guest. An account keeps your progress and lets us pair you by strength.",
   "login.q9": "I use Chess.com. Anything to know?",
   "login.a9": "Please allow Chess.com to share your email address. Without it we cannot sign you in.",
-
   "support.aria": "Contribute",
   "support.title": "Every move matters.",
   "support.accent": "Every contribution helps.",
@@ -60,7 +55,6 @@
   "support.submit": "Support chess.men",
   "support.note": "Voluntary support. No competitive privileges. You pay on PayPal; no chess.men account needed.",
   "support.foot": "Can't contribute financially? Playing, sharing and providing feedback also help us grow.",
-
   "practice.ofTheDay": "Winning position of the day",
   "practice.refreshTitle": "A new position every 60 seconds. Point at the board to pause. Click for a new position now.",
   "practice.refreshAria": "New position: a new one every 60 seconds",
@@ -145,7 +139,6 @@
   "practice.outcome.loss.draw": "The draw slipped away. Try another defence.",
   "practice.outcome.loss.save": "You held out {0} moves. Look for a longer defence.",
   "practice.outcome.loss": "You had a winning position. Try another approach.",
-
   "topic.bishop-knight-mate": "Mate with Bishop and Knight",
   "topic.two-bishops-mate": "Mate with Two Bishops",
   "topic.rook-lucena-philidor": "Rook Endgames: Lucena and Philidor",
@@ -154,7 +147,6 @@
   "topic.rook-pawn-vancura": "Rook Pawn: the Vancura",
   "topic.rook-pawn-up": "A Pawn Up: Rook and Two Pawns against Rook",
   "topic.rook-vs-two-pawns": "Rook against Two Pawns",
-
   "builtin.lucena": "Rook and pawn: the Lucena position",
   "builtin.kqk": "Queen against a lone king",
   "builtin.krk": "Rook against a lone king",
@@ -162,7 +154,6 @@
   "builtin.kpk": "King and pawn: take the opposition",
   "builtin.kbbk": "Two bishops against a lone king",
   "builtin.kqkp": "Queen against a pawn on the seventh rank",
-
   "play.title": "Play a game",
   "play.sub": "Find an opponent of similar playing strength.",
   "play.moreTimeControls": "More time controls",
@@ -185,17 +176,13 @@
   "play.friendText": "Share a link or scan a QR code.",
   "play.aiTitle": "Play with Artificial Intelligence",
   "play.aiText": "Choose an AI Playing Strength and play.",
-
   "tools.title": "Chess tools",
-
   "philosophy.title": "Our philosophy",
   "philosophy.lead": "We believe chess should be about the game, not your identity, rating, or reputation. Play the board, not your opponent.",
   "philosophy.accent": "We use Artificial Intelligence not to prove how strong machines can be, but to help humans become stronger.",
   "philosophy.motto": "Train your brain, not your engine.",
-
   "privacy.note": "Your opponent sees a random name for each game, never your username or rating. Games in progress cannot be watched; finished games can be replayed by anyone with the link, under the same random names.",
   "privacy.about": "About chess.men",
-
   "lesson.eyebrow": "Lesson",
   "lesson.untitled": "Lesson",
   "lesson.by": "By {0}",
@@ -215,5 +202,31 @@
   "lesson.outcome.checkmate_student": "Checkmate. The AI Player won this time.",
   "lesson.outcome.checkmate_computer": "Checkmate. You won!",
   "lesson.outcome.draw": "The game is a draw.",
-  "lesson.outcome.moves": "The chapter's move limit is reached."
+  "lesson.outcome.moves": "The chapter's move limit is reached.",
+  "ai.eyebrow": "Play",
+  "ai.title": "Play with Artificial Intelligence",
+  "ai.intro": "Choose an AI Playing Strength and your colour. The AI Player chooses among strong moves the way a person at that level would, so it does not always play the best move.",
+  "ai.strength": "AI Playing Strength",
+  "ai.strength.beginner": "Beginner",
+  "ai.strength.casual": "Casual",
+  "ai.strength.intermediate": "Intermediate",
+  "ai.strength.advanced": "Advanced",
+  "ai.strength.expert": "Expert",
+  "ai.color": "Your colour",
+  "ai.color.white": "White",
+  "ai.color.black": "Black",
+  "ai.color.random": "Random",
+  "ai.newGame": "New game",
+  "ai.takeback": "Take back",
+  "ai.starting": "Starting…",
+  "ai.retry": "Try again",
+  "ai.paused": "Paused.",
+  "ai.unavailable": "The AI Player is not available right now.",
+  "ai.result.won": "Checkmate. You win!",
+  "ai.result.lost": "Checkmate. The AI Player wins.",
+  "ai.result.stalemate": "Draw by stalemate.",
+  "ai.result.material": "Draw: neither side can checkmate.",
+  "ai.result.repetition": "Draw by threefold repetition.",
+  "ai.result.fifty": "Draw by the fifty-move rule.",
+  "ai.hint": "The AI Player runs partly in your browser. A new AI Playing Strength or colour starts with the next new game."
 }

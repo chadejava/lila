@@ -26,12 +26,21 @@ export default function table(ctrl: LobbyController) {
   // More time controls, view/main.ts). The computer card only when it exists, or as "under development"
   // when chessmen.home-wip is on (aiWipSince is then sent). Empty otherwise (hidden by CSS).
   return hl('div.lobby__table.cm-secondary', [
-    ctrl.opts.aiOpponent
+    ctrl.opts.aiPlay
+      ? link(ai) // Chess Intelligence (TASK #011): its own page, /ai
+      : ctrl.opts.aiOpponent
       ? card(ai)
       : ctrl.opts.aiWipSince
         ? wipCard(ai, ctrl.opts.aiWipSince, cmText(ctrl, 'wip.underDevelopment', 'Under development'))
         : null,
   ]);
+
+  function link({ icon: iconName, title, text }: CardInfo) {
+    return h('a.cm-option', { attrs: { href: '/ai' } }, [
+      icon(iconName, 'span.cm-option__icon'),
+      h('span.cm-option__text', [h('span.cm-option__title', title), h('span.cm-option__sub', text)]),
+    ]);
+  }
 
   function card({ gameType, icon: iconName, title, text, disabled }: CardInfo) {
     return h(

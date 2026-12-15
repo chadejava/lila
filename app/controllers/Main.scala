@@ -73,6 +73,21 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
         .map: (status, json) =>
           Status(status)(json).as(JSON)
 
+  /* chessmen: Play with Artificial Intelligence (/ai, TASK #011). Stockfish runs in the browser; lila forwards
+   * the session request and the candidates to Chess Intelligence in tbase and holds nothing itself. */
+  def aiPage = Open:
+    if !lila.web.Chessmen.aiPlay then Redirect("/")
+    else Ok.page(lila.web.ui.ChessmenUi.aiPage)
+
+  def aiSession = Anon:
+    if !lila.web.Chessmen.aiPlay then NotFound(jsonError("Not available."))
+    else env.web.chessmenPractice.aiSession.map((status, json) => Status(status)(json).as(JSON))
+
+  def aiMove = AnonBodyOf(parse.tolerantText): body =>
+    if !lila.web.Chessmen.aiPlay then NotFound(jsonError("Not available."))
+    else if body.length > 16000 then BadRequest(jsonError("Too large."))
+    else env.web.chessmenPractice.aiMove(body).map((status, json) => Status(status)(json).as(JSON))
+
   /* chessmen: lesson page (/lesson/:key), a lesson's chapters played against the lesson player in tbase
    * (docs/LESSON_PLAYER.md). As for practice, lila only forwards and holds no credential. */
   def lessonPage(key: String, chapter: Option[String]) = Open:

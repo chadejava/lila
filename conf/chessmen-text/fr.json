@@ -1,14 +1,11 @@
 {
   "_comment": "chessmen: French texts of our own chess.men screens. Claude's translation, used as is (Chacha 2026-12-12). Keys: conf/chessmen-text/en.json.",
-
   "slogan": "Jouez l'échiquier, pas votre adversaire.",
   "hero.sub": "Laissez derrière vous votre identité d'échecs.",
-
   "footer.lichessProject": "projet Lichess",
   "footer.support": "Soutenir chess.men",
   "footer.line": "Propulsé par le {0} open source. Logiciel libre sous la {1}. Non affilié à Lichess.",
   "footer.aria": "Pied de page",
-
   "wip.underDevelopment": "En cours de développement",
   "wip.since": "Depuis {0}",
   "wip.difficulty": "Difficulté de la position",
@@ -17,7 +14,6 @@
   "wip.support": "Lien de paiement pour soutenir chess.men",
   "wip.login": "Connexion avec Google, Lichess et Chess.com",
   "wip.monthly": "Soutien mensuel (abonnements PayPal)",
-
   "login.title": "Se connecter à chess.men",
   "login.lead": "Utilisez un compte que vous avez déjà. Aucun nouveau mot de passe.",
   "login.continueWith": "Continuer avec {0}",
@@ -46,7 +42,6 @@
   "login.a8": "Non. Vous pouvez jouer et vous entraîner en tant qu'invité. Un compte conserve votre progression et nous permet de vous apparier selon votre force.",
   "login.q9": "J'utilise Chess.com. Y a-t-il quelque chose à savoir ?",
   "login.a9": "Veuillez autoriser Chess.com à partager votre adresse e-mail. Sans elle, nous ne pouvons pas vous connecter.",
-
   "support.aria": "Contribuer",
   "support.title": "Chaque coup compte.",
   "support.accent": "Chaque contribution aide.",
@@ -60,7 +55,6 @@
   "support.submit": "Soutenir chess.men",
   "support.note": "Soutien volontaire. Aucun privilège compétitif. Vous payez sur PayPal ; aucun compte chess.men n'est nécessaire.",
   "support.foot": "Vous ne pouvez pas contribuer financièrement ? Jouer, partager et nous faire part de vos commentaires nous aide aussi à grandir.",
-
   "practice.ofTheDay": "Position gagnante du jour",
   "practice.refreshTitle": "Une nouvelle position toutes les 60 secondes. Survolez l'échiquier pour mettre en pause. Cliquez pour une nouvelle position maintenant.",
   "practice.refreshAria": "Nouvelle position : une nouvelle toutes les 60 secondes",
@@ -145,7 +139,6 @@
   "practice.outcome.loss.draw": "La nulle vous a échappé. Essayez une autre défense.",
   "practice.outcome.loss.save": "Vous avez résisté {0} coups. Cherchez une défense plus longue.",
   "practice.outcome.loss": "Vous aviez une position gagnante. Essayez une autre approche.",
-
   "topic.bishop-knight-mate": "Mat du fou et du cavalier",
   "topic.two-bishops-mate": "Mat des deux fous",
   "topic.rook-lucena-philidor": "Finales de tours : Lucena et Philidor",
@@ -154,7 +147,6 @@
   "topic.rook-pawn-vancura": "Pion-tour : la position Vancura",
   "topic.rook-pawn-up": "Un pion de plus : tour et deux pions contre tour",
   "topic.rook-vs-two-pawns": "Tour contre deux pions",
-
   "builtin.lucena": "Tour et pion : la position de Lucena",
   "builtin.kqk": "Dame contre roi seul",
   "builtin.krk": "Tour contre roi seul",
@@ -162,7 +154,6 @@
   "builtin.kpk": "Roi et pion : prenez l'opposition",
   "builtin.kbbk": "Deux fous contre roi seul",
   "builtin.kqkp": "Dame contre pion en septième rangée",
-
   "play.title": "Jouer une partie",
   "play.sub": "Trouvez un adversaire de force de jeu similaire.",
   "play.moreTimeControls": "Plus de cadences",
@@ -185,14 +176,37 @@
   "play.friendText": "Partagez un lien ou scannez un code QR.",
   "play.aiTitle": "Jouer avec l'Intelligence Artificielle",
   "play.aiText": "Choisissez une force de jeu de l'IA et jouez.",
-
   "tools.title": "Outils d'échecs",
-
   "philosophy.title": "Notre philosophie",
   "philosophy.lead": "Nous pensons qu'aux échecs, ce qui doit compter, c'est le jeu, et non votre identité, votre classement Elo ou votre réputation. Jouez l'échiquier, pas votre adversaire.",
   "philosophy.accent": "Nous utilisons l'Intelligence Artificielle non pas pour prouver à quel point les machines peuvent être fortes, mais pour aider les humains à devenir plus forts.",
   "philosophy.motto": "Entraînez votre cerveau, pas votre moteur.",
-
   "privacy.note": "Votre adversaire voit un nom aléatoire pour chaque partie, jamais votre nom d'utilisateur ni votre classement Elo. Les parties en cours ne peuvent pas être regardées ; les parties terminées peuvent être rejouées par toute personne disposant du lien, sous les mêmes noms aléatoires.",
-  "privacy.about": "À propos de chess.men"
+  "privacy.about": "À propos de chess.men",
+  "ai.eyebrow": "Jouer",
+  "ai.title": "Jouer avec l'Intelligence Artificielle",
+  "ai.intro": "Choisissez une force de jeu de l'IA et votre couleur. Le Joueur IA choisit parmi de bons coups comme le ferait une personne de ce niveau : il ne joue donc pas toujours le meilleur coup.",
+  "ai.strength": "Force de jeu de l'IA",
+  "ai.strength.beginner": "Débutant",
+  "ai.strength.casual": "Amateur",
+  "ai.strength.intermediate": "Intermédiaire",
+  "ai.strength.advanced": "Avancé",
+  "ai.strength.expert": "Expert",
+  "ai.color": "Votre couleur",
+  "ai.color.white": "Blancs",
+  "ai.color.black": "Noirs",
+  "ai.color.random": "Au hasard",
+  "ai.newGame": "Nouvelle partie",
+  "ai.takeback": "Reprendre le coup",
+  "ai.starting": "Démarrage…",
+  "ai.retry": "Réessayer",
+  "ai.paused": "En pause.",
+  "ai.unavailable": "Le Joueur IA n'est pas disponible pour le moment.",
+  "ai.result.won": "Échec et mat. Vous gagnez !",
+  "ai.result.lost": "Échec et mat. Le Joueur IA gagne.",
+  "ai.result.stalemate": "Nulle par pat.",
+  "ai.result.material": "Nulle : aucun camp ne peut mater.",
+  "ai.result.repetition": "Nulle par triple répétition.",
+  "ai.result.fifty": "Nulle par la règle des cinquante coups.",
+  "ai.hint": "Le Joueur IA fonctionne en partie dans votre navigateur. Une nouvelle force de jeu ou couleur s'applique à la prochaine nouvelle partie."
 }

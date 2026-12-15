@@ -136,6 +136,7 @@ object Chessmen:
       case None => lila.log("chessmen").warn("No chessmen.alias-secret: player aliases change at restart")
     loadEnvironment(config)
     aiOn = config.getOptional[Boolean]("chessmen.ai-opponent").getOrElse(false)
+    aiPlayOn = config.getOptional[Boolean]("chessmen.ai-play").getOrElse(false)
     // "under development" placeholders on the home page (position difficulty, AI strength, play with AI):
     // hidden by default since TASK #005 phase 2b.1, set true to show them again
     homeWipOn = config.getOptional[Boolean]("chessmen.home-wip").getOrElse(false)
@@ -217,6 +218,11 @@ object Chessmen:
   @volatile private var homeWipOn = false
   def homeWip: Boolean = homeWipOn
   def aiOpponent: Boolean = aiOn
+
+  /* Play with Artificial Intelligence through Chess Intelligence (TASK #011): the /ai page, Stockfish in the
+   * browser, the move chosen by tbase's ci.ashx. Separate from the fishnet AI above. Config: chessmen.ai-play */
+  @volatile private var aiPlayOn = false
+  def aiPlay: Boolean = aiPlayOn
 
   /* Sign-in with Google, Lichess or Chess.com through Raynoe (docs/LOGIN_DESIGN.md in the lila-fork notes).
    * chessmen.login.providers = true shows the chess.men sign-in page instead of the password form;

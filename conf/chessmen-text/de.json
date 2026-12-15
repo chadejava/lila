@@ -1,14 +1,11 @@
 {
   "_comment": "chessmen: German texts of our own chess.men screens. Claude's translation, used as is (Chacha 2026-12-12). Keys: conf/chessmen-text/en.json.",
-
   "slogan": "Spielen Sie das Brett, nicht Ihren Gegner.",
   "hero.sub": "Lassen Sie Ihre Schachidentität hinter sich.",
-
   "footer.lichessProject": "Open-Source-Projekt Lichess",
   "footer.support": "chess.men unterstützen",
   "footer.line": "Basiert auf dem {0}. Freie Software unter der {1}. Nicht mit Lichess verbunden.",
   "footer.aria": "Fußzeile",
-
   "wip.underDevelopment": "In Entwicklung",
   "wip.since": "Seit {0}",
   "wip.difficulty": "Schwierigkeit der Stellung",
@@ -17,7 +14,6 @@
   "wip.support": "Zahlungslink zur Unterstützung von chess.men",
   "wip.login": "Anmeldung mit Google, Lichess und Chess.com",
   "wip.monthly": "Monatliche Unterstützung (PayPal-Abonnements)",
-
   "login.title": "Bei chess.men anmelden",
   "login.lead": "Verwenden Sie ein Konto, das Sie bereits haben. Kein neues Passwort.",
   "login.continueWith": "Weiter mit {0}",
@@ -46,7 +42,6 @@
   "login.a8": "Nein. Sie können als Gast spielen und üben. Ein Konto speichert Ihren Fortschritt und ermöglicht uns, Ihnen Gegner nach Spielstärke zuzuteilen.",
   "login.q9": "Ich nutze Chess.com. Gibt es etwas zu beachten?",
   "login.a9": "Bitte erlauben Sie Chess.com, Ihre E-Mail-Adresse zu teilen. Ohne sie können wir Sie nicht anmelden.",
-
   "support.aria": "Beitragen",
   "support.title": "Jeder Zug zählt.",
   "support.accent": "Jeder Beitrag hilft.",
@@ -60,7 +55,6 @@
   "support.submit": "chess.men unterstützen",
   "support.note": "Freiwillige Unterstützung. Keine Vorteile im Wettbewerb. Sie bezahlen über PayPal; kein chess.men-Konto nötig.",
   "support.foot": "Sie können nicht finanziell beitragen? Spielen, Teilen und Feedback helfen uns ebenfalls zu wachsen.",
-
   "practice.ofTheDay": "Gewinnstellung des Tages",
   "practice.refreshTitle": "Alle 60 Sekunden eine neue Stellung. Zeigen Sie auf das Brett, um anzuhalten. Klicken Sie für eine neue Stellung.",
   "practice.refreshAria": "Neue Stellung: alle 60 Sekunden eine neue",
@@ -145,7 +139,6 @@
   "practice.outcome.loss.draw": "Das Remis ist Ihnen entglitten. Versuchen Sie eine andere Verteidigung.",
   "practice.outcome.loss.save": "Sie haben {0} Züge durchgehalten. Suchen Sie eine längere Verteidigung.",
   "practice.outcome.loss": "Sie hatten eine Gewinnstellung. Versuchen Sie einen anderen Plan.",
-
   "topic.bishop-knight-mate": "Matt mit Läufer und Springer",
   "topic.two-bishops-mate": "Matt mit zwei Läufern",
   "topic.rook-lucena-philidor": "Turmendspiele: Lucena und Philidor",
@@ -154,7 +147,6 @@
   "topic.rook-pawn-vancura": "Randbauer: die Vancura-Stellung",
   "topic.rook-pawn-up": "Ein Mehrbauer: Turm und zwei Bauern gegen Turm",
   "topic.rook-vs-two-pawns": "Turm gegen zwei Bauern",
-
   "builtin.lucena": "Turm und Bauer: die Lucena-Stellung",
   "builtin.kqk": "Dame gegen blanken König",
   "builtin.krk": "Turm gegen blanken König",
@@ -162,7 +154,6 @@
   "builtin.kpk": "König und Bauer: Nehmen Sie die Opposition",
   "builtin.kbbk": "Zwei Läufer gegen blanken König",
   "builtin.kqkp": "Dame gegen Bauer auf der siebten Reihe",
-
   "play.title": "Eine Partie spielen",
   "play.sub": "Finden Sie einen Gegner ähnlicher Spielstärke.",
   "play.moreTimeControls": "Weitere Bedenkzeiten",
@@ -185,14 +176,37 @@
   "play.friendText": "Teilen Sie einen Link oder scannen Sie einen QR-Code.",
   "play.aiTitle": "Mit Künstlicher Intelligenz spielen",
   "play.aiText": "Wählen Sie eine KI-Spielstärke und spielen Sie.",
-
   "tools.title": "Schachwerkzeuge",
-
   "philosophy.title": "Unsere Philosophie",
   "philosophy.lead": "Wir glauben, dass es beim Schach um das Spiel gehen sollte, nicht um Ihre Identität, Ihre Wertung oder Ihr Ansehen. Spielen Sie das Brett, nicht Ihren Gegner.",
   "philosophy.accent": "Wir setzen Künstliche Intelligenz nicht ein, um zu beweisen, wie stark Maschinen sein können, sondern um Menschen zu helfen, stärker zu werden.",
   "philosophy.motto": "Trainieren Sie Ihren Kopf, nicht Ihre Engine.",
-
   "privacy.note": "Ihr Gegner sieht für jede Partie einen zufälligen Namen, niemals Ihren Benutzernamen oder Ihre Wertung. Laufende Partien können nicht verfolgt werden; beendete Partien kann jeder mit dem Link nachspielen, unter denselben zufälligen Namen.",
-  "privacy.about": "Über chess.men"
+  "privacy.about": "Über chess.men",
+  "ai.eyebrow": "Spielen",
+  "ai.title": "Mit Künstlicher Intelligenz spielen",
+  "ai.intro": "Wählen Sie eine KI-Spielstärke und Ihre Farbe. Der KI-Spieler wählt unter guten Zügen so, wie ein Mensch dieser Stärke es täte, und spielt daher nicht immer den besten Zug.",
+  "ai.strength": "KI-Spielstärke",
+  "ai.strength.beginner": "Anfänger",
+  "ai.strength.casual": "Gelegenheitsspieler",
+  "ai.strength.intermediate": "Fortgeschritten",
+  "ai.strength.advanced": "Stark",
+  "ai.strength.expert": "Experte",
+  "ai.color": "Ihre Farbe",
+  "ai.color.white": "Weiß",
+  "ai.color.black": "Schwarz",
+  "ai.color.random": "Zufällig",
+  "ai.newGame": "Neue Partie",
+  "ai.takeback": "Zug zurücknehmen",
+  "ai.starting": "Wird gestartet …",
+  "ai.retry": "Erneut versuchen",
+  "ai.paused": "Pausiert.",
+  "ai.unavailable": "Der KI-Spieler ist gerade nicht verfügbar.",
+  "ai.result.won": "Schachmatt. Sie gewinnen!",
+  "ai.result.lost": "Schachmatt. Der KI-Spieler gewinnt.",
+  "ai.result.stalemate": "Remis durch Patt.",
+  "ai.result.material": "Remis: Keine Seite kann mattsetzen.",
+  "ai.result.repetition": "Remis durch dreifache Stellungswiederholung.",
+  "ai.result.fifty": "Remis durch die 50-Züge-Regel.",
+  "ai.hint": "Der KI-Spieler läuft teilweise in Ihrem Browser. Eine neue KI-Spielstärke oder Farbe gilt ab der nächsten neuen Partie."
 }

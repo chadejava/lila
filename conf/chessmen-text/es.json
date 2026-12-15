@@ -1,14 +1,11 @@
 {
   "_comment": "chessmen: Spanish texts of our own chess.men screens. Claude's translation, used as is (Chacha 2026-12-12). Keys: conf/chessmen-text/en.json.",
-
   "slogan": "Juegue al tablero, no a su rival.",
   "hero.sub": "Deje atrás su identidad ajedrecística.",
-
   "footer.lichessProject": "proyecto Lichess",
   "footer.support": "Apoye a chess.men",
   "footer.line": "Basado en el {0} de código abierto. Software libre bajo la {1}. Sin afiliación con Lichess.",
   "footer.aria": "Pie de página",
-
   "wip.underDevelopment": "En desarrollo",
   "wip.since": "Desde {0}",
   "wip.difficulty": "Dificultad de la posición",
@@ -17,7 +14,6 @@
   "wip.support": "Enlace de pago para apoyar a chess.men",
   "wip.login": "Inicio de sesión con Google, Lichess y Chess.com",
   "wip.monthly": "Apoyo mensual (suscripciones de PayPal)",
-
   "login.title": "Inicie sesión en chess.men",
   "login.lead": "Use una cuenta que ya tenga. Sin contraseña nueva.",
   "login.continueWith": "Continuar con {0}",
@@ -46,7 +42,6 @@
   "login.a8": "No. Puede jugar y practicar como invitado. Una cuenta guarda su progreso y nos permite emparejarle según su fuerza.",
   "login.q9": "Uso Chess.com. ¿Hay algo que deba saber?",
   "login.a9": "Permita que Chess.com comparta su dirección de correo electrónico. Sin ella no podemos iniciar su sesión.",
-
   "support.aria": "Contribuir",
   "support.title": "Cada jugada cuenta.",
   "support.accent": "Cada contribución ayuda.",
@@ -60,7 +55,6 @@
   "support.submit": "Apoye a chess.men",
   "support.note": "Apoyo voluntario. Sin privilegios competitivos. El pago se realiza en PayPal; no necesita una cuenta de chess.men.",
   "support.foot": "¿No puede contribuir económicamente? Jugar, compartir y darnos su opinión también nos ayuda a crecer.",
-
   "practice.ofTheDay": "Posición ganadora del día",
   "practice.refreshTitle": "Una posición nueva cada 60 segundos. Pase el puntero sobre el tablero para pausar. Haga clic para una posición nueva ahora.",
   "practice.refreshAria": "Posición nueva: una nueva cada 60 segundos",
@@ -145,7 +139,6 @@
   "practice.outcome.loss.draw": "Se le escaparon las tablas. Pruebe otra defensa.",
   "practice.outcome.loss.save": "Ha resistido {0} jugadas. Busque una defensa más larga.",
   "practice.outcome.loss": "Tenía una posición ganadora. Pruebe otro plan.",
-
   "topic.bishop-knight-mate": "Mate con alfil y caballo",
   "topic.two-bishops-mate": "Mate con dos alfiles",
   "topic.rook-lucena-philidor": "Finales de torre: Lucena y Philidor",
@@ -154,7 +147,6 @@
   "topic.rook-pawn-vancura": "Peón de torre: la posición Vancura",
   "topic.rook-pawn-up": "Un peón de más: torre y dos peones contra torre",
   "topic.rook-vs-two-pawns": "Torre contra dos peones",
-
   "builtin.lucena": "Torre y peón: la posición de Lucena",
   "builtin.kqk": "Dama contra rey solo",
   "builtin.krk": "Torre contra rey solo",
@@ -162,7 +154,6 @@
   "builtin.kpk": "Rey y peón: tome la oposición",
   "builtin.kbbk": "Dos alfiles contra rey solo",
   "builtin.kqkp": "Dama contra peón en séptima fila",
-
   "play.title": "Jugar una partida",
   "play.sub": "Encuentre un rival de fuerza de juego similar.",
   "play.moreTimeControls": "Más ritmos de juego",
@@ -185,14 +176,37 @@
   "play.friendText": "Comparta un enlace o escanee un código QR.",
   "play.aiTitle": "Jugar con Inteligencia Artificial",
   "play.aiText": "Elija una fuerza de juego de la Inteligencia Artificial y juegue.",
-
   "tools.title": "Herramientas de ajedrez",
-
   "philosophy.title": "Nuestra filosofía",
   "philosophy.lead": "Creemos que el ajedrez debe tratar del juego, no de su identidad, su Elo o su reputación. Juegue al tablero, no a su rival.",
   "philosophy.accent": "Utilizamos la Inteligencia Artificial no para demostrar lo fuertes que pueden ser las máquinas, sino para ayudar a las personas a ser más fuertes.",
   "philosophy.motto": "Entrene su cerebro, no su motor.",
-
   "privacy.note": "Su rival ve un nombre aleatorio en cada partida, nunca su nombre de usuario ni su Elo. Las partidas en curso no se pueden observar; las partidas terminadas puede reproducirlas cualquier persona que tenga el enlace, con los mismos nombres aleatorios.",
-  "privacy.about": "Acerca de chess.men"
+  "privacy.about": "Acerca de chess.men",
+  "ai.eyebrow": "Jugar",
+  "ai.title": "Jugar con Inteligencia Artificial",
+  "ai.intro": "Elija una fuerza de juego de la Inteligencia Artificial y su color. El Jugador de Inteligencia Artificial elige entre buenas jugadas como lo haría una persona de ese nivel, así que no siempre juega la mejor.",
+  "ai.strength": "Fuerza de juego de la Inteligencia Artificial",
+  "ai.strength.beginner": "Principiante",
+  "ai.strength.casual": "Aficionado",
+  "ai.strength.intermediate": "Intermedio",
+  "ai.strength.advanced": "Avanzado",
+  "ai.strength.expert": "Experto",
+  "ai.color": "Su color",
+  "ai.color.white": "Blancas",
+  "ai.color.black": "Negras",
+  "ai.color.random": "Al azar",
+  "ai.newGame": "Nueva partida",
+  "ai.takeback": "Deshacer jugada",
+  "ai.starting": "Iniciando…",
+  "ai.retry": "Reintentar",
+  "ai.paused": "En pausa.",
+  "ai.unavailable": "El Jugador de Inteligencia Artificial no está disponible en este momento.",
+  "ai.result.won": "Jaque mate. ¡Usted gana!",
+  "ai.result.lost": "Jaque mate. Gana el Jugador de Inteligencia Artificial.",
+  "ai.result.stalemate": "Tablas por ahogado.",
+  "ai.result.material": "Tablas: ningún bando puede dar mate.",
+  "ai.result.repetition": "Tablas por triple repetición.",
+  "ai.result.fifty": "Tablas por la regla de las cincuenta jugadas.",
+  "ai.hint": "El Jugador de Inteligencia Artificial funciona en parte en su navegador. Una nueva fuerza de juego o color se aplica en la próxima partida nueva."
 }

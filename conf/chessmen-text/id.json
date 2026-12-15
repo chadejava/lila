@@ -1,14 +1,11 @@
 {
   "_comment": "chessmen: Bahasa Indonesia texts of our own chess.men screens. Approved by Chacha 2026-12-13. Keys: conf/chessmen-text/en.json. Terms: chessmen/i18n-glossary-id.md. {0}, {1} = values filled in by the code (a link, a number, a name): keep them.",
-
   "slogan": "Mainkan papannya, bukan lawan Anda.",
   "hero.sub": "Tinggalkan identitas catur Anda.",
-
   "footer.lichessProject": "proyek Lichess",
   "footer.support": "Dukung chess.men",
   "footer.line": "Didukung oleh {0} sumber terbuka. Perangkat lunak bebas di bawah {1}. Tidak berafiliasi dengan Lichess.",
   "footer.aria": "Kaki halaman",
-
   "wip.underDevelopment": "Sedang dikembangkan",
   "wip.since": "Sejak {0}",
   "wip.difficulty": "Tingkat kesulitan posisi",
@@ -17,7 +14,6 @@
   "wip.support": "Tautan pembayaran Dukung chess.men",
   "wip.login": "Masuk dengan Google, Lichess, dan Chess.com",
   "wip.monthly": "Dukungan bulanan (langganan PayPal)",
-
   "login.title": "Masuk ke chess.men",
   "login.lead": "Gunakan akun yang sudah Anda miliki. Tanpa kata sandi baru.",
   "login.continueWith": "Lanjutkan dengan {0}",
@@ -46,7 +42,6 @@
   "login.a8": "Tidak. Anda dapat bermain dan berlatih sebagai tamu. Dengan akun, kemajuan Anda tersimpan dan kami dapat mempertemukan Anda dengan kawan sesuai kekuatan.",
   "login.q9": "Saya memakai Chess.com. Ada yang perlu saya ketahui?",
   "login.a9": "Mohon izinkan Chess.com membagikan alamat email Anda. Tanpa itu, kami tidak dapat memasukkan Anda.",
-
   "support.aria": "Berkontribusi",
   "support.title": "Setiap langkah berarti.",
   "support.accent": "Setiap kontribusi membantu.",
@@ -60,7 +55,6 @@
   "support.submit": "Dukung chess.men",
   "support.note": "Dukungan sukarela. Tanpa keuntungan langsung. Pembayaran melalui PayPal; tidak perlu akun chess.men.",
   "support.foot": "Belum bisa berkontribusi secara finansial? Bermain, mengenalkan chess.men, dan memberi masukan juga membantu kami berkembang.",
-
   "practice.ofTheDay": "Posisi unggul hari ini",
   "practice.refreshTitle": "Posisi baru setiap 60 detik. Arahkan kursor ke papan untuk menjeda. Klik untuk posisi baru sekarang.",
   "practice.refreshAria": "Posisi baru: berganti setiap 60 detik",
@@ -145,7 +139,6 @@
   "practice.outcome.loss.draw": "Remis terlepas. Coba pertahanan lain.",
   "practice.outcome.loss.save": "Anda bertahan {0} langkah. Cari pertahanan yang lebih panjang.",
   "practice.outcome.loss": "Anda tadinya dalam posisi unggul. Coba cara lain.",
-
   "topic.bishop-knight-mate": "Mat dengan Gajah dan Kuda",
   "topic.two-bishops-mate": "Mat dengan Dua Gajah",
   "topic.rook-lucena-philidor": "Babak Akhir Benteng: Lucena dan Philidor",
@@ -154,7 +147,6 @@
   "topic.rook-pawn-vancura": "Pion Benteng: Vancura",
   "topic.rook-pawn-up": "Unggul Satu Pion: Benteng dan Dua Pion melawan Benteng",
   "topic.rook-vs-two-pawns": "Benteng melawan Dua Pion",
-
   "builtin.lucena": "Benteng dan pion: posisi Lucena",
   "builtin.kqk": "Menteri melawan raja sendirian",
   "builtin.krk": "Benteng melawan raja sendirian",
@@ -162,7 +154,6 @@
   "builtin.kpk": "Raja dan pion: rebut oposisi",
   "builtin.kbbk": "Dua gajah melawan raja sendirian",
   "builtin.kqkp": "Menteri melawan pion di baris ketujuh",
-
   "play.title": "Mainkan sebuah permainan",
   "play.sub": "Temukan kawan dengan kekuatan bermain yang sebanding.",
   "play.moreTimeControls": "Kontrol waktu lainnya",
@@ -185,14 +176,37 @@
   "play.friendText": "Bagikan tautan atau pindai kode QR.",
   "play.aiTitle": "Bermain dengan Kecerdasan Buatan",
   "play.aiText": "Pilih Kekuatan Bermain Kecerdasan Buatan dan mulai bermain.",
-
   "tools.title": "Alat catur",
-
   "philosophy.title": "Filosofi Kami",
   "philosophy.lead": "Kami percaya bahwa esensi catur adalah permainan itu sendiri, bukan identitas, rating, atau reputasi Anda. Fokuslah pada papan catur, bukan pada lawan Anda.",
   "philosophy.accent": "Kami menggunakan Kecerdasan Buatan bukan untuk membuktikan seberapa kuat mesin dapat bermain, melainkan untuk membantu manusia menjadi pecatur yang lebih kuat.",
   "philosophy.motto": "Latihlah otak Anda, bukan mesin catur Anda.",
-
   "privacy.note": "Kawan Anda melihat nama acak untuk setiap permainan, tidak pernah nama pengguna atau rating Anda. Permainan yang sedang berlangsung tidak dapat ditonton; permainan yang sudah selesai dapat diputar ulang oleh siapa pun yang memiliki tautannya, dengan nama acak yang sama.",
-  "privacy.about": "Tentang chess.men"
+  "privacy.about": "Tentang chess.men",
+  "ai.eyebrow": "Bermain",
+  "ai.title": "Bermain dengan Kecerdasan Buatan",
+  "ai.intro": "Pilih Kekuatan Bermain Kecerdasan Buatan dan warna Anda. Pemain Kecerdasan Buatan memilih di antara langkah-langkah bagus seperti pemain manusia pada tingkat itu, jadi tidak selalu memainkan langkah terbaik.",
+  "ai.strength": "Kekuatan Bermain Kecerdasan Buatan",
+  "ai.strength.beginner": "Pemula",
+  "ai.strength.casual": "Santai",
+  "ai.strength.intermediate": "Menengah",
+  "ai.strength.advanced": "Mahir",
+  "ai.strength.expert": "Ahli",
+  "ai.color": "Warna Anda",
+  "ai.color.white": "Putih",
+  "ai.color.black": "Hitam",
+  "ai.color.random": "Acak",
+  "ai.newGame": "Permainan baru",
+  "ai.takeback": "Batalkan langkah",
+  "ai.starting": "Memulai…",
+  "ai.retry": "Coba lagi",
+  "ai.paused": "Dijeda.",
+  "ai.unavailable": "Pemain Kecerdasan Buatan sedang tidak tersedia.",
+  "ai.result.won": "Skakmat. Anda menang!",
+  "ai.result.lost": "Skakmat. Pemain Kecerdasan Buatan menang.",
+  "ai.result.stalemate": "Remis karena pat.",
+  "ai.result.material": "Remis: tidak ada pihak yang dapat memberi skakmat.",
+  "ai.result.repetition": "Remis karena pengulangan tiga kali.",
+  "ai.result.fifty": "Remis karena aturan lima puluh langkah.",
+  "ai.hint": "Pemain Kecerdasan Buatan berjalan sebagian di peramban Anda. Kekuatan bermain atau warna baru berlaku mulai permainan baru berikutnya."
 }

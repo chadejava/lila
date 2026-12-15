@@ -24,9 +24,11 @@ final class ChessmenPracticeApi(
   private val directTimeout = 2.seconds
 
   /* the direct request (url, virtual host), then the public one */
-  private def requests(query: String): List[StandaloneWSRequest] =
-    direct.toList.map((url, host) => ws.url(s"$url?$query").withVirtualHost(host).withRequestTimeout(directTimeout)) :::
-      endpoint.toList.map(url => ws.url(s"$url?$query").withRequestTimeout(timeout))
+  private def requests(query: String, ci: Boolean = false): List[StandaloneWSRequest] =
+    // ci: Chess Intelligence, its own handler next to the practice API (ci.ashx instead of chessmen.ashx)
+    def at(url: String) = if ci then url.replace("/chessmen.ashx", "/ci.ashx") else url
+    direct.toList.map((url, host) => ws.url(s"${at(url)}?$query").withVirtualHost(host).withRequestTimeout(directTimeout)) :::
+      endpoint.toList.map(url => ws.url(s"${at(url)}?$query").withRequestTimeout(timeout))
 
   def enabled = endpoint.isDefined
 
@@ -47,7 +49,19 @@ final class ChessmenPracticeApi(
 
   def lessonMove(body: String): Fu[(Int, String)] = postJson("action=lesson-move", body)
 
-  private def postJson(query: String, body: String): Fu[(Int, String)] =
+  /* chessmen: Play with Artificial Intelligence (TASK #011, lila-fork/docs/CHESS_INTELLIGENCE.md). Chess
+   * Intelligence is its own handler next to the practice API (ci.ashx instead of chessmen.ashx). A practice
+   * session (no account, no personal data), and the AI Player's choice among the browser's Stockfish candidates.
+   * The developer numbers are never asked for here: "diagnostics" is always false. */
+  def aiSession: Fu[(Int, String)] = postJson("action=session", "{}", ci = true)
+
+  def aiMove(body: String): Fu[(Int, String)] =
+    Json.parse(body).asOpt[JsObject] match
+      case None => fuccess(400 -> Json.obj("ok" -> false, "code" -> "body", "error" -> "Bad request.").toString)
+      case Some(js) =>
+        postJson("action=select", (js ++ Json.obj("diagnostics" -> false, "mode" -> "practice")).toString, ci = true)
+
+  private def postJson(query: String, body: String, ci: Boolean = false): Fu[(Int, String)] =
     def post(reqs: List[StandaloneWSRequest]): Fu[(Int, String)] = reqs match
       case Nil => fuccess(503 -> unavailable)
       case req :: rest =>
@@ -58,7 +72,7 @@ final class ChessmenPracticeApi(
           .recover { case _: Exception => 0 -> "" }
           .flatMap: (status, text) =>
             if status == 0 then post(rest) else fuccess(status -> text)
-    post(requests(query))
+    post(requests(query, ci))
 
   /* Home page: the API takes a moment to answer, so a position is fetched in advance and the next visitor gets it
    * at once; while the next one is on its way, the last one is shown again (all lila calls share one IP at the API,

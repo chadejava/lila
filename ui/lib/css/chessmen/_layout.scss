@@ -913,6 +913,56 @@ main.page-menu .page-menu__content h2 {
   }
 }
 
+/* chessmen: Play with Artificial Intelligence (/ai, TASK #011): the practice page layout plus two choices */
+.cm-ai-page {
+  &__intro {
+    margin: 0 0 16px;
+    color: $c-font-dim;
+  }
+
+  &__settings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    margin-bottom: 16px;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 14px;
+    color: $c-font-dim;
+
+    select {
+      min-height: 44px;
+      min-width: 12em;
+      padding: 0 10px;
+      font-size: 15px;
+      color: $c-font;
+    }
+  }
+
+  &__retry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin: -4px 0 16px;
+    padding: 10px 16px;
+    border: 1px solid $c-bad;
+    border-radius: var(--cm-radius);
+
+    &[hidden] {
+      display: none;
+    }
+
+    .button {
+      min-height: 44px;
+    }
+  }
+}
+
 /* chessmen: lesson page (/lesson/:key): the practice page layout plus a chapter list */
 .cm-lesson {
   &__author {

@@ -466,6 +466,70 @@ object ChessmenUi:
           )
         )
 
+  /* ---------- Play with Artificial Intelligence (/ai, TASK #011) ----------
+   * Stockfish (WebAssembly) runs in the visitor's browser and lists its best moves; Chess Intelligence in tbase
+   * chooses one for the chosen AI Playing Strength (lila-fork/docs/CHESS_INTELLIGENCE.md). The board is driven by
+   * ui/bits/src/bits.chessmenAi.ts; lila only forwards (/ai/session, /ai/move). No evaluation is shown. */
+  def aiPage(using Translate) =
+    val strengths = List("beginner", "casual", "intermediate", "advanced", "expert")
+    Page(t("ai.title"))
+      .csp(_.withWebAssembly)
+      .js(
+        PageModule(
+          "bits.chessmenAi",
+          Json.obj(
+            "sessionUrl" -> "/ai/session",
+            "moveUrl" -> "/ai/move",
+            "text" -> lila.web.ChessmenText.forJs(
+              "practice.yourMove",
+              "practice.thinking",
+              "practice.promotion",
+              "practice.piece.",
+              "practice.engineFailed",
+              "ai."
+            )
+          )
+        )
+      ):
+        main(cls := "cm-practice-page cm-ai-page")(
+          div(cls := "cm-practice-page__board")(div(cls := "cg-wrap is2d cm-practice-board")),
+          div(cls := "cm-practice-page__side")(
+            p(cls := "cm-eyebrow")(t("ai.eyebrow")),
+            h1(cls := "cm-practice-page__title")(t("ai.title")),
+            p(cls := "cm-ai-page__intro")(t("ai.intro")),
+            div(cls := "cm-ai-page__settings")(
+              label(cls := "cm-ai-page__field")(
+                span(t("ai.strength")),
+                st.select(cls := "cm-ai-strength")(
+                  strengths.map(k => option(value := k, (k == "casual").option(st.selected))(t(s"ai.strength.$k")))
+                )
+              ),
+              label(cls := "cm-ai-page__field")(
+                span(t("ai.color")),
+                st.select(cls := "cm-ai-color")(
+                  option(value := "white", st.selected)(t("ai.color.white")),
+                  option(value := "black")(t("ai.color.black")),
+                  option(value := "random")(t("ai.color.random"))
+                )
+              )
+            ),
+            div(cls := "cm-practice-page__actions")(
+              button(cls := "button cm-ai-new", tpe := "button")(t("ai.newGame")),
+              button(cls := "button button-metal cm-ai-takeback", tpe := "button", st.disabled)(t("ai.takeback"))
+            ),
+            p(cls := "cm-practice-page__status", role := "status", aria("live") := "polite")(t("ai.starting")),
+            div(cls := "cm-ai-page__retry", attr("hidden") := "hidden")(
+              span(cls := "cm-ai-page__retry-text"),
+              button(cls := "button cm-ai-retry", tpe := "button")(t("ai.retry"))
+            ),
+            st.section(cls := "cm-practice-page__moves", aria.label := t("practice.moves"))(
+              h2(cls := "cm-practice-page__moves-title")(t("practice.moves")),
+              ol(cls := "cm-practice-page__movelist")
+            ),
+            p(cls := "cm-flagship__hint")(t("ai.hint"))
+          )
+        )
+
   /* ---------- Lesson page (/lesson/:key): a lesson's chapters, played against the lesson player in tbase ----------
    * docs/LESSON_PLAYER.md. The board is driven by ui/bits/src/bits.chessmenLesson.ts; moves go to lila
    * (/lesson/move), which forwards them to tbase. Only "play" chapters are played here so far. */
@@ -580,7 +644,16 @@ object ChessmenUi:
    * (Challenge a friend sits next to More time controls: appPlaceholder, ui/lobby/src/view/main.ts.) */
   def secondaryPlaceholder(aiOpponent: Boolean)(using Translate) =
     div(cls := "lobby__table cm-secondary")(
-      if aiOpponent then optionCard("bot", t("play.aiTitle"), t("play.aiText"))
+      // Chess Intelligence (TASK #011): a link to /ai, before the fishnet AI Player
+      if lila.web.Chessmen.aiPlay then
+        a(cls := "cm-option", href := "/ai")(
+          span(cls := "cm-option__icon")(icon("bot")),
+          span(cls := "cm-option__text")(
+            span(cls := "cm-option__title")(t("play.aiTitle")),
+            span(cls := "cm-option__sub")(t("play.aiText"))
+          )
+        )
+      else if aiOpponent then optionCard("bot", t("play.aiTitle"), t("play.aiText"))
       else if lila.web.Chessmen.homeWip then wipCard("bot", t("play.aiTitle"), t("play.aiText"), "ai")
       else frag()
     )

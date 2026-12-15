@@ -52,6 +52,7 @@ export interface LobbyOpts {
   data: LobbyData;
   bots?: boolean;
   aiOpponent?: boolean; // chessmen: server-side computer opponent (fishnet) available
+  aiPlay?: boolean; // chessmen: Play with AI through Chess Intelligence, the /ai page (TASK #011)
   aiWipSince?: string; // chessmen: "under development" since (ISO instant)
   cmText?: Record<string, string>; // chessmen: our texts in the visitor's language (ChessmenUi.lobbyText)
 }
