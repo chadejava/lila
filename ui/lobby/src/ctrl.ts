@@ -365,7 +365,8 @@ export default class LobbyController {
     this.peopleOnly = !this.peopleOnly;
     writePeopleOnly(this.peopleOnly);
   };
-  aiAllowed = (): boolean => !!this.opts.aiFallback && !this.peopleOnly;
+  // a saved People only counts only while the switch is shown (chessmen.ai-fallback.notice)
+  aiAllowed = (): boolean => !!this.opts.aiFallback && !(this.opts.aiNotice && this.peopleOnly);
 
   clickPreset = (id: string) => {
     // a second click within a moment (double click, impatient tap) is ignored: no duplicate request

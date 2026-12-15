@@ -53,6 +53,7 @@ export interface LobbyOpts {
   bots?: boolean;
   aiOpponent?: boolean; // chessmen: server-side computer opponent (fishnet) available
   aiPlay?: boolean;
+  aiNotice?: boolean; // chessmen: show the person-or-AI note and People only (config chessmen.ai-fallback.notice)
   aiFallback?: boolean; // chessmen: Quick Pairing may give an AI Player after a while (TASK #011 phase 2) // chessmen: Play with AI through Chess Intelligence, the /ai page (TASK #011)
   aiWipSince?: string; // chessmen: "under development" since (ISO instant)
   cmText?: Record<string, string>; // chessmen: our texts in the visitor's language (ChessmenUi.lobbyText)

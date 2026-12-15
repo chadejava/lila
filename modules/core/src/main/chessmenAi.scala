@@ -29,6 +29,9 @@ object chessmenAi:
 
   case class Settings(
       enabled: Boolean = false,
+      // show the "person or AI Player" note and the People only switch before a search (hidden: Chacha
+      // 2026-12-15); hidden, every search may end with an AI Player and a saved People only is ignored
+      notice: Boolean = false,
       // seconds [min, max] per speed; one deadline is drawn per search
       windows: Map[String, (Int, Int)] = Map(
         "bullet" -> (10, 20),

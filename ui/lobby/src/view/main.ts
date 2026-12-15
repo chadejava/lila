@@ -68,7 +68,7 @@ export function startFriendCard(ctrl: LobbyController): void {
 
 // chessmen: Quick Pairing may give an AI Player (TASK #011 phase 2): said before searching, with People only
 function renderMixed(ctrl: LobbyController) {
-  if (!ctrl.opts.aiFallback) return null;
+  if (!ctrl.opts.aiFallback || !ctrl.opts.aiNotice) return null; // hidden unless chessmen.ai-fallback.notice
   const waiting = !!waitingOn(ctrl);
   return div('.cm-mixed', [
     ctrl.peopleOnly

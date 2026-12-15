@@ -21,6 +21,7 @@ def home(homepage: Homepage, practice: lila.web.ChessmenPractice.Position)(using
             "aiPlay" -> lila.web.Chessmen.aiPlay, // chessmen: Play with AI through Chess Intelligence (/ai)
             // chessmen: Quick Pairing may give an AI Player after a while (TASK #011 phase 2)
             "aiFallback" -> lila.core.chessmenAi.settings.enabled,
+            "aiNotice" -> lila.core.chessmenAi.settings.notice,
             "cmText" -> lila.web.ui.ChessmenUi.lobbyText // chessmen: our texts in the visitor's language
           )
           .add("hasUnreadLichessMessage", hasUnreadLichessMessage)
