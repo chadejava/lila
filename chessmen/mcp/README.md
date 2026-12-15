@@ -1,0 +1,51 @@
+# chess.men statistics MCP (read-only)
+
+An MCP server with fixed, read-only questions about one playground, for Chacha, Claude and ChatGPT
+(decided 2026-12-15). One instance per environment:
+
+| Environment | Runs on | Started by | Address |
+|---|---|---|---|
+| dev (dev.chess.men) | Bima, `~/lila-fork/mcp/` | `~/lila-fork/mcp/start-mcp.sh` (called by `start-dev.sh`) | `https://dev.chess.men/mcp-<secret>/mcp` |
+| prod (play.chess.men) | INDRA, `/srv/chessmen/mcp/` | systemd `chessmen-mcp.service` | `https://play.chess.men/mcp-<secret>/mcp` |
+
+The secret path is the only protection: keep the addresses private. They are kept in
+`C:\ChessmenKeys\mcp-url-dev.txt` and `C:\ChessmenKeys\indra\mcp-url-prod.txt` on YUDIS, and on the servers
+(Bima `~/lila-fork/mcp/url.txt`, INDRA `/root/mcp-url.txt`). To change a secret: new path in the nginx block,
+reload nginx, update the files and the clients.
+
+## Tools
+
+| Tool | Answers |
+|---|---|
+| `overview(days)` | Games per UTC day: kinds, speeds, finished / aborted, new members (counts only) |
+| `live()` | Games in progress now, by kind and speed |
+| `recent_games(limit, kind)` | Latest games (`kind` = ai, quick, friend) |
+| `game(game_id)` | One game: kind, time control, sides, result, moves, times, link |
+| `ai_report(hours)` | AI Player summary (`chessmen/tools/ai_report.py`) |
+| `ai_game(game_id)` | AI Player move-by-move diagnostics |
+| `waiting(days)` | Quick Pairing waiting statistics (`chessmen/tools/wait_report.py`) |
+| `errors(hours, limit)` | Latest error / warning lines of lila's log, with IPs, numbers, e-mails and secrets removed |
+| `health()` | lila and MongoDB up, running commit, load, memory, disk |
+
+Privacy: no account numbers, user ids, ratings, IP addresses, sessions or e-mail addresses ever leave it.
+Players are "person", "guest" or "AI Player · strength". MongoDB has no users on our servers (localhost only),
+so read-only is guaranteed by the code: only find / count / aggregate, and reading log files.
+
+## Install / update
+
+Files: `chessmen_mcp.py`, `requirements.txt` (mcp 2.x, pymongo), `chessmen-mcp.service` (INDRA),
+`nginx-mcp.conf.sample` (the nginx block; the real one with the secret exists only on the server).
+
+- INDRA: copy `chessmen_mcp.py` and `requirements.txt` to `/srv/chessmen/mcp/` (owner chessmen),
+  `venv/bin/pip install -r requirements.txt`, `systemctl restart chessmen-mcp`.
+  nginx: `/etc/nginx/snippets/chessmen-mcp.conf`, included from the play.chess.men site.
+- Bima: copy the two files to `~/lila-fork/mcp/`, venv `~/lila-fork/mcp-venv`; restart with
+  `kill $(cat ~/lila-fork/logs/mcp.pid); ~/lila-fork/mcp/start-mcp.sh`. nginx: the block in
+  `~/lila-fork/deploy/dev.chess.men.conf`, installed with `sudo ~/lila-fork/deploy/install-nginx-dev.sh`.
+
+## Clients
+
+- Claude Code on YUDIS: `chessmen-dev` and `chessmen-prod` in `lila-fork/.mcp.json` (type http).
+- ChatGPT: Settings → Apps & Connectors → Advanced settings → Developer mode on; then Create (custom connector),
+  MCP server URL = the address, Authentication = No authentication.
+- claude.ai: Settings → Connectors → Add custom connector → the address.
