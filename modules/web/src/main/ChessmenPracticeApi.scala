@@ -56,7 +56,7 @@ final class ChessmenPracticeApi(
   def aiSession: Fu[(Int, String)] = postJson("action=session", "{}", ci = true)
 
   def aiMove(body: String): Fu[(Int, String)] =
-    Json.parse(body).asOpt[JsObject] match
+    scala.util.Try(Json.parse(body)).toOption.flatMap(_.asOpt[JsObject]) match
       case None => fuccess(400 -> Json.obj("ok" -> false, "code" -> "body", "error" -> "Bad request.").toString)
       case Some(js) =>
         postJson("action=select", (js ++ Json.obj("diagnostics" -> false, "mode" -> "practice")).toString, ci = true)

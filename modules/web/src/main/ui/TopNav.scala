@@ -35,7 +35,8 @@ final class TopNav(helpers: Helpers):
           a(href := s"$home#play")(trans.site.quickPairing()),
           a(href := s"$home?any#friend")(trans.site.challengeAFriend()),
           // compact wording in the menu: "Play with AI" (docs/UX_TERMINOLOGY.md)
-          if Chessmen.aiOpponent then a(href := s"$home?any#ai")("Play with AI")
+          if Chessmen.aiPlay then a(href := "/ai")("Play with AI")
+          else if Chessmen.aiOpponent then a(href := s"$home?any#ai")("Play with AI")
           else soon("Play with AI")
         )
       ),
