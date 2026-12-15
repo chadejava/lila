@@ -1,4 +1,4 @@
-// chessmen: "Winning position of the day" card on the home page (ChessmenUi.practiceFlagship).
+// chessmen: "Can you win this position?" card on the home page (ChessmenUi.practiceFlagship).
 // A one-minute countdown, then a new position from lila (/position/random), shown in place.
 // Paused while the pointer is over the card or the keyboard focus is in it: the player may be thinking.
 // The countdown is a button: pointing at it shows "↻ New position", a click loads a new position at once.
@@ -65,7 +65,10 @@ export function startPracticeRefresh(): void {
   ) {
     id = String(p.id);
     const url = `/position/${p.id}`;
-    card!.querySelectorAll<HTMLAnchorElement>('a[href^="/position/"]').forEach(a => (a.href = url));
+    // only the board and the main button: the "Survive" and "Hold" links point elsewhere (/position/next?goal=…)
+    card!
+      .querySelectorAll<HTMLAnchorElement>('.cm-flagship__board, .cm-flagship__play')
+      .forEach(a => (a.href = url));
     const goal = card!.querySelector('.cm-flagship__goal');
     if (goal && (text.objective || p.objective)) goal.textContent = text.objective || p.objective!;
     const name = card!.querySelector('.cm-flagship__name');

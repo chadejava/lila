@@ -280,58 +280,93 @@ object ChessmenUi:
 
   /* ---------- Practice (primary experience) ---------- */
 
+  /* Home page, left column (desktop) or "Practice" tab (phones): one position, its goal, Play, and the two
+   * other kinds of practice. TASK #005 phase 2b.1: compact, so Play and the time controls fit the first screen;
+   * the "under development" measurements only with chessmen.home-wip. The position changes every minute
+   * (ui/lobby/src/view/practiceRefresh.ts), which also updates the board link and the Play button. */
   def practiceFlagship(pos: lila.web.ChessmenPractice.Position)(using Translate) =
-    st.section(id := "practice", cls := "cm-card cm-flagship", aria("labelledby") := "cm-flagship-title")(
-      a(cls := "cm-flagship__board", href := pos.playUrl, aria.label := t("practice.playAria", pos.name))(
-        chessgroundMini(pos.board, pos.color)(div)
+    st.section(
+      id := "practice",
+      cls := "cm-card cm-flagship cm-panel",
+      role := "tabpanel",
+      aria("labelledby") := "cm-flagship-title"
+    )(
+      div(cls := "cm-flagship__head")(
+        h2(id := "cm-flagship-title")(t("practice.canYouWin")),
+        // a new position every minute; paused while the card is hovered; the countdown is a button:
+        // click for a new position at once
+        pos.apiId.map: id =>
+          button(
+            tpe := "button",
+            cls := "cm-refresh",
+            attr("data-id") := id.toString,
+            attr("data-now") := t("practice.refreshNow"),
+            title := t("practice.refreshTitle"),
+            aria("label") := t("practice.refreshAria")
+          )("60s")
       ),
-      div(cls := "cm-flagship__body")(
-        p(cls := "cm-eyebrow")(
-          t("practice.ofTheDay"),
-          // a new position every minute (ui/lobby/src/view/practiceRefresh.ts); paused while the card is hovered;
-          // the countdown is a button: click for a new position at once
-          pos.apiId.map: id =>
-            button(
-              tpe := "button",
-              cls := "cm-refresh",
-              attr("data-id") := id.toString,
-              attr("data-now") := t("practice.refreshNow"),
-              title := t("practice.refreshTitle"),
-              aria("label") := t("practice.refreshAria")
-            )("60s")
+      div(cls := "cm-flagship__main")(
+        a(cls := "cm-flagship__board", href := pos.playUrl, aria.label := t("practice.playAria", pos.name))(
+          chessgroundMini(pos.board, pos.color)(div)
         ),
-        h2(id := "cm-flagship-title")(t("practice.winTitle")),
-        p(cls := "cm-flagship__lead")(t("practice.lead")),
-        p(cls := "cm-flagship__objective")(
-          strong(cls := "cm-flagship__goal")(pos.objective),
-          " ",
-          span(cls := "cm-flagship__name")(pos.name)
-        ),
-        dl(cls := "cm-measures")(
-          div(
-            dt(t("practice.startingEvaluation")),
-            dd(strong(pos.evaluation), span(cls := "cm-measures__note")(s" (${pos.evaluationSource})"))
+        div(cls := "cm-flagship__body")(
+          p(cls := "cm-flagship__objective")(
+            strong(cls := "cm-flagship__goal")(pos.objective),
+            br,
+            span(cls := "cm-flagship__name")(pos.name)
           ),
-          div(
-            dt(t("practice.difficulty")),
-            dd(pos.difficulty.fold(underDevelopment("difficulty"))(d => strong(d.toString)))
-          ),
-          div(
-            dt(t("practice.aiPlayer")),
-            dd(
-              strong(pos.aiPlayer),
-              pos.apiId.isEmpty.option(span(cls := "cm-measures__note")(" ", t("practice.runsInBrowser"))),
-              div(cls := "cm-measures__more")(t("practice.choiceOfStrength"), " ", underDevelopment("opponents"))
+          lila.web.Chessmen.homeWip.option(
+            dl(cls := "cm-measures")(
+              div(
+                dt(t("practice.difficulty")),
+                dd(pos.difficulty.fold(underDevelopment("difficulty"))(d => strong(d.toString)))
+              ),
+              div(
+                dt(t("practice.aiPlayer")),
+                dd(strong(pos.aiPlayer), " ", underDevelopment("opponents"))
+              )
             )
+          ),
+          a(cls := "button cm-button-lg cm-flagship__play", href := pos.playUrl)(icon("play"), t("practice.play")),
+          ul(cls := "cm-flagship__more")(
+            li(a(href := "/position/next?goal=save")(icon("life-buoy"), t("practice.surviveShort"))),
+            li(a(href := "/position/next?goal=draw")(icon("scale"), t("practice.holdShort")))
           )
-        ),
-        div(cls := "cm-flagship__actions")(
-          a(cls := "button cm-button-lg", href := pos.playUrl)(icon("play"), t("practice.play")),
-          span(cls := "cm-flagship__hint"):
-            t(if pos.apiId.isDefined then "practice.hintApi" else "practice.hintBuiltin")
         )
       )
     )
+
+  /* Home page, phones and tablets: two tabs under the headline (app/views/home.scala). The script right
+   * after them picks the tab before the page is drawn: a link to play (#pool/…, #play, #more, #friend) or
+   * #practice wins, else the tab the visitor last chose (localStorage), else Practice. Clicks:
+   * ui/lobby/src/view/homeTabs.ts. Desktop shows both columns and hides the tabs. */
+  def homeTabs(using Translate) =
+    div(cls := "cm-tabs", role := "tablist", aria.label := t("home.tabs"))(
+      button(
+        id := "cm-tab-practice",
+        tpe := "button",
+        role := "tab",
+        aria("controls") := "practice",
+        aria("selected") := "true",
+        attr("data-tab") := "practice"
+      )(icon("trophy"), t("home.tab.practice")),
+      button(
+        id := "cm-tab-play",
+        tpe := "button",
+        role := "tab",
+        aria("controls") := "play",
+        aria("selected") := "false",
+        tabindex := -1,
+        attr("data-tab") := "play"
+      )(icon("swords"), t("home.tab.play"))
+    )
+
+  val homeTabsScript: String =
+    """(function(){var m=document.querySelector('main.cm-home');if(!m)return;var h=location.hash,t=null;""" +
+      """if(/^#(pool\/|play|more|friend|hook|ai)/.test(h))t='play';else if(h==='#practice')t='practice';""" +
+      """else{try{t=localStorage.getItem('cm-home-tab')}catch(e){}}t=t==='play'?'play':'practice';""" +
+      """m.setAttribute('data-tab',t);m.querySelectorAll('.cm-tabs [role=tab]').forEach(function(b){""" +
+      """var on=b.getAttribute('data-tab')===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;});})();"""
 
   // built 2026-12-12 (were "under development"): a random drawn / losing position from the collection
   def practiceMore(using Translate) =
@@ -513,8 +548,13 @@ object ChessmenUi:
 
   /* The play card. `content` is the lobby app placeholder, or a message when the player
    * cannot start a game (current game, playban). */
-  def playCard(content: Frag)(using Translate) =
-    st.section(id := "play", cls := "cm-card cm-play", aria("labelledby") := "cm-play-title")(
+  def playCard(content: Frag*)(using Translate) =
+    st.section(
+      id := "play",
+      cls := "cm-card cm-play cm-panel",
+      role := "tabpanel",
+      aria("labelledby") := "cm-play-title"
+    )(
       div(cls := "cm-card__head")(
         h2(id := "cm-play-title")(t("play.title")),
         p(t("play.sub"))
@@ -543,9 +583,10 @@ object ChessmenUi:
   /* Challenge a friend, play against the computer. Rendered again by ui/lobby/src/view/table.ts. */
   def secondaryPlaceholder(aiOpponent: Boolean)(using Translate) =
     div(cls := "lobby__table cm-secondary")(
-      optionCard("link", trans.site.challengeAFriend(), t("play.friendText")),
+      button(cls := "cm-play-link", tpe := "button", st.disabled)(icon("link"), trans.site.challengeAFriend()),
       if aiOpponent then optionCard("bot", t("play.aiTitle"), t("play.aiText"))
-      else wipCard("bot", t("play.aiTitle"), t("play.aiText"), "ai")
+      else if lila.web.Chessmen.homeWip then wipCard("bot", t("play.aiTitle"), t("play.aiText"), "ai")
+      else frag()
     )
 
   private def optionCard(iconName: String, title: Frag, text: String) =

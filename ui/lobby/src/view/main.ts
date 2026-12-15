@@ -48,7 +48,7 @@ export const cmText = (ctrl: LobbyController, key: string, fallback: string): st
 
 // the preset the player is waiting on: pool membership (signed in) or own seek (guest)
 const waitingOn = (ctrl: LobbyController): string | undefined =>
-  ctrl.poolMember?.id ?? ctrl.ownHook()?.clock;
+  ctrl.poolMember?.id ?? ctrl.ownHook()?.clock ?? ctrl.pendingPool?.id;
 
 function renderPresets(ctrl: LobbyController) {
   const waiting = waitingOn(ctrl);

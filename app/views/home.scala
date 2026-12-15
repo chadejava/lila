@@ -24,7 +24,9 @@ def home(homepage: Homepage, practice: lila.web.ChessmenPractice.Position)(using
           .add("playban", playban.map(lila.playban.TempBan.lobbyJson))
           .add(
             "aiWipSince",
-            Option.unless(lila.web.Chessmen.aiOpponent)(lila.web.ui.ChessmenUi.wip("ai").since.toString)
+            Option.when(!lila.web.Chessmen.aiOpponent && lila.web.Chessmen.homeWip)(
+              lila.web.ui.ChessmenUi.wip("ai").since.toString
+            )
           )
       )
     )
@@ -37,10 +39,15 @@ def home(homepage: Homepage, practice: lila.web.ChessmenPractice.Position)(using
         description = trans.site.siteDescription.txt()
       )
     ):
-      // chessmen: centered chess.men home page instead of the three-column Lichess lobby.
-      // Order (Product Direction §3): practice, play a game, challenge a friend, tools.
-      // See lila.web.ui.ChessmenUi
+      // chessmen: chess.men home page instead of the three-column Lichess lobby (TASK #005 phase 2b.1):
+      // headline, then practice (left) and play (right) side by side on desktop, or as two tabs on phones;
+      // tools, philosophy and the privacy note below. See lila.web.ui.ChessmenUi
       val cm = lila.web.ui.ChessmenUi
+      val playContent: Frag = currentGame
+        .map(c => lobby.currentGameInfo(c.pov, c.opponent))
+        .orElse(hasUnreadLichessMessage.option(lobby.showUnreadLichessMessage))
+        .orElse(playban.map(ban => lobby.playbanInfo(timeRemaining(ban.endsAt))))
+        .getOrElse(if ctx.blind then views.round.ui.blindLobby(blindGames) else cm.appPlaceholder)
       main(
         cls := List(
           "cm-home" -> true,
@@ -48,19 +55,12 @@ def home(homepage: Homepage, practice: lila.web.ChessmenPractice.Position)(using
         )
       )(
         cm.hero,
-        cm.practiceFlagship(practice),
-        cm.practiceMore,
-        cm.playCard(
-          currentGame
-            .map(c => lobby.currentGameInfo(c.pov, c.opponent))
-            .orElse:
-              hasUnreadLichessMessage.option(lobby.showUnreadLichessMessage)
-            .orElse:
-              playban.map(ban => lobby.playbanInfo(timeRemaining(ban.endsAt)))
-            .getOrElse:
-              if ctx.blind then views.round.ui.blindLobby(blindGames) else cm.appPlaceholder
+        cm.homeTabs,
+        embedJsUnsafe(cm.homeTabsScript)(ctx.nonce),
+        div(cls := "cm-primary")(
+          cm.practiceFlagship(practice),
+          cm.playCard(playContent, cm.secondaryPlaceholder(lila.web.Chessmen.aiOpponent))
         ),
-        cm.secondaryPlaceholder(lila.web.Chessmen.aiOpponent),
         cm.toolsCard,
         cm.philosophy,
         cm.privacyNote

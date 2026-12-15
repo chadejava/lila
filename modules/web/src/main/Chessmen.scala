@@ -136,6 +136,9 @@ object Chessmen:
       case None => lila.log("chessmen").warn("No chessmen.alias-secret: player aliases change at restart")
     loadEnvironment(config)
     aiOn = config.getOptional[Boolean]("chessmen.ai-opponent").getOrElse(false)
+    // "under development" placeholders on the home page (position difficulty, AI strength, play with AI):
+    // hidden by default since TASK #005 phase 2b.1, set true to show them again
+    homeWipOn = config.getOptional[Boolean]("chessmen.home-wip").getOrElse(false)
     support = config.getOptional[String]("chessmen.support-url").filter(_.startsWith("https://"))
     providerLogin = config.getOptional[Boolean]("chessmen.login.providers").getOrElse(false)
     raynoeLogin = config.getOptional[String]("chessmen.login.raynoe-url").filter(_.startsWith("https://"))
@@ -211,6 +214,8 @@ object Chessmen:
    * until it runs, the home page shows the feature as under development.
    * Config: chessmen.ai-opponent = true */
   @volatile private var aiOn = false
+  @volatile private var homeWipOn = false
+  def homeWip: Boolean = homeWipOn
   def aiOpponent: Boolean = aiOn
 
   /* Sign-in with Google, Lichess or Chess.com through Raynoe (docs/LOGIN_DESIGN.md in the lila-fork notes).

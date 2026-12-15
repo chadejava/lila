@@ -76,6 +76,13 @@ export default class LobbyController {
     this.sort = this.me ? this.stores.sort.get() : 'time';
 
     const locationHash = location.hash.replace('#', '');
+    // chessmen: links from the chess.men site (TASK #005 phase 2b.1). #more opens "More time controls";
+    // #play / #practice only choose the phone tab (app/views/home.scala). The hash is removed, so a refresh
+    // or Back does not act again.
+    if (locationHash === 'more') {
+      this.moreOpen = true;
+      history.replaceState(null, '', '/');
+    } else if (locationHash === 'play' || locationHash === 'practice') history.replaceState(null, '', '/');
     // chessmen: no AI setup while the AI Player (fishnet) is under development
     if (locationHash === 'ai' && !opts.aiOpponent) history.replaceState(null, '', '/');
     else if (['ai', 'friend', 'hook'].includes(locationHash)) {
@@ -290,12 +297,24 @@ export default class LobbyController {
   cancelling?: { tc: string; then?: () => void; paired?: boolean };
   private cancelRetry?: number;
 
+  /* chessmen: a guest's search between the click and the server's reply (or, arriving from the chess.men
+   * site with #pool/10+5, until the connection is up): shown as waiting at once. A stop in that moment
+   * waits for the seek to exist and then cancels it, so it can never run on unnoticed. */
+  pendingPool?: { id: string; sent: boolean };
+  private stopOnCreate?: { reason: string; then?: () => void };
+
   stopSearch = (reason: string, then?: () => void) => {
     if (this.cancelling) return;
     const own = this.ownHook();
     const member = this.poolMember;
     if (!own && !member) {
-      then?.();
+      if (this.pendingPool?.sent) {
+        this.cancelling = { tc: this.pendingPool.id, then };
+        this.stopOnCreate = { reason, then };
+      } else {
+        this.pendingPool = undefined;
+        then?.();
+      }
       this.redraw();
       return;
     }
@@ -338,7 +357,7 @@ export default class LobbyController {
     if (now - this.lastPresetClick < 700 || this.cancelling) return;
     this.lastPresetClick = now;
     this.waitNote = undefined;
-    const current = this.poolMember?.id ?? this.ownHook()?.clock;
+    const current = this.poolMember?.id ?? this.ownHook()?.clock ?? this.pendingPool?.id;
     if (current === id) this.stopSearch('cancel');
     else if (current) this.stopSearch('switch', () => this.clickPool(id));
     else {
@@ -349,7 +368,26 @@ export default class LobbyController {
 
   clickPool = (id: string) => {
     if (!this.me) {
-      xhr.anonPoolSeek(this.pools.find(p => p.id === id)!).then(this.onHookCreate);
+      this.pendingPool = { id, sent: true };
+      xhr
+        .anonPoolSeek(this.pools.find(p => p.id === id)!)
+        .then(data => {
+          this.onHookCreate(data);
+          this.pendingPool = undefined;
+          const stop = this.stopOnCreate;
+          if (stop) {
+            this.stopOnCreate = undefined;
+            this.cancelling = undefined;
+            this.stopSearch(stop.reason, stop.then);
+          }
+          this.redraw();
+        })
+        .catch(() => {
+          this.pendingPool = undefined;
+          this.stopOnCreate = undefined;
+          this.cancelling = undefined;
+          this.redraw();
+        });
       this.setTab('real_time');
     } else if (this.poolMember?.id === id) this.leavePool();
     else this.enterPool({ id });
@@ -444,7 +482,13 @@ export default class LobbyController {
       if (match) {
         this.setTab('pools');
         if (this.me) this.enterPool(member);
-        else setTimeout(() => this.clickPool(member.id), 1500);
+        else {
+          // chessmen: shown as waiting at once; the seek is sent as soon as the connection is up (it needs it)
+          this.pendingPool = { id: member.id, sent: false };
+          pubsub.after('socket.hasConnected').then(() => {
+            if (this.pendingPool?.id === member.id && !this.pendingPool.sent) this.clickPool(member.id);
+          });
+        }
         history.replaceState(null, '', '/');
       }
     }

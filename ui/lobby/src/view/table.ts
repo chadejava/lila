@@ -29,11 +29,23 @@ export default function table(ctrl: LobbyController) {
     text: cmText(ctrl, 'play.aiText', 'Choose an AI Playing Strength and play.'),
     disabled: busy,
   };
+  // TASK #005 phase 2b.1: inside the play card, under the time controls. The computer card only when it
+  // exists, or as "under development" when chessmen.home-wip is on (aiWipSince is then sent).
   return hl('div.lobby__table.cm-secondary', [
-    card(friend),
-    ctrl.opts.aiOpponent || !ctrl.opts.aiWipSince
+    h(
+      'button.cm-play-link.lobby__start__button--friend',
+      {
+        attrs: { type: 'button', 'aria-disabled': busy ? 'true' : 'false' },
+        class: { disabled: busy },
+        hook: busy ? {} : bind('click', () => ctrl.setupCtrl.openModal('friend'), ctrl.redraw),
+      },
+      [icon('link'), h('span', friend.title)],
+    ),
+    ctrl.opts.aiOpponent
       ? card(ai)
-      : wipCard(ai, ctrl.opts.aiWipSince, cmText(ctrl, 'wip.underDevelopment', 'Under development')),
+      : ctrl.opts.aiWipSince
+        ? wipCard(ai, ctrl.opts.aiWipSince, cmText(ctrl, 'wip.underDevelopment', 'Under development'))
+        : null,
   ]);
 
   function card({ gameType, icon: iconName, title, text, disabled }: CardInfo) {
