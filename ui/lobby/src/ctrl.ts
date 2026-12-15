@@ -357,12 +357,13 @@ export default class LobbyController {
     this.redraw();
   };
 
-  // chessmen: People only (TASK #011 phase 2): remembered in this browser; without it, an AI Player may take
-  // over a search that finds no person within its fallback window
-  peopleOnly = localStorage.getItem('cm-people-only') === '1';
+  // chessmen: People only (TASK #011 phase 2): without it, an AI Player may take over a search that finds no
+  // person within its fallback window. Kept in a cookie on .chess.men, shared with the chess.men site (the
+  // same cookie, see its js/home.js), and in this site's localStorage.
+  peopleOnly = readPeopleOnly();
   togglePeopleOnly = () => {
     this.peopleOnly = !this.peopleOnly;
-    localStorage.setItem('cm-people-only', this.peopleOnly ? '1' : '0');
+    writePeopleOnly(this.peopleOnly);
   };
   aiAllowed = (): boolean => !!this.opts.aiFallback && !this.peopleOnly;
 
@@ -496,9 +497,12 @@ export default class LobbyController {
       this.revealWait = true;
       const regex = /^#pool\/(\d+\+\d+)(?:\/(.+))?$/;
       const match = regex.exec(location.hash);
-      // chessmen: #pool/10+5/people = People only, from the chess.men site (TASK #011 phase 2)
-      if (match?.[2] === 'people' && !this.peopleOnly) this.togglePeopleOnly();
-      const member: PoolMember = { id: match![1], blocking: match?.[2] === 'people' ? undefined : match![2] };
+      // chessmen: #pool/10+5/people = People only, #pool/10+5/mixed = person or AI Player: the choice made on
+      // the chess.men site, which then also becomes this site's choice (TASK #011 phase 2)
+      const tail = match?.[2];
+      const choice = tail === 'people' || tail === 'mixed' ? tail : undefined;
+      if (choice && (choice === 'people') !== this.peopleOnly) this.togglePeopleOnly();
+      const member: PoolMember = { id: match![1], blocking: choice ? undefined : match![2] };
       const range = poolRangeStorage.get(this.me?.username, member.id);
       if (range) member.range = range;
       if (match) {
@@ -515,4 +519,24 @@ export default class LobbyController {
       }
     }
   };
+}
+
+// chessmen: People only, shared by the chess.men sites (TASK #011 phase 2)
+const peopleOnlyCookie = 'cm_people_only';
+function readPeopleOnly(): boolean {
+  const m = document.cookie.match(/(?:^|; )cm_people_only=([01])/);
+  if (m) return m[1] === '1';
+  try {
+    return localStorage.getItem('cm-people-only') === '1';
+  } catch {
+    return false;
+  }
+}
+function writePeopleOnly(v: boolean): void {
+  const host = location.hostname;
+  const domain = host === 'chess.men' || host.endsWith('.chess.men') ? '; domain=.chess.men' : '';
+  document.cookie = `${peopleOnlyCookie}=${v ? 1 : 0}${domain}; path=/; max-age=31536000; samesite=lax; secure`;
+  try {
+    localStorage.setItem('cm-people-only', v ? '1' : '0');
+  } catch {}
 }

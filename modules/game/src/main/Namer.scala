@@ -20,6 +20,10 @@ object Namer extends lila.core.game.Namer:
     player.aiLevel match
       // chessmen: was "Stockfish level $level"; a Chess Intelligence opponent keeps its alias (TASK #011)
       case Some(level) if !lila.core.chessmenAi.is(level) => s"AI Player · Playing Level $level"
+      // a Chess Intelligence opponent: its per-game alias, like any anonymous player (no game state here)
+      case Some(_) if lila.core.chessmen.anonymous =>
+        lila.core.chessmen.alias(player.id.value, player.color.white)
+      case Some(level) => lila.core.chessmenAi.label(level)
       // chessmen: anonymous players are shown by their per-game alias, without rating
       case None if lila.core.chessmen.anonymous =>
         lila.core.chessmen.alias(player.id.value, player.color.white)

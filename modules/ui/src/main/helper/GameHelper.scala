@@ -80,11 +80,15 @@ trait GameHelper:
       engine: Boolean = false,
       withBerserk: Boolean = false,
       mod: Boolean = false,
-      link: Boolean = true
+      link: Boolean = true,
+      revealAi: Boolean = false // chessmen: true once the game is over (TASK #011 phase 2)
   )(using ctx: Context): Frag =
     val statusIcon = (withBerserk && player.berserk).option(berserkIconSpan)
     // chessmen: anonymous players: per-game alias, no profile link, rating or rating change
-    if lila.core.chessmen.anonymous && player.aiLevel.isEmpty then
+    // a Chess Intelligence opponent is an anonymous player too until the game is over (TASK #011 phase 2)
+    if lila.core.chessmen.anonymous &&
+      player.aiLevel.forall(l => lila.core.chessmenAi.is(l) && !revealAi)
+    then
       span(cls := s"user-link${cssClass.so(" " + _)}")(
         lila.core.chessmen.alias(player.id.value, player.color.white),
         statusIcon

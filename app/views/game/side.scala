@@ -77,7 +77,8 @@ def meta(
                   p,
                   withOnline = false,
                   withDiff = true,
-                  withBerserk = true
+                  withBerserk = true,
+                  revealAi = game.finishedOrAborted // chessmen: TASK #011 phase 2
                 )
               ),
               tour.flatMap(_.teamVs).map(_.teams(p.color)).map {

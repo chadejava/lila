@@ -295,9 +295,9 @@ final class GameUi(helpers: Helpers):
             )
           ),
           div(cls := "versus")(
-            gamePlayer(g.whitePlayer),
+            gamePlayer(g.whitePlayer, g.finishedOrAborted),
             div(cls := "swords", dataIcon := Icon.Swords),
-            gamePlayer(g.blackPlayer)
+            gamePlayer(g.blackPlayer, g.finishedOrAborted)
           ),
           result(g, fromPlayer),
           if g.playedPlies > 0 && ctx.isAuth then opening(g) else frag(br, br),
@@ -340,7 +340,7 @@ final class GameUi(helpers: Helpers):
           )
       )
 
-    private def gamePlayer(player: Player)(using ctx: Context) =
+    private def gamePlayer(player: Player, over: Boolean)(using ctx: Context) =
       div(cls := s"player ${player.color.name}"):
         player.userId
           .flatMap: uid =>
@@ -361,6 +361,8 @@ final class GameUi(helpers: Helpers):
             )
           .getOrElse:
             player.aiLevel
+              // chessmen: a Chess Intelligence opponent is shown as anonymous until the game is over (TASK #011)
+              .filter(l => over || !lila.core.chessmenAi.is(l))
               .map: level =>
                 span(aiNameFrag(level))
               .getOrElse:
