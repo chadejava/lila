@@ -589,6 +589,9 @@ export default class RoundController implements MoveRootCtrl {
     ) {
       this.reload(d);
     }
+    // chessmen: an anonymous opponent may be revealed once the game is over (an AI Player gets its name and
+    // strength): fetch the players again, like the game info box does on "endData"
+    else if (!d.player.spectator && !d.opponent.user) xhr.reload(d).then(this.reload, () => {});
     this.promotion.cancel();
     this.chessground.stop();
     if (o.ratingDiff) {

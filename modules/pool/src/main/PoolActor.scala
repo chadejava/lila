@@ -60,8 +60,17 @@ final private class PoolActor(
             val ai = lila.core.chessmenAi.settings
             val deadline = joiner.aiFallback
               .so(ai.drawDeadlineSeconds(lila.core.chessmenAi.speedOf(config.clock)))
-            deadline.foreach(s => aiDeadlines = aiDeadlines + (joiner.userId -> nowInstant.plusSeconds(s)))
-            waitLog("start", sid, config.id.value, if joiner.aiFallback then " mode=mixed" else " mode=people")
+            deadline.foreach: s =>
+              aiDeadlines = aiDeadlines + (joiner.userId -> nowInstant.plusSeconds(s))
+              // a wave of its own at the deadline: waves come only every 18-40 s, so waiting for the next one
+              // made the AI Player up to a whole wave late. The wave still tries people first.
+              context.system.scheduler.scheduleOnce(s.seconds + 100.millis, self, DeadlineWave)
+            waitLog(
+              "start",
+              sid,
+              config.id.value,
+              (if joiner.aiFallback then " mode=mixed" else " mode=people") + deadline.so(s => s" deadline=$s")
+            )
           // #TODO #FIXME race condition. several full waves can be sent here.
           if members.sizeIs >= config.wave.players.value then self ! FullWave
         case Some(existing) if existing.ratingRange != joiner.ratingRange =>
@@ -94,6 +103,11 @@ final private class PoolActor(
     case FullWave =>
       monitor.full(monId).increment()
       self ! RunWave
+
+    // chessmen: an AI fallback deadline is due (only when someone still waits for it)
+    case DeadlineWave =>
+      val now = nowInstant
+      if aiDeadlines.exists((u, at) => !at.isAfter(now) && members.exists(_.userId == u)) then self ! RunWave
 
     case RunWave =>
       nextWave.cancel()
@@ -166,4 +180,5 @@ private object PoolActor:
 
   case object ScheduledWave
   case object FullWave
+  case object DeadlineWave // chessmen
   case object RunWave

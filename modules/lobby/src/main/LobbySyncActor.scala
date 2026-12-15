@@ -67,11 +67,16 @@ final private class LobbySyncActor(
         case None =>
           hookRepo.save(msg.hook)
           if hook.user.isEmpty then
-            waitLog("start", hook.id, tc(hook), if hook.aiFallback then " mode=mixed" else " mode=people")
-            if hook.aiFallback then
-              lila.core.chessmenAi.settings
-                .drawDeadlineSeconds(lila.core.chessmenAi.speedOf(hook.clock))
-                .foreach(s => aiDeadlines = aiDeadlines + (hook.id -> nowInstant.plusSeconds(s)))
+            // chessmen: the AI deadline is drawn once and logged with the start (checked every 2 s by Tick)
+            val deadline = hook.aiFallback.so:
+              lila.core.chessmenAi.settings.drawDeadlineSeconds(lila.core.chessmenAi.speedOf(hook.clock))
+            deadline.foreach(s => aiDeadlines = aiDeadlines + (hook.id -> nowInstant.plusSeconds(s)))
+            waitLog(
+              "start",
+              hook.id,
+              tc(hook),
+              (if hook.aiFallback then " mode=mixed" else " mode=people") + deadline.so(s => s" deadline=$s")
+            )
           socket ! msg
 
     case msg @ SetupBus.AddSeek(seek) =>

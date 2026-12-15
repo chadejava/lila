@@ -72,7 +72,10 @@ export const renderTablePlay = (ctrl: RoundController): LooseVNodes => {
       : [
           abortable(d)
             ? button.standard(ctrl, undefined, licon.X, i18n.site.abortGame, 'abort')
-            : button.standard(
+            : // chessmen: no takeback button at all when the game does not allow takebacks (an AI Player, or a
+              // person who does not allow them), instead of a disabled one that sets AI games apart
+              d.takebackable &&
+              button.standard(
                 ctrl,
                 d => ({ enabled: takebackable(d) }),
                 licon.Back,
