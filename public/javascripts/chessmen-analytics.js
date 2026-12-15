@@ -77,11 +77,11 @@
     time_control: function (v) {
       return /^\d{1,3}\+\d{1,3}$/.test(v) || v === 'correspondence' || v === 'unlimited';
     },
-    practice_type: oneOf(['win', 'draw', 'save', 'survival']),
+    practice_type: oneOf(['win', 'draw', 'save', 'survival', 'puzzle']),
     practice_topic: function (v) {
       return /^[a-z0-9_-]{1,32}$/.test(v);
     },
-    practice_outcome: oneOf(['win', 'draw', 'loss', 'held', 'survived', 'escaped', 'other']),
+    practice_outcome: oneOf(['win', 'draw', 'loss', 'held', 'survived', 'escaped', 'solved', 'failed', 'other']),
     waiting_time_bucket: oneOf(['0-10s', '10-30s', '30-60s', '60-120s', '120s+']),
     game_duration_bucket: oneOf(['0-9 moves', '10-29 moves', '30-59 moves', '60+ moves']),
     entry_point: oneOf(['home', 'web_home', 'play_home', 'waiting_panel', 'game_page', 'practice_page', 'menu', 'footer', 'direct', 'other']),

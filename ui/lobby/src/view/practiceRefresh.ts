@@ -60,8 +60,8 @@ export function startPracticeRefresh(): void {
   }
 
   function render(
-    p: { id: number; fen: string; sideToMove: string; topic?: string; objective?: string },
-    text: { objective?: string; name?: string },
+    p: { id: number; fen: string; sideToMove: string; topic?: string; objective?: string; goal?: string },
+    text: { objective?: string; name?: string; button?: string; collection?: string },
   ) {
     id = String(p.id);
     const url = `/position/${p.id}`;
@@ -73,6 +73,20 @@ export function startPracticeRefresh(): void {
     if (goal && (text.objective || p.objective)) goal.textContent = text.objective || p.objective!;
     const name = card!.querySelector('.cm-flagship__name');
     if (name) name.textContent = text.name || p.topic || '';
+    // a curated collection's puzzle (TASK #018): its small label and "Try this puzzle"; hidden for the others
+    const puzzle = p.goal === 'mate' && !!text.collection;
+    const label = card!.querySelector<HTMLElement>('.cm-flagship__collection');
+    if (label) {
+      label.hidden = !puzzle;
+      const span = label.querySelector('.cm-collection-label');
+      if (span) span.textContent = puzzle ? text.collection! : '';
+    }
+    const play = card!.querySelector('.cm-flagship__play-text');
+    if (play && text.button) play.textContent = text.button;
+    const params = JSON.stringify({ practice_type: puzzle ? 'puzzle' : 'win', entry_point: 'home' });
+    card!
+      .querySelectorAll<HTMLElement>('.cm-flagship__board, .cm-flagship__play')
+      .forEach(a => a.setAttribute('data-cm-params', params));
     const old = card!.querySelector<HTMLElement>('.cm-flagship__board .mini-board');
     if (old) {
       const board = document.createElement('div');

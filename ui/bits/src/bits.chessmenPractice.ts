@@ -10,6 +10,9 @@
 // "Survive this losing position" (2026-12-14, TASK #004): when the API marks a position `survival`, the player
 // defends against the fastest mate; the page shows "Survived 12 of 37 moves" during the game and, at the end, the
 // API's two measurements (survival and Defense Accuracy). Nothing about the evaluation is shown before the end.
+// Collection puzzles (2026-12-15, TASK #018, goal "mate", e.g. Sam Loyd): the API plays the defence (exact search);
+// the page counts the player's moves ("Move 2 of 3"), says nothing during the attempt, and at the end offers
+// "Try again" on the same diagram. No hints, no evaluation, no solution, unlimited retries.
 // Tablebase positions: when several moves keep the result for the program, the API lists them (`candidates`);
 // Stockfish in the browser picks the most testing one and the page sends it back as `reply` (2026-12-13).
 
@@ -31,8 +34,8 @@ interface PracticePosition {
   id: number;
   fen: string;
   sideToMove: 'white' | 'black';
-  goal?: 'win' | 'draw' | 'save';
-  source?: 'tablebase' | 'engine';
+  goal?: 'win' | 'draw' | 'save' | 'mate';
+  source?: 'tablebase' | 'engine' | 'composition';
   objective?: string; // English, with the move count of "hold the draw" ("... for 20 moves.")
   targetMoves?: number | null; // "hold the draw": the player's moves to play (API, 2026-12-14)
   survival?: { maxMoves: number } | null; // a scored Survival exercise (API, 2026-12-14)
@@ -97,7 +100,7 @@ export function initModule(opts: PracticeOpts): void {
         .replace('{1}', String(survivalMax));
       return `${text} ${survived}`;
     }
-    if (goal !== 'draw') return text;
+    if (goal !== 'draw' && goal !== 'mate') return text;
     const next = Math.min(Math.ceil(moves.length / 2) + 1, holdMoves);
     const progress = txt('practice.progress', 'Move {0} of {1}.')
       .replace('{0}', String(next))
@@ -133,7 +136,7 @@ export function initModule(opts: PracticeOpts): void {
       ? 'other'
       : code.startsWith('win')
         ? 'win'
-        : code === 'loss' || code === 'held' || code === 'draw'
+        : code === 'loss' || code === 'held' || code === 'draw' || code === 'solved' || code === 'failed'
           ? code
           : 'other';
   const cmCompleted = (outcome: string) => {
@@ -258,6 +261,9 @@ export function initModule(opts: PracticeOpts): void {
     sync(lastMove);
     if (finished && !answer.survival) cmCompleted(cmOutcome(answer.outcome));
     if (finished && answer.survival) return finishSurvival(answer);
+    // a puzzle not solved: the "Try again" button resets the same diagram (focused, so Enter retries)
+    if (finished && goal === 'mate' && answer.outcome === 'failed')
+      root.querySelector<HTMLElement>('.cm-practice-restart')?.focus();
     status(
       finished
         ? (answer.outcome && outcomeText(answer.outcome, answer.message || '')) ||

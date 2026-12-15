@@ -313,11 +313,17 @@ object ChessmenUi:
           href := pos.playUrl,
           aria.label := t("practice.playAria", pos.name),
           attr("data-cm-event") := "featured_position_selected",
-          attr("data-cm-params") := """{"practice_type":"win","entry_point":"home"}"""
+          attr("data-cm-params") := s"""{"practice_type":"${pos.analyticsType}","entry_point":"home"}"""
         )(
           chessgroundMini(pos.board, pos.color)(div)
         ),
         div(cls := "cm-flagship__body")(
+          // chessmen: a curated collection's puzzle (TASK #018) carries a small label; practiceRefresh.ts shows or
+          // hides it when the card changes position
+          p(
+            cls := "cm-flagship__collection",
+            (!pos.isPuzzle).option(attr("hidden") := "hidden")
+          )(span(cls := "cm-collection-label")(pos.collection.filter(_ => pos.isPuzzle).getOrElse(""))),
           p(cls := "cm-flagship__objective")(
             strong(cls := "cm-flagship__goal")(pos.objective),
             br,
@@ -340,8 +346,11 @@ object ChessmenUi:
             href := pos.playUrl,
             // chessmen: analytics (TASK #015 phase 1B, chessmen-analytics.js reads data-cm-event on click)
             attr("data-cm-event") := "featured_position_selected",
-            attr("data-cm-params") := """{"practice_type":"win","entry_point":"home"}"""
-          )(icon("play"), t("practice.play")),
+            attr("data-cm-params") := s"""{"practice_type":"${pos.analyticsType}","entry_point":"home"}"""
+          )(
+            icon("play"),
+            span(cls := "cm-flagship__play-text")(t(if pos.isPuzzle then "practice.tryPuzzle" else "practice.play"))
+          ),
           ul(cls := "cm-flagship__more")(
             li(a(href := "/position/next?goal=save")(icon("life-buoy"), t("practice.surviveShort"))),
             li(a(href := "/position/next?goal=draw")(icon("scale"), t("practice.holdShort")))
@@ -441,10 +450,13 @@ object ChessmenUi:
         main(cls := "cm-practice-page")(
           div(cls := "cm-practice-page__board")(div(cls := "cg-wrap is2d cm-practice-board")),
           div(cls := "cm-practice-page__side")(
-            p(cls := "cm-eyebrow")(pos.kind),
+            // chessmen: a collection puzzle (TASK #018) shows the collection's label, the exact objective and
+            // nothing else: no evaluation, difficulty, AI Player, hints or solution
+            if pos.isPuzzle then p(cls := "cm-eyebrow")(span(cls := "cm-collection-label")(pos.collection | pos.name))
+            else p(cls := "cm-eyebrow")(pos.kind),
             h1(cls := "cm-practice-page__title")(pos.title),
-            p(cls := "cm-flagship__objective")(strong(pos.objective), " ", span(pos.name)),
-            dl(cls := "cm-measures")(
+            p(cls := "cm-flagship__objective")(strong(pos.objective), (!pos.isPuzzle).option(frag(" ", span(pos.name)))),
+            (!pos.isPuzzle).option(dl(cls := "cm-measures")(
               div(
                 dt(t("practice.startingEvaluation")),
                 dd(
@@ -466,7 +478,7 @@ object ChessmenUi:
                   div(cls := "cm-measures__more")(t("practice.choiceOfStrength"), " ", underDevelopment("opponents"))
                 )
               )
-            ),
+            )),
             p(cls := "cm-practice-page__status", role := "status", aria("live") := "polite")(t("practice.yourMove")),
             // chessmen: Survival result (2026-12-14), filled by the page script at the end of the game
             div(cls := "cm-practice-page__result", attr("hidden") := "hidden", aria("live") := "polite"),
@@ -475,17 +487,25 @@ object ChessmenUi:
               ol(cls := "cm-practice-page__movelist")
             ),
             div(cls := "cm-practice-page__actions")(
-              button(cls := "button button-metal cm-practice-restart", tpe := "button")(t("practice.restart")),
+              button(cls := "button button-metal cm-practice-restart", tpe := "button")(
+                t(if pos.isPuzzle then "practice.tryAgain" else "practice.restart")
+              ),
               a(
                 cls := "button cm-practice-next",
                 href := s"/position/next?goal=${pos.goalKey}&exclude=${~pos.apiId}",
                 attr("data-cm-event") := "practice_next_selected",
                 attr("data-cm-params") := s"""{"practice_type":"${pos.analyticsType}","entry_point":"practice_page"}"""
               )(
-                t("practice.next")
+                t(if pos.isPuzzle then "practice.nextPuzzle" else "practice.next")
               )
             ),
-            p(cls := "cm-flagship__hint")(t(if pos.engine.isDefined then "practice.hintEngine" else "practice.hintApi"))
+            p(cls := "cm-flagship__hint")(
+              t(
+                if pos.isPuzzle then "practice.hintPuzzle"
+                else if pos.engine.isDefined then "practice.hintEngine"
+                else "practice.hintApi"
+              )
+            )
           )
         )
 

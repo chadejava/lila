@@ -42,7 +42,12 @@ final class Env(
     for
       url <- appConfig.getOptional[String]("chessmen.practice-api-direct").filter(_.startsWith("http"))
       host <- appConfig.getOptional[String]("chessmen.practice-api-host").filter(_.nonEmpty)
-    yield url -> host
+    yield url -> host,
+    // chessmen.practice-collections (TASK #018): curated collections on the home card, e.g. "sam-loyd"; dev only
+    appConfig
+      .getOptional[String]("chessmen.practice-collections")
+      .toList
+      .flatMap(_.split(',').toList.map(_.trim.toLowerCase).filter(_.matches("[a-z0-9-]{1,50}")))
   )
 
   lazy val emailError = wire[EmailError]

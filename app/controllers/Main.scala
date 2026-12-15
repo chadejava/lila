@@ -56,13 +56,21 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
   // home card refresh: another random position as JSON (the browser never calls the API itself)
   def practiceRandom(exclude: Int, goal: String) = Anon:
     env.web.chessmenPractice
-      .random(exclude, goal)
+      .random(exclude, goal, hero = true)
       .map:
         _.fold(NotFound(jsonError("No position."))): js =>
-          // chessmen: the card's texts in the visitor's language (the API's own texts are English)
+          // chessmen: the card's texts in the visitor's language (the API's own texts are English);
+          // a collection puzzle (TASK #018) also gets its label and the "Try this puzzle" button text
           val text = lila.web.ChessmenPractice
             .fromApi(js)
-            .fold(Json.obj())(p => Json.obj("objective" -> p.objective, "name" -> p.name))
+            .fold(Json.obj()): p =>
+              Json
+                .obj(
+                  "objective" -> p.objective,
+                  "name" -> p.name,
+                  "button" -> lila.web.ChessmenText(if p.isPuzzle then "practice.tryPuzzle" else "practice.play")
+                )
+                .add("collection" -> p.collection.filter(_ => p.isPuzzle))
           Ok(Json.obj("position" -> js, "text" -> text))
 
   def practiceMove = AnonBodyOf(parse.tolerantText): body =>

@@ -17,7 +17,10 @@ import play.api.libs.ws.{ StandaloneWSClient, StandaloneWSRequest }
 final class ChessmenPracticeApi(
     ws: StandaloneWSClient,
     endpoint: Option[String],
-    direct: Option[(String, String)] = None
+    direct: Option[(String, String)] = None,
+    // chessmen: curated collections offered on the home card and as puzzles (TASK #018, config
+    // chessmen.practice-collections, e.g. "sam-loyd"; empty = none: the API never sends a composition then)
+    collections: List[String] = Nil
 )(using Executor):
 
   private val timeout = 3.seconds
@@ -32,10 +35,15 @@ final class ChessmenPracticeApi(
 
   def enabled = endpoint.isDefined
 
-  /* goal: "win" (default), "draw" (hold a drawn position) or "save" (defend a lost one) */
-  def random(exclude: Int, goal: String = "win"): Fu[Option[JsObject]] =
-    val g = if goal == "draw" || goal == "save" then goal else "win"
-    getPosition(s"action=random&goal=$g&exclude=$exclude")
+  /* goal: "win" (default), "draw" (hold a drawn position), "save" (defend a lost one) or "mate" (a puzzle of the
+   * configured collections). hero: the home card, where a collection may take its configured share of the picks. */
+  def random(exclude: Int, goal: String = "win", hero: Boolean = false): Fu[Option[JsObject]] =
+    val g = if goal == "draw" || goal == "save" || goal == "mate" then goal else "win"
+    val withCollections = collections.nonEmpty && (hero && g == "win" || g == "mate")
+    if g == "mate" && !withCollections then fuccess(none)
+    else
+      val c = if withCollections then s"&collections=${collections.mkString(",")}" else ""
+      getPosition(s"action=random&goal=$g&exclude=$exclude$c")
 
   def position(id: Int): Fu[Option[JsObject]] = getPosition(s"action=position&id=$id")
 
@@ -90,7 +98,7 @@ final class ChessmenPracticeApi(
         fuccess(pos)
       case None if refilling && last.isDefined => fuccess(last.get)
       case None =>
-        random(0).map: js =>
+        random(0, hero = true).map: js =>
           val pos = js.flatMap(ChessmenPractice.fromApi).getOrElse(ChessmenPractice.ofTheDay())
           last = pos.some
           refill(pos)
@@ -99,7 +107,7 @@ final class ChessmenPracticeApi(
   private def refill(shown: ChessmenPractice.Position): Unit =
     if !refilling then
       refilling = true
-      random(~shown.apiId)
+      random(~shown.apiId, hero = true)
         .map(_.flatMap(ChessmenPractice.fromApi))
         .recover { case _: Exception => none }
         .foreach: next =>

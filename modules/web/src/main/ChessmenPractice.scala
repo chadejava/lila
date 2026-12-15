@@ -20,7 +20,8 @@ import lila.core.i18n.Translate
 object ChessmenPractice:
 
   enum Goal:
-    case Win, Draw, Save
+    // chessmen: Mate = a direct-mate composition of a curated collection (TASK #018, e.g. Sam Loyd)
+    case Win, Draw, Save, Mate
 
   /* The engine check of an engine position (Chess Stream collection, PRACTICE_API.md "source":"engine"):
    * for the side to move, score in centipawns or mate in N moves, and the search depth. */
@@ -39,10 +40,15 @@ object ChessmenPractice:
       topicKey: Option[String] = None,
       engine: Option[EngineCheck] = None, // an engine position: played out against Stockfish in the browser
       // chessmen: "Survive this losing position" (2026-12-14): the longest survival with perfect defence
-      survivalMax: Option[Int] = None
+      survivalMax: Option[Int] = None,
+      // chessmen: a composition of a curated collection (TASK #018): its moves to mate and the collection's name
+      mateIn: Option[Int] = None,
+      collection: Option[String] = None
   ):
+    def isPuzzle: Boolean = goal == Goal.Mate
     // chessmen analytics (TASK #015): win, draw, save or survival; the topic key only when it is a plain slug
-    def analyticsType: String = if survivalMax.isDefined then "survival" else goalKey
+    def analyticsType: String =
+      if survivalMax.isDefined then "survival" else if isPuzzle then "puzzle" else goalKey
     def analyticsTopic: Option[String] = topicKey.map(_.toLowerCase).filter(_.matches("[a-z0-9_-]{1,32}"))
     def color: chess.Color = chess.Color.fromWhite(fen.value.split(' ').lift(1).forall(_ != "b"))
     def name(using Translate): String =
@@ -56,12 +62,14 @@ object ChessmenPractice:
     private def objectiveFor(key: String)(using Translate): String =
       goal match
         case Goal.Win => ChessmenText(key)
+        case Goal.Mate => ChessmenText(key, mateIn.fold("?")(_.toString))
         case _ => moveCount.fold(objectiveText.getOrElse(ChessmenText(key, "?")))(n => ChessmenText(key, n))
     // page and card titles per goal (Product Direction: winning, drawn and losing positions)
     def title(using Translate): String = goal match
       case Goal.Win => ChessmenText("practice.winTitle")
       case Goal.Draw => ChessmenText("practice.holdTitle")
       case Goal.Save => ChessmenText("practice.saveTitle")
+      case Goal.Mate => ChessmenText("practice.mateTitle")
     def kind(using Translate): String = ChessmenText(s"practice.kind.$goalKey")
     def evaluation(using Translate): String = ChessmenText(s"practice.eval.$goalKey")
     // wording (Chacha 2026-12-12): never name chess.college or the tablebase, say "endgames collection"
@@ -78,6 +86,7 @@ object ChessmenPractice:
       case Goal.Win => "win"
       case Goal.Draw => "draw"
       case Goal.Save => "save"
+      case Goal.Mate => "mate"
     def board: Fen.Board = Fen.Board(fen.value.takeWhile(_ != ' '))
     // API positions: our practice page, played against the chess.college tablebase (ChessmenPracticeApi).
     // Built-in positions: the analysis board "practice with computer", Stockfish in the browser.
@@ -116,6 +125,8 @@ object ChessmenPractice:
       objectiveText = (js \ "objective").asOpt[String].filter(_.nonEmpty),
       survivalMax = (js \ "survival" \ "maxMoves").asOpt[Int].filter(_ > 0),
       topicKey = (js \ "topicKey").asOpt[String].filter(_.nonEmpty),
+      mateIn = (js \ "mateIn").asOpt[Int].filter(_ > 0),
+      collection = (js \ "collection" \ "name").asOpt[String].filter(_.nonEmpty),
       engine = Option
         .when((js \ "source").asOpt[String].contains("engine")):
           EngineCheck(
@@ -128,6 +139,7 @@ object ChessmenPractice:
   private def goalOf(key: Option[String]): Goal = key match
     case Some("draw") => Goal.Draw
     case Some("save") => Goal.Save
+    case Some("mate") => Goal.Mate
     case _ => Goal.Win
 
   def ofTheDay(date: java.time.LocalDate = java.time.LocalDate.now): Position =
