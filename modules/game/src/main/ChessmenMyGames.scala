@@ -36,23 +36,23 @@ object ChessmenMyGames:
     )
 
   def selector(me: UserId, f: Filter): Bdoc =
-    val asWhite = $doc("us.0" -> me)
-    val asBlack = $doc("us.1" -> me)
-    def wonBy(white: Boolean) = $doc("w" -> white)
+    val asWhite = bdoc("us.0" -> me)
+    val asBlack = bdoc("us.1" -> me)
+    def wonBy(white: Boolean) = bdoc("w" -> white)
     val sideSel = f.side.map:
       case Side.White => asWhite
       case Side.Black => asBlack
     val resultSel = f.result.map:
-      case Result.Aborted => $doc("s" -> chess.Status.Aborted.id)
-      case Result.Draw => $doc("s" -> $doc("$gte" -> chess.Status.Mate.id), "w" -> $doc("$exists" -> false))
+      case Result.Aborted => bdoc("s" -> chess.Status.Aborted.id)
+      case Result.Draw => bdoc("s" -> bdoc("$gte" -> chess.Status.Mate.id), "w" -> bdoc("$exists" -> false))
       case r =>
         val won = r == Result.Won
         f.side match
           case Some(Side.White) => wonBy(won)
           case Some(Side.Black) => wonBy(!won)
-          case None => $or(asWhite ++ wonBy(won), asBlack ++ wonBy(!won))
+          case None => or(asWhite ++ wonBy(won), asBlack ++ wonBy(!won))
     val speedSel = f.speed.map(speedSelector)
-    $and((Query.user(me) :: sideSel.toList ++ resultSel.toList ++ speedSel.toList)*)
+    and((Query.user(me) :: sideSel.toList ++ resultSel.toList ++ speedSel.toList)*)
 
   /* The clock's first two bytes (limit, increment) for every clock that has this speed, as MongoDB bit tests:
    * byte 0 = bits 0-7, byte 1 = bits 8-15. The limit values of one increment are grouped into aligned blocks
@@ -76,7 +76,7 @@ object ChessmenMyGames:
       val clear0 = fixed0.filterNot(set0.contains)
       val set1 = (0 until 8).filter(bit => (inc & (1 << bit)) != 0).map(_ + 8)
       val clear1 = (0 until 8).filterNot(bit => (inc & (1 << bit)) != 0).map(_ + 8)
-      $doc("c" -> $doc("$bitsAllSet" -> (set0 ++ set1), "$bitsAllClear" -> (clear0 ++ clear1)))
+      bdoc("c" -> bdoc("$bitsAllSet" -> (set0 ++ set1), "$bitsAllClear" -> (clear0 ++ clear1)))
     val all = for
       inc <- 0 to 180
       b <- 0 to 255
@@ -92,7 +92,7 @@ object ChessmenMyGames:
           .sortBy(_._1)
           .flatMap: (inc, xs) =>
             blocks(xs.map(_._3).toList.sorted).map((start, size) => bitTest(start, size, inc))
-        speed -> $doc("$or" -> tests)
+        speed -> bdoc("$or" -> tests)
       .toMap
 
-  def speedSelector(s: Speed): Bdoc = speedSelectors.getOrElse(s, $doc("_id" -> "-"))
+  def speedSelector(s: Speed): Bdoc = speedSelectors.getOrElse(s, bdoc("_id" -> "-"))

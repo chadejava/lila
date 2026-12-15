@@ -788,7 +788,7 @@ object ChessmenUi:
     def select(name: String, current: Option[String], options: List[(String, String)]) =
       st.select(st.name := name, cls := "cm-mg__select", aria.label := options.head._2)(
         options.map: (value, text) =>
-          option(st.value := value, (current.getOrElse("") == value).option(selected))(text)
+          st.option(st.value := value, (current.getOrElse("") == value).option(st.selected))(text)
       )
     val filters =
       form(cls := "cm-mg__filters", action := "/my-games", method := "get")(
@@ -835,7 +835,7 @@ object ChessmenUi:
               else a(cls := s"cm-mg__page$near", href := url(n))(n)
             (acc ++ gap.toList :+ item, n)
         ._1
-      nav(cls := "cm-mg__pager", aria.label := t("mygames.pages"))(
+      st.nav(cls := "cm-mg__pager", aria.label := t("mygames.pages"))(
         if cur > 1 then a(cls := "cm-mg__step", href := url(cur - 1), rel := "prev")("← ", t("mygames.previous"))
         else span(cls := "cm-mg__step cm-mg__step--off")("← ", t("mygames.previous")),
         div(cls := "cm-mg__pages")(items),
