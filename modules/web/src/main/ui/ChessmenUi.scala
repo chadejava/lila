@@ -501,15 +501,15 @@ object ChessmenUi:
               label(cls := "cm-ai-page__field")(
                 span(t("ai.strength")),
                 st.select(cls := "cm-ai-strength")(
-                  strengths.map(k => option(value := k, (k == "casual").option(st.selected))(t(s"ai.strength.$k")))
+                  strengths.map(k => st.option(value := k, (k == "casual").option(st.selected))(t(s"ai.strength.$k")))
                 )
               ),
               label(cls := "cm-ai-page__field")(
                 span(t("ai.color")),
                 st.select(cls := "cm-ai-color")(
-                  option(value := "white", st.selected)(t("ai.color.white")),
-                  option(value := "black")(t("ai.color.black")),
-                  option(value := "random")(t("ai.color.random"))
+                  st.option(value := "white", st.selected)(t("ai.color.white")),
+                  st.option(value := "black")(t("ai.color.black")),
+                  st.option(value := "random")(t("ai.color.random"))
                 )
               )
             ),
