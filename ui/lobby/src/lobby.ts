@@ -6,6 +6,7 @@ import * as xhr from 'lib/xhr';
 import type { LobbyOpts } from './interfaces';
 import main from './main';
 import { startCountups } from './view/countup';
+import { startFriendCard } from './view/main';
 import { startHomeTabs } from './view/homeTabs';
 import { startPracticeRefresh } from './view/practiceRefresh';
 
@@ -80,6 +81,7 @@ export function initModule(opts: LobbyOpts) {
   });
 
   const lobbyCtrl = main(opts);
+  startFriendCard(lobbyCtrl); // chessmen: the Challenge a friend card
   startCountups(); // chessmen: "under development" timers on the home page
   startHomeTabs(); // chessmen: Practice / Play tabs on phones
   startPracticeRefresh(); // chessmen: a new winning position every minute (paused on hover)

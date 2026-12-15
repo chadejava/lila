@@ -328,37 +328,6 @@
   }
 }
 
-// "Challenge a friend", next to "More time controls": a plain link-like button, not another card
-.cm-play-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid $c-border;
-  border-radius: var(--cm-radius-sm);
-  color: $c-font;
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    background: $c-bg-low;
-  }
-
-  &:disabled,
-  &.disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-
-  .cm-icon {
-    width: 18px;
-    height: 18px;
-    color: var(--cm-highlight);
-  }
-}
-
 .cm-option {
   display: flex;
   align-items: center;
@@ -576,18 +545,18 @@
   }
 }
 
-/* Tiles. Desktop: practice and chess tools on the left, play on the right across both rows, so the space
+/* Tiles. Desktop: practice and challenge a friend on the left, play on the right across both rows, so the space
    under the shorter practice card is used. Each tile only names its area: a future tile (recent games,
    coach assignments …) is placed by adding an area here, not by measuring heights. The second row takes
    the left-over height (1fr), so the play card growing (More time controls, the waiting panel) never moves
-   the left column. Phones and tablets: one column, the tab's card, then tools under either tab. */
+   the left column. Phones and tablets: one column, the tab's card, then the friend card under either tab. */
 .cm-primary {
   display: grid;
   grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
   grid-template-rows: auto 1fr;
   grid-template-areas:
     'practice play'
-    'tools play';
+    'friend play';
   gap: 20px 24px;
   align-items: start;
 
@@ -603,8 +572,8 @@
     grid-area: play;
   }
 
-  > .cm-tools {
-    grid-area: tools;
+  > .cm-friend {
+    grid-area: friend;
   }
 
   @media (max-width: 899px) {
@@ -614,15 +583,14 @@
   }
 }
 
-// More time controls and Challenge a friend: one row when they fit, wrapping otherwise
+// More time controls: the full width of the play card (Challenge a friend has its own card, Chacha 2026-12-15)
 .cm-play-actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
   margin-top: 16px;
 
   .cm-more-toggle {
+    flex: 1 1 auto;
+    justify-content: space-between;
     margin-top: 0;
   }
 }
@@ -730,29 +698,33 @@
   }
 }
 
-/* ---------- tools ---------- */
+/* ---------- challenge a friend (replaces the chess tools card, Chacha 2026-12-15) ---------- */
 
-.cm-tools {
+.cm-friend {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 12px 16px;
 
-  h2 {
-    font-size: 18px;
-    font-weight: 600;
-    margin: 0 0 4px;
+  &__body {
+    flex: 1 1 200px;
+    min-width: 0;
+
+    h2 {
+      font-size: 18px;
+      font-weight: 600;
+      margin: 0 0 4px;
+    }
+
+    p {
+      margin: 0;
+      color: $c-font-dim;
+    }
   }
 
-  &__links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 20px;
-
-    a {
-      display: inline-flex;
-      align-items: center;
-      min-height: 32px;
-    }
+  &__start {
+    flex: 0 0 auto;
+    min-height: 44px;
   }
 }
 

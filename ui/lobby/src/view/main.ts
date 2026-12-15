@@ -30,7 +30,7 @@ export default function (ctrl: LobbyController) {
     renderPresets(ctrl),
     renderMixed(ctrl),
     renderSearching(ctrl),
-    // side by side when there is room, wrapping on narrow screens and with long translations
+    // chessmen: Challenge a friend has its own card (startFriendCard), More time controls takes the full width
     div('.cm-play-actions', [
       h(
         'button.cm-more-toggle',
@@ -41,23 +41,29 @@ export default function (ctrl: LobbyController) {
         },
         [h('span', cmText(ctrl, 'play.moreTimeControls', 'More time controls')), icon('chevronDown')],
       ),
-      friendButton(ctrl),
     ]),
     ctrl.moreOpen ? div('#cm-more.cm-more', renderLobby(ctrl)) : null,
   ]);
 }
 
-function friendButton(ctrl: LobbyController) {
-  const busy = ctrl.hasOngoingRealTimeGame(true);
-  return h(
-    'button.cm-play-link.lobby__start__button--friend',
-    {
-      attrs: { type: 'button', 'aria-disabled': busy ? 'true' : 'false' },
-      class: { disabled: busy },
-      hook: busy ? {} : bind('click', () => ctrl.setupCtrl.openModal('friend'), ctrl.redraw),
-    },
-    [icon('link'), h('span', i18n.site.challengeAFriend)],
-  );
+/* chessmen: the "Challenge a friend" card of the home page (ChessmenUi.friendCard, server-rendered, under the
+ * practice card). Opens the friend dialog; a running search is stopped first, as from the waiting panel. */
+export function startFriendCard(ctrl: LobbyController): void {
+  const button = document.querySelector<HTMLButtonElement>('.cm-friend__start');
+  if (!button) return;
+  if (ctrl.hasOngoingRealTimeGame(true)) {
+    button.setAttribute('aria-disabled', 'true');
+    return;
+  }
+  button.disabled = false;
+  button.addEventListener('click', () => {
+    const open = () => {
+      ctrl.setupCtrl.openModal('friend');
+      ctrl.redraw();
+    };
+    if (waitingOn(ctrl)) ctrl.stopSearch('friend', open);
+    else open();
+  });
 }
 
 // chessmen: Quick Pairing may give an AI Player (TASK #011 phase 2): said before searching, with People only

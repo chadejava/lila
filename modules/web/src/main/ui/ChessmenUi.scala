@@ -635,13 +635,12 @@ object ChessmenUi:
         button(cls := "cm-more-toggle", tpe := "button", st.disabled)(
           span(t("play.moreTimeControls")),
           span(cls := "cm-icon-wrap")(icon("chevron-down"))
-        ),
-        button(cls := "cm-play-link", tpe := "button", st.disabled)(icon("link"), trans.site.challengeAFriend())
+        )
       )
     )
 
   /* Play against the computer, when it exists. Rendered again by ui/lobby/src/view/table.ts.
-   * (Challenge a friend sits next to More time controls: appPlaceholder, ui/lobby/src/view/main.ts.) */
+   * (Challenge a friend has its own card: friendCard.) */
   def secondaryPlaceholder(aiOpponent: Boolean)(using Translate) =
     div(cls := "lobby__table cm-secondary")(
       // Chess Intelligence (TASK #011): a link to /ai, before the fishnet AI Player
@@ -667,18 +666,18 @@ object ChessmenUi:
       )
     )
 
-  /* ---------- Tools ---------- */
+  /* ---------- Challenge a friend (Chacha 2026-12-15: replaces the Chess tools card) ---------- */
 
-  def toolsCard(using Translate) =
-    st.section(cls := "cm-card cm-tools", aria("labelledby") := "cm-tools-title")(
-      span(cls := "cm-option__icon")(icon("wrench")),
-      div(cls := "cm-tools__body")(
-        h2(id := "cm-tools-title")(t("tools.title")),
-        div(cls := "cm-tools__links")(
-          a(href := "/analysis")(trans.site.analysis()),
-          a(href := "/editor")(trans.site.boardEditor())
-        )
-      )
+  /* The button is enabled by the lobby app (startFriendCard, ui/lobby/src/view/main.ts), which opens the
+   * friend dialog. */
+  def friendCard(using Translate) =
+    st.section(cls := "cm-card cm-friend", aria("labelledby") := "cm-friend-title")(
+      span(cls := "cm-option__icon")(icon("link")),
+      div(cls := "cm-friend__body")(
+        h2(id := "cm-friend-title")(trans.site.challengeAFriend()),
+        p(t("play.friendText"))
+      ),
+      button(cls := "button cm-friend__start", tpe := "button", st.disabled)(trans.site.challengeAFriend())
     )
 
   /* ---------- Our philosophy (UX architect, 2026-12-12; docs/UX_TERMINOLOGY.md) ---------- */

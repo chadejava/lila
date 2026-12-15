@@ -59,11 +59,11 @@ def home(homepage: Homepage, practice: lila.web.ChessmenPractice.Position)(using
       )(
         cm.hero,
         cm.homeTabs,
-        // tiles: practice and tools on the left, play on the right (phones: stacked, tools under either tab)
+        // tiles: practice and challenge a friend on the left, play on the right (phones: stacked, friend under either tab)
         div(cls := "cm-primary")(
           cm.practiceFlagship(practice),
           cm.playCard(playContent, cm.secondaryPlaceholder(lila.web.Chessmen.aiOpponent)),
-          cm.toolsCard
+          cm.friendCard
         ),
         cm.philosophy,
         cm.privacyNote
