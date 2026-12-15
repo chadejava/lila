@@ -26,6 +26,8 @@ reload nginx, update the files and the clients.
 | `waiting(days)` | Quick Pairing waiting statistics (`chessmen/tools/wait_report.py`) |
 | `errors(hours, limit)` | Latest error / warning lines of lila's log, with IPs, numbers, e-mails and secrets removed |
 | `health()` | lila and MongoDB up, running commit, load, memory, disk |
+| `game_details(game_id)` | Everything recorded about one game: times, duration, result, sides by role, PGN with clocks, Quick Pairing wait (matched by time) |
+| `ai_game_analysis(game_id)` | AI Player move-by-move: rank chosen, loss, kind of decision, timing, clock; summary; unrecorded fields reported as such |
 
 Privacy: no account numbers, user ids, ratings, IP addresses, sessions or e-mail addresses ever leave it.
 Players are "person", "guest" or "AI Player · strength". MongoDB has no users on our servers (localhost only),
