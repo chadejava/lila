@@ -20,6 +20,9 @@ Settings (environment variables, defaults for Bima dev):
   CM_CI_STATUS  Chess Intelligence status address (current version, for ai_game_analysis)
   CM_STOCKFISH  the AI Player's Stockfish binary (its file name is shown, nothing else)
   CM_PORT       9670
+OAuth (TASK #016 phase 1, chessmen_mcp_auth.py): on when CM_PUBLIC_URL is set; then also CM_SIGNIN_URL, CM_PASS_AUD,
+  CM_SITE_KEY_ID, CM_SITE_KEY_FILE, CM_MCP_ADMINS, CM_STATE_DIR, CM_AUDIT. Without it the MCP has no sign-in (only for
+  a copy that isn't published).
 """
 
 from __future__ import annotations
@@ -125,16 +128,60 @@ def _since(days: float) -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)
 
 
+PUBLIC_URL = os.environ.get("CM_PUBLIC_URL", "").rstrip("/")
+_auth: dict = {}
+if PUBLIC_URL:
+    from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions, RevocationOptions
+
+    import chessmen_mcp_auth as cm_auth
+
+    _provider = cm_auth.Provider()
+    _auth = dict(
+        auth_server_provider=_provider,
+        auth=AuthSettings(
+            issuer_url=PUBLIC_URL,
+            resource_server_url=f"{PUBLIC_URL}/mcp",
+            client_registration_options=ClientRegistrationOptions(enabled=True),
+            revocation_options=RevocationOptions(enabled=True),
+            validate_token_resource=False,  # tokens are issued only by this server, for this server
+        ),
+    )
+
 mcp = MCPServer(
     f"chess.men statistics ({ENV})",
     instructions=(
         "Read-only statistics and diagnostics of the chess.men playground "
         f"({ENV}). No player identities or ratings are available by design."
     ),
+    **_auth,
 )
 
 
-@mcp.tool()
+def tool():
+    """@mcp.tool(), with an audit line per call when OAuth is on."""
+
+    def deco(fn):
+        return mcp.tool()(cm_auth.audited(fn) if PUBLIC_URL else fn)
+
+    return deco
+
+
+if PUBLIC_URL:
+    from starlette.requests import Request
+    from starlette.responses import HTMLResponse, RedirectResponse
+
+    @mcp.custom_route("/callback", methods=["GET"])
+    async def signin_callback(request: Request):
+        """Back from the chess.men site's sign-in with its one-minute pass."""
+        target, message = _provider.finish_signin(request.query_params.get("pass", ""))
+        if target:
+            return RedirectResponse(target, status_code=302, headers={"Referrer-Policy": "no-referrer",
+                                                                      "Cache-Control": "no-store"})
+        return HTMLResponse(f"<!doctype html><meta charset=utf-8><title>chess.men</title><p>{message}</p>",
+                            status_code=403, headers={"Cache-Control": "no-store"})
+
+
+@tool()
 def overview(days: int = 7) -> str:
     """Games per UTC day for the last `days` days (max 90): total, by kind (quick pairing, AI Player,
     friend challenge ...), by speed, finished vs aborted, and new member accounts. Counts only."""
@@ -168,7 +215,7 @@ def overview(days: int = 7) -> str:
     return "\n".join(out)
 
 
-@mcp.tool()
+@tool()
 def live() -> str:
     """What is happening now: games in progress (moved in the last 10 minutes) by kind and speed."""
     recent = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=10)
@@ -182,7 +229,7 @@ def live() -> str:
     return _header() + f"Games in progress (a move in the last 10 minutes): {n}\n" + "\n".join(lines)
 
 
-@mcp.tool()
+@tool()
 def game(game_id: str) -> str:
     """One game by its 8-character id (from a game link): kind, time control, sides (person / guest / AI Player),
     result, how it ended, number of moves, start and end time, link. No player identities or ratings."""
@@ -208,7 +255,7 @@ def game(game_id: str) -> str:
     ])
 
 
-@mcp.tool()
+@tool()
 def recent_games(limit: int = 20, kind: str = "") -> str:
     """The latest games, newest first (max 100). Optional `kind` filter: 'ai', 'quick', 'friend'."""
     limit = max(1, min(limit, 100))
@@ -242,14 +289,14 @@ def _run_tool(script: str, args: list[str]) -> str:
     return _header() + (r.stdout or r.stderr or "(no output)")[-60000:]
 
 
-@mcp.tool()
+@tool()
 def ai_report(hours: int = 24) -> str:
     """AI Player summary for the last `hours` hours (max 720): games, how they ended, thinking-time statistics per
     time control, retries and technical failures (chessmen/tools/ai_report.py)."""
     return _run_tool("ai_report.py", ["--hours", str(max(1, min(hours, 720))), *_log_files()])
 
 
-@mcp.tool()
+@tool()
 def ai_game(game_id: str) -> str:
     """Move-by-move AI Player diagnostics of one game: requested and actual thinking time, engine and queue time,
     retries (chessmen/tools/ai_report.py --game)."""
@@ -259,7 +306,7 @@ def ai_game(game_id: str) -> str:
     return _run_tool("ai_report.py", ["--game", gid, *_log_files()])
 
 
-@mcp.tool()
+@tool()
 def waiting(days: int = 1) -> str:
     """Quick Pairing waiting statistics per UTC day for the last `days` days (max 30): searches, pairings with a
     person, AI fallbacks, cancellations, waiting times (chessmen/tools/wait_report.py)."""
@@ -367,7 +414,7 @@ def _wait_for(g: dict, tc: str) -> str:
             f"{best[0]:.2f} s before the game was created)")
 
 
-@mcp.tool()
+@tool()
 def game_details(game_id: str) -> str:
     """Everything recorded about one game, by its 8-character public id: date and time, time control, duration,
     moves, result and how it ended, person / guest / AI Player, PGN with clocks (players named only by role),
@@ -423,7 +470,7 @@ def _ai_settings() -> list[str]:
     return out
 
 
-@mcp.tool()
+@tool()
 def ai_game_analysis(game_id: str) -> str:
     """AI Player analysis of one game, from what lila recorded for every AI move: candidate rank chosen,
     centipawn loss, kind of decision, timing flags, requested and actual thinking time, clock, adaptive defence;
@@ -534,7 +581,7 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 _LEVEL = re.compile(r"^\S+ \[(error|warn)\]", re.I)
 
 
-@mcp.tool()
+@tool()
 def errors(hours: int = 24, limit: int = 50) -> str:
     """The latest error and warning lines of lila's log, from log files written in the last `hours` hours
     (max 168), newest last, with IP addresses, account numbers, e-mail addresses and secrets removed.
@@ -562,7 +609,7 @@ def errors(hours: int = 24, limit: int = 50) -> str:
     )
 
 
-@mcp.tool()
+@tool()
 def health() -> str:
     """Is the playground up? lila's answer time, the running commit, server load, memory and disk."""
     out = [_header().strip()]
@@ -603,12 +650,18 @@ def health() -> str:
 
 
 if __name__ == "__main__":
+    import logging
+
+    # no client IP addresses in the logs (the audit log instead); a filter survives uvicorn's own log setup
+    logging.getLogger("uvicorn.access").addFilter(lambda record: False)
+    if PUBLIC_URL:
+        cm_auth.prune_audit()
     mcp.run(
         "streamable-http",
         host="127.0.0.1",
         port=PORT,
         streamable_http_path="/mcp",
         stateless_http=True,
-        # requests arrive through nginx with the public host name; the secret path is the protection
+        # requests arrive through nginx with the public host name; OAuth (CM_PUBLIC_URL) is the protection
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
     )
