@@ -47,6 +47,7 @@ final private class LobbySyncActor(
 
     case msg @ SetupBus.AddHook(hook) =>
       lila.mon.lobby.hook.create.increment()
+      justPaired = justPaired - hook.sri // a new search: an earlier pairing no longer answers its cancel
       hookRepo.bySri(hook.sri).foreach: h =>
         logEnd(h, "switch")
         remove(h)

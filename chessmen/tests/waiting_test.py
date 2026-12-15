@@ -109,7 +109,8 @@ class Lobby:
     def open(self):
         hdr = [f"User-Agent: {UA}", f"Origin: {BASE}",
                "Cookie: " + "; ".join(f"{k}={v}" for k, v in self.sess.cookies.get_dict().items())]
-        self.ws = websocket.create_connection(f"{WS}/lobby/socket/v5?sri={self.sri}", header=hdr, timeout=1)
+        self.ws = websocket.create_connection(f"{WS}/lobby/socket/v5?sri={self.sri}", header=hdr, timeout=15)
+        self.ws.settimeout(1)
         self.alive = True
         threading.Thread(target=self._read, daemon=True).start()
 
@@ -240,7 +241,7 @@ lb = Lobby(b)
 time.sleep(1)
 la.send("poolIn", {"id": "10+5"})
 lb.send("poolIn", {"id": "10+5"})
-ra, rb = la.wait("redirect", 90), lb.wait("redirect", 5 if False else 90)
+ra, rb = la.wait("redirect", 90), lb.wait("redirect", 90)
 gid = game_id_of(ra)
 check("quick pairing: both members sent to the same game", bool(ra and rb and gid == game_id_of(rb)), f"game {gid}")
 if gid:
@@ -339,7 +340,11 @@ check("guest cancel: server confirms, not paired", ack is not None and ack["d"][
 check("guest cancel: no game in the next 8 s", l1.wait("redirect", 8) is None)
 
 for i in range(3):
-    l1.drain(), l2.drain()
+    # fresh guests each time: a guest still in the previous game cannot start a new search
+    l1.close(), l2.close()
+    g1, g2 = guest(), guest()
+    l1, l2 = Lobby(g1), Lobby(g2)
+    time.sleep(1)
     guest_hook(g1, l1, 10, 5)
     time.sleep(1.5)
     t = threading.Thread(target=guest_hook, args=(g2, l2, 10, 5))
