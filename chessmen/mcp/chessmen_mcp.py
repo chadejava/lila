@@ -17,6 +17,8 @@ Settings (environment variables, defaults for Bima dev):
   CM_LOGS       lila log files, ':'-separated; globs allowed
   CM_TOOLS      folder of ai_report.py and wait_report.py
   CM_VERSION    lila conf/version.conf
+  CM_CI_STATUS  Chess Intelligence status address (current version, for ai_game_analysis)
+  CM_STOCKFISH  the AI Player's Stockfish binary (its file name is shown, nothing else)
   CM_PORT       9670
 """
 
@@ -24,6 +26,8 @@ from __future__ import annotations
 
 import datetime as dt
 import glob
+import gzip
+import statistics
 import os
 import re
 import subprocess
@@ -48,6 +52,8 @@ LOGS = os.environ.get(
 TOOLS = os.environ.get("CM_TOOLS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 VERSION = os.environ.get("CM_VERSION", f"{HOME}/lila-fork/lila/conf/version.conf")
 PORT = int(os.environ.get("CM_PORT", "9670"))
+CI_STATUS = os.environ.get("CM_CI_STATUS", "https://tbase.chess.stream/ci.ashx?action=status")
+STOCKFISH = os.environ.get("CM_STOCKFISH", "")
 
 STATUS = {
     10: "created", 20: "started", 25: "aborted", 30: "checkmate", 31: "resignation", 32: "stalemate",
@@ -258,6 +264,252 @@ def waiting(days: int = 1) -> str:
     """Quick Pairing waiting statistics per UTC day for the last `days` days (max 30): searches, pairings with a
     person, AI fallbacks, cancellations, waiting times (chessmen/tools/wait_report.py)."""
     return _run_tool("wait_report.py", [*_log_files(), "--days", str(max(1, min(days, 30)))])
+
+
+# ---------------------------------------------------------------- game investigation (TASK #016 phase 2)
+# Everything below reads recorded data only: lila's game record, lila's own PGN export (with clocks) and the
+# cmai / cmwait lines lila writes to its log. What isn't recorded is said to be unavailable, never guessed.
+# docs/MCP_PRODUCT_INTELLIGENCE.md in the fork folder lists each field and where it comes from.
+
+_KV = re.compile(r"(\w+)=(\S+)")
+_PGN_HEADERS = ("Event", "Site", "Date", "Result", "UTCDate", "UTCTime", "Variant", "TimeControl", "ECO", "Opening",
+                "Termination")
+_SAN_CLK = re.compile(r"([A-Za-z][^\s{}()]*) \{ \[%clk (\d+):(\d\d):(\d\d)\] \}")
+MISTAKE_CP, BLUNDER_CP = 100, 300  # our own thresholds for the summary (documented), applied to recorded lossCp
+
+
+def _gid(game_id: str) -> str | None:
+    gid = game_id.strip().rstrip("/").split("/")[-1][:8]
+    return gid if re.fullmatch(r"[A-Za-z0-9]{8}", gid) else None
+
+
+def _open(f: str):
+    return gzip.open(f, "rt", encoding="utf-8", errors="replace") if f.endswith(".gz") else open(
+        f, encoding="utf-8", errors="replace")
+
+
+def _log_events(kind: str, needle: str) -> list[dict]:
+    """key=value events of one log kind (cmai or cmwait) whose line contains `needle`, oldest first."""
+    out = []
+    for f in _log_files():
+        try:
+            with _open(f) as fh:
+                for line in fh:
+                    if kind in line and needle in line:
+                        i = line.find(kind + " t=")
+                        if i >= 0:
+                            out.append(dict(_KV.findall(line[i + len(kind):])))
+        except OSError:
+            continue
+    out.sort(key=lambda e: e.get("t", ""))
+    return out
+
+
+def _pgn(gid: str, g: dict) -> tuple[str, list[tuple[str, int]]]:
+    """lila's own PGN export with clocks, with only safe headers kept and the players named by role.
+    Returns (pgn, [(san, clock seconds after the move)])."""
+    req = urllib.request.Request(f"{LILA_URL}/game/export/{gid}?clocks=true&evals=false&opening=true&literate=false",
+                                 headers={"Host": HOST})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        text = r.read().decode("utf-8", errors="replace")
+    white, black = _sides(g)
+    heads, body = [], []
+    for line in text.splitlines():
+        m = re.match(r'\[(\w+) "(.*)"\]$', line)
+        if m:
+            if m.group(1) in _PGN_HEADERS:
+                heads.append(line)
+        elif line.strip():
+            body.append(line.strip())
+    movetext = " ".join(body)
+    moves = [(m.group(1), int(m.group(2)) * 3600 + int(m.group(3)) * 60 + int(m.group(4)))
+             for m in _SAN_CLK.finditer(movetext)]
+    pgn = "\n".join(heads[:1] + [f'[White "{white}"]', f'[Black "{black}"]'] + heads[1:]) + "\n\n" + movetext
+    return pgn, moves
+
+
+def _mmss(sec: float) -> str:
+    sec = int(round(sec))
+    return f"{sec // 60}:{sec % 60:02d}"
+
+
+def _pct(values: list[float], p: float) -> float:
+    v = sorted(values)
+    if not v:
+        return float("nan")
+    k = (len(v) - 1) * p
+    lo = int(k)
+    return v[lo] + (v[min(lo + 1, len(v) - 1)] - v[lo]) * (k - lo)
+
+
+def _wait_for(g: dict, tc: str) -> str:
+    """Quick Pairing wait of this game. The waiting log doesn't name the game yet: the search is matched by
+    its time control and its pairing time (within 3 s before the game was created)."""
+    if g.get("so") not in (1, 12):
+        return "not a Quick Pairing game"
+    created = g["ca"].replace(tzinfo=dt.timezone.utc) if g["ca"].tzinfo is None else g["ca"]
+    best = None
+    for e in _log_events("cmwait", f"tc={tc}"):
+        if e.get("ev") not in ("ai", "paired"):
+            continue
+        try:
+            t = dt.datetime.fromisoformat(e["t"][:26].rstrip("Z") + "+00:00")
+        except (KeyError, ValueError):
+            continue
+        d = (created - t).total_seconds()
+        if -0.5 <= d <= 3 and (best is None or abs(d) < best[0]):
+            best = (abs(d), e)
+    if not best:
+        return "not available (no matching search in the waiting log)"
+    e = best[1]
+    how = "AI Player fallback" if e.get("ev") == "ai" else "paired with a person"
+    return (f"{float(e.get('wait', 'nan')):.1f} s, {how} (reconstructed: matched by time control and pairing time, "
+            f"{best[0]:.2f} s before the game was created)")
+
+
+@mcp.tool()
+def game_details(game_id: str) -> str:
+    """Everything recorded about one game, by its 8-character public id: date and time, time control, duration,
+    moves, result and how it ended, person / guest / AI Player, PGN with clocks (players named only by role),
+    clock history, and the Quick Pairing waiting time. No identities, aliases or ratings."""
+    gid = _gid(game_id)
+    if not gid:
+        return "Give the 8-character game id, for example Gxd4zMV7."
+    g = DB.game5.find_one({"_id": gid}, {"s": 1, "t": 1, "c": 1, "cd": 1, "so": 1, "ca": 1, "ua": 1, "w": 1,
+                                          "p0": 1, "p1": 1, "ra": 1, "v": 1, "if": 1})
+    if not g:
+        return f"No game {gid} on {ENV}."
+    white, black = _sides(g)
+    tc, speed = _clock(g)
+    plies = g.get("t", 0)
+    out = [_header() + f"Game {gid}: https://{HOST}/{gid}",
+           "Source of each line: [recorded] = lila's game record, PGN export or log; [reconstructed] = derived.",
+           f"[recorded] Kind: {_kind(g)}" + (" (from a set position)" if g.get("if") else ""),
+           f"[recorded] Human vs AI: {'yes' if 'AI' in white + black else 'no'} (White: {white}; Black: {black})",
+           f"[recorded] Time control: {tc} ({speed}), {'rated' if g.get('ra') else 'casual'}",
+           f"[recorded] Started: {g['ca']:%Y-%m-%d %H:%M:%S} UTC; last move: {g.get('ua', g['ca']):%Y-%m-%d %H:%M:%S} UTC",
+           f"[recorded] Duration (start to last move): {_mmss((g.get('ua', g['ca']) - g['ca']).total_seconds())}",
+           f"[recorded] Moves: {(plies + 1) // 2} ({plies} half-moves)",
+           f"[recorded] Result: {_result(g)}",
+           f"Quick Pairing wait: {_wait_for(g, tc)}"]
+    try:
+        pgn, moves = _pgn(gid, g)
+        if moves:
+            out.append("\n[recorded] Clock after each move (m:ss), White | Black:")
+            for i in range(0, len(moves), 2):
+                w = moves[i]
+                b = moves[i + 1] if i + 1 < len(moves) else None
+                out.append(f"{i // 2 + 1:>3}. {w[0]:<8} {_mmss(w[1]):>5}" + (f" | {b[0]:<8} {_mmss(b[1]):>5}" if b else ""))
+        else:
+            out.append("\nClock history: not available for this game")
+        out.append("\n[recorded] PGN:\n" + pgn)
+    except Exception as e:  # noqa: BLE001
+        out.append(f"\nPGN and clocks: not available ({type(e).__name__})")
+    return "\n".join(out)
+
+
+def _ai_settings() -> list[str]:
+    out = []
+    try:
+        with urllib.request.urlopen(CI_STATUS, timeout=5) as r:
+            m = re.search(r'"algorithmVersion"\s*:\s*"([^"]+)"', r.read().decode("utf-8", "replace"))
+        out.append(f"Chess Intelligence version now: {m.group(1) if m else 'unknown'}")
+    except Exception as e:  # noqa: BLE001
+        out.append(f"Chess Intelligence version now: not reachable ({type(e).__name__})")
+    if STOCKFISH:
+        out.append(f"Stockfish binary now: {os.path.basename(STOCKFISH)}")
+    return out
+
+
+@mcp.tool()
+def ai_game_analysis(game_id: str) -> str:
+    """AI Player analysis of one game, from what lila recorded for every AI move: candidate rank chosen,
+    centipawn loss, kind of decision, timing flags, requested and actual thinking time, clock, adaptive defence;
+    then a summary (choice distribution, average loss, mistakes and blunders, thinking-time percentiles, forced
+    moves). Fields that were not recorded are reported as unavailable, never reconstructed."""
+    gid = _gid(game_id)
+    if not gid:
+        return "Give the 8-character game id, for example Gxd4zMV7."
+    g = DB.game5.find_one({"_id": gid}, {"p0": 1, "p1": 1, "c": 1, "cd": 1, "ca": 1, "s": 1, "w": 1, "t": 1, "so": 1})
+    if not g:
+        return f"No game {gid} on {ENV}."
+    ai_white = ((g.get("p0") or {}).get("ai") or 0) >= 100
+    if not ai_white and ((g.get("p1") or {}).get("ai") or 0) < 100:
+        return _header() + f"Game {gid} was not played against the AI Player."
+    events = _log_events("cmai", f"game={gid}")
+    start = next((e for e in events if e.get("ev") == "start"), {})
+    end = next((e for e in events if e.get("ev") == "end"), {})
+    moves = [e for e in events if e.get("ev") == "move"]
+    sans: list[str] = []
+    try:
+        sans = [m[0] for m in _pgn(gid, g)[1]]
+    except Exception:  # noqa: BLE001
+        pass
+    tc = _clock(g)[0]
+    out = [_header() + f"AI Player analysis of game {gid} (AI plays {'White' if ai_white else 'Black'}, {tc})",
+           "[recorded] = written by lila for this game; [now] = current settings, NOT recorded for this game."]
+    out.append("\nConfiguration")
+    out.append(f"[recorded] Difficulty profile: {start.get('profile', 'not recorded')}")
+    out.append(f"[recorded] Thinking-time personality: {start.get('personality', 'not recorded')}")
+    out.append(f"[recorded] Opponent: {start.get('who', 'not recorded')}")
+    out += ["[now] " + line for line in _ai_settings()]
+    out.append("Not recorded for this game: Chess Intelligence version, Stockfish version, search settings "
+               "(time per search, number of candidates), adaptive defence settings.")
+    if not moves:
+        out.append("\nNo move diagnostics were recorded for this game (diagnostics off, or the log was rotated away).")
+        return "\n".join(out)
+    defense_on = any("defense" in m or "evalCp" in m for m in moves)
+    out.append("\nMoves [recorded]. rank = the engine candidate chosen (1 = best); loss = centipawns below the best "
+               "candidate; think = requested thinking time; actual = time from the human's move to the AI's move.")
+    head = "  ply  no  SAN       move    rank  loss  kind          tempo   flags              think  actual  clock"
+    if defense_on:
+        head += "  eval  defence"
+    out.append(head)
+    for m in moves:
+        ply = int(m.get("ply", "0"))
+        san = sans[ply] if ply < len(sans) else "?"
+        row = (f"  {ply:>3} {ply // 2 + 1:>3}{'.' if ply % 2 == 0 else '…'} {san:<8} {m.get('move', '?'):<7}"
+               f"{m.get('rank', '-'):>5} {m.get('lossCp', '-'):>5}  {m.get('category', '-'):<12} {m.get('tempo', '-'):<7}"
+               f" {m.get('flags', '-'):<18} {int(m.get('thinkMs', 0)) / 1000:>5.1f}s {int(m.get('elapsedMs', 0)) / 1000:>6.1f}s"
+               f" {_mmss(int(m.get('clockBeforeMs', 0)) / 1000):>6}")
+        if defense_on:
+            row += f"  {m.get('evalCp', '-'):>5}  {m.get('defense', '-')}"
+        out.append(row)
+    out.append("Not recorded per move: the list of candidates with their evaluations, the best and the chosen "
+               "evaluation, and the selection reason (Chess Intelligence chooses by weighted random among candidates).")
+
+    ranks = [int(m["rank"]) for m in moves if m.get("rank", "").isdigit()]
+    losses = [int(m["lossCp"]) for m in moves if re.fullmatch(r"-?\d+", m.get("lossCp", ""))]
+    thinks = [int(m["thinkMs"]) / 1000 for m in moves if m.get("thinkMs", "").isdigit()]
+    actual = [int(m["elapsedMs"]) / 1000 for m in moves if m.get("elapsedMs", "").isdigit()]
+    n = len(moves)
+    pc = lambda k: f"{k} ({100 * k / max(1, len(ranks)):.0f}%)"  # noqa: E731
+    run = longest = 0
+    for x in losses:
+        run = run + 1 if x >= BLUNDER_CP else 0
+        longest = max(longest, run)
+    forced = sum(1 for m in moves if m.get("category") == "forced")
+    out.append(f"\nSummary [derived from the recorded moves; mistake = loss {MISTAKE_CP}-{BLUNDER_CP - 1} cp, blunder = {BLUNDER_CP}+ cp]")
+    out.append(f"AI moves: {n}; first choice {pc(ranks.count(1))}; second or third {pc(sum(1 for r in ranks if r in (2, 3)))}; "
+               f"fourth or lower {pc(sum(1 for r in ranks if r >= 4))}")
+    if losses:
+        out.append(f"Centipawn loss: average {statistics.mean(losses):.0f}, median {statistics.median(losses):.0f}; "
+                   f"mistakes {sum(1 for x in losses if MISTAKE_CP <= x < BLUNDER_CP)}, blunders {sum(1 for x in losses if x >= BLUNDER_CP)}, "
+                   f"longest run of blunders {longest}")
+    if thinks:
+        out.append(f"Requested thinking time: median {statistics.median(thinks):.1f}s, p75 {_pct(thinks, .75):.1f}s, "
+                   f"p90 {_pct(thinks, .9):.1f}s, min {min(thinks):.1f}s, max {max(thinks):.1f}s")
+    if actual:
+        out.append(f"Actual time per AI move: median {statistics.median(actual):.1f}s, p90 {_pct(actual, .9):.1f}s")
+    out.append(f"Forced moves: {forced} ({100 * forced / n:.0f}%); retries: {sum(int(m.get('retries', 0)) for m in moves)}")
+    kinds: dict[str, int] = {}
+    for m in moves:
+        kinds[m.get("category", "-")] = kinds.get(m.get("category", "-"), 0) + 1
+    out.append("Kinds of decision: " + ", ".join(f"{k} {v}" for k, v in sorted(kinds.items(), key=lambda kv: -kv[1])))
+    if end:
+        out.append(f"[recorded] End: {end.get('result', '?')} by {end.get('reason', '?')} after {end.get('plies', '?')} half-moves; "
+                   f"clocks left: AI {_mmss(int(end.get('aiClockMs', 0)) / 1000)}, human {_mmss(int(end.get('humanClockMs', 0)) / 1000)}")
+    return "\n".join(out)
 
 
 _PRIVATE = [
