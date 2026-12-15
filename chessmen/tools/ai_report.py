@@ -72,6 +72,13 @@ def num(d, k):
         return None
 
 
+def fnum(d, k):
+    try:
+        return float(d.get(k, "0"))
+    except ValueError:
+        return 0.0
+
+
 def inc_ms(tc):
     try:
         return int(tc.split("+")[1]) * 1000
@@ -117,6 +124,18 @@ def game_report(events, gid):
         print(f"\n  requested thinking: {stats([num(m, 'thinkMs') for m in moves])}")
         print(f"  actual elapsed:     {stats([num(m, 'elapsedMs') for m in moves])}")
         print(f"  moves more than 0.5 s later than requested: {len(late)}")
+        dm = [m for m in moves if "defense" in m]
+        if dm:
+            # CI-1.3 adaptive defence and cooldown (TASK #011 phase 2.2)
+            print("\n  ply   move  rank lossCp  evalCp defense                pool  limit mistakeRate maxLoss cooldown counted")
+            for m in dm:
+                print(f"  {m.get('ply', '-'):>3} {m.get('move', '-'):>6} {m.get('rank', '-'):>5} {m.get('lossCp', '-'):>6} "
+                      f"{m.get('evalCp', '-'):>7} {m.get('defense', '-'):<22} {m.get('pool', '-'):>5} {m.get('limit', '-'):>6} "
+                      f"{m.get('mistakeRate', '-'):>11} {m.get('maxLossCp', '-'):>7} "
+                      f"{m.get('cooldownLeft', '-') + '@' + m.get('cooldown', '-'):>8} {m.get('countedLossCp', '-'):>7}")
+            big = [num(m, "countedLossCp") or 0 for m in dm]
+            twice = sum(1 for i in range(1, len(big)) if big[i] >= 200 and big[i - 1] >= 200)
+            print(f"\n  moves losing 200+ cp: {sum(1 for x in big if x >= 200)}   two in a row: {twice}")
     else:
         print("  (no ev=move lines: is chessmen.ai-fallback.diagnostics on?)")
     for e in ev:
@@ -170,6 +189,17 @@ def summary(events, hours):
         for m in ms:
             cats[m.get("category", "-")] = cats.get(m.get("category", "-"), 0) + 1
         print("    kinds: " + ", ".join(f"{k} {100 * v / len(ms):.0f}%" for k, v in sorted(cats.items(), key=lambda kv: -kv[1])))
+
+    dm = [m for m in moves if "defense" in m]
+    if dm:
+        print("\nAdaptive defence (CI-1.3), moves with the defence asked:")
+        for prof in sorted({m.get("profile", "-") for m in dm}):
+            ps = [m for m in dm if m.get("profile", "-") == prof]
+            losing = [m for m in ps if (num(m, "evalCp") or 0) < -200]
+            big = [m for m in ps if (num(m, "countedLossCp") or 0) >= 200]
+            cool = [m for m in ps if fnum(m, "cooldown") > 0]
+            print(f"  {prof:<13} moves {len(ps):>5}   losing (< -2.00) {len(losing):>5}   lost 200+ cp {len(big):>4}   "
+                  f"in cooldown {len(cool):>4}   avg loss {stats([num(m, 'lossCp') for m in ps])}")
 
 
 def main():

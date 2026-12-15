@@ -108,19 +108,24 @@ final class ChessmenAiPlayer(
     val speed = game.clock.fold("rapid")(c => chessmenAi.speedOf(c.config))
     val movetime = searchMs.getOrElse(speed, 300)
     val clockBefore = game.clock.map(_.remainingTime(aiColor).millis.toInt)
+    val previous = Option(lastMoves.get(game.id))
     (for
       moves <- uciMemo.get(game)
       sign <- uciMemo.sign(game)
       std = ChessmenAiPlayer.standardCastling(moves, game.sans)
       found <- pool.search(ChessmenAiPlayer.position(game, moves), multiPv, movetime)
       ciStart = nowMillis
-      answer <- choose(game, level, speed, found, ChessmenAiPlayer.Context(std.lastOption, game.sans, Option(lastMoves.get(game.id))))
+      answer <- choose(game, level, speed, found, ChessmenAiPlayer.Context(std.lastOption, game.sans, previous))
     yield (sign, found, answer, nowMillis - ciStart))
       .flatMap: (sign, found, answer, ciMs) =>
         val waitMs = (answer.thinkingMs - (nowMillis - turnStart)).atLeast(0).atMost(120000)
         lastMoves.put(
           game.id,
-          ChessmenAiPlayer.Previous(answer.category, found.lines.find(_.uci == answer.move).flatMap(_.reply))
+          ChessmenAiPlayer.Previous(
+            answer.category,
+            found.lines.find(_.uci == answer.move).flatMap(_.reply),
+            (answer.countedLoss.toList ++ previous.fold(List.empty[Int])(_.losses)).take(6)
+          )
         )
         LilaFuture.delay(waitMs.millis):
           fuccess:
@@ -132,7 +137,7 @@ final class ChessmenAiPlayer(
                 s"tempo=${answer.tempo} flags=${answer.flags} move=${answer.move} rank=${answer.rank} " +
                 s"lossCp=${answer.lossCp} budgetMs=${answer.budgetMs} clockBeforeMs=${clockBefore.fold("-")(_.toString)} " +
                 s"thinkMs=${answer.thinkingMs} queueMs=${found.queueMs} searchMs=${found.searchMs} ciMs=$ciMs " +
-                s"waitMs=$waitMs elapsedMs=${nowMillis - turnStart} retries=${attempt - 1}"
+                s"waitMs=$waitMs elapsedMs=${nowMillis - turnStart} retries=${attempt - 1}" + answer.defenseLog
             if diagnostics then log.info(line) else log.debug(line)
       .recoverWith { case e: Exception =>
         val badInput = e.isInstanceOf[ChessmenEnginePool.BadInput]
@@ -161,7 +166,9 @@ final class ChessmenAiPlayer(
       flags: String,
       rank: String,
       lossCp: String,
-      budgetMs: String
+      budgetMs: String,
+      countedLoss: Option[Int], // CI-1.3: this move's loss as the next cooldown counts it
+      defenseLog: String // CI-1.3 diagnostics for the cmai line ("" when CI did not use the defence)
   )
 
   private def choose(
@@ -207,13 +214,21 @@ final class ChessmenAiPlayer(
         "timing" -> (Json.obj("timeControl" -> speed, "personality" -> chessmenAi.personalityOf(level)) ++
           clock.fold(Json.obj())(c => Json.obj("clock" -> c)) ++ ctx.timing),
         "diagnostics" -> true // the move's kind and rank for our log; never shown to the player
-      )
+      ) ++ (if chessmenAi.settings.defense then
+              Json.obj(
+                "selection" -> Json.obj(
+                  "defense" -> true,
+                  "recentLosses" -> ctx.previous.fold(List.empty[Int])(_.losses)
+                )
+              )
+            else Json.obj())
       post("action=select", body).flatMap:
         case (200, js) =>
           (js \ "move").asOpt[String] match
             case Some(m) if (js \ "requestId").asOpt[String].contains(s"${game.id}-${game.ply.value}") =>
               val d = js \ "diagnostics"
               val th = d \ "thinking"
+              val df = d \ "defense"
               def text(v: JsLookupResult): String =
                 v.toOption match
                   case Some(JsString(x)) => if x.isEmpty then "-" else x
@@ -229,7 +244,15 @@ final class ChessmenAiPlayer(
                   text(th \ "flags"),
                   text(d \ "rank"),
                   text(d \ "lossCp"),
-                  text(th \ "budgetMs")
+                  text(th \ "budgetMs"),
+                  (df \ "countedLossCp").asOpt[Int],
+                  if (df \ "asked").asOpt[Boolean].contains(true) then
+                    s" evalCp=${text(df \ "evalCp")} defense=${text(df \ "mode")} " +
+                      s"pool=${text(df \ "poolBefore")}>${text(df \ "poolAfter")} limit=${text(df \ "limit")} " +
+                      s"mistakeRate=${text(df \ "mistakeRate")} maxLossCp=${text(df \ "maxLossCp")} " +
+                      s"cooldownLeft=${text(df \ "cooldownLeft")} cooldown=${text(df \ "cooldownStrength")} " +
+                      s"countedLossCp=${text(df \ "countedLossCp")}"
+                  else ""
                 )
               )
             case _ => fufail(Exception(s"bad CI answer $js"))
@@ -272,7 +295,7 @@ final class ChessmenAiPlayer(
 object ChessmenAiPlayer:
 
   /* the AI's last move in a game: its kind (CI category) and the reply its line expected */
-  case class Previous(category: String, expectedReply: Option[String])
+  case class Previous(category: String, expectedReply: Option[String], losses: List[Int] = Nil)
 
   /* what CI needs to know about the game so far for the thinking rhythm */
   case class Context(lastMove: Option[String], sans: Seq[chess.format.pgn.SanStr], previous: Option[Previous]):

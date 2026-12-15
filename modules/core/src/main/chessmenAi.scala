@@ -37,6 +37,9 @@ object chessmenAi:
       notice: Boolean = false,
       // after the game, show a CI opponent as "AI Player · <strength>" instead of its alias (off: Chacha 2026-12-15)
       reveal: Boolean = false,
+      // CI-1.3 adaptive defence and mistake cooldown (TASK #011 phase 2.2): ask CI for it and send the AI's
+      // recent losses; off = CI-1.2 choice
+      defense: Boolean = false,
       // seconds [min, max] per speed; one deadline is drawn per search
       windows: Map[String, (Int, Int)] = Map(
         "bullet" -> (10, 20),
