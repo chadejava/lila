@@ -20,5 +20,6 @@
   "search:aiLevel": "Nivel de juego de la Inteligencia Artificial",
   "search:onlyAnalysed": "Solo partidas con un análisis con motor disponible",
   "search:humanOrComputer": "Si el rival del jugador era una persona o un Jugador de Inteligencia Artificial",
-  "study:onlyContributorsCanRequestAnalysis": "Solo los colaboradores del estudio pueden solicitar un análisis con motor."
+  "study:onlyContributorsCanRequestAnalysis": "Solo los colaboradores del estudio pueden solicitar un análisis con motor.",
+  "variant:standardTitle": "Reglas de ajedrez estándar"
 }

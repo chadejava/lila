@@ -20,5 +20,6 @@
   "search:aiLevel": "Niveau de jeu de l'IA",
   "search:onlyAnalysed": "Uniquement les parties pour lesquelles une analyse par moteur est disponible",
   "search:humanOrComputer": "Si l'adversaire du joueur était une personne ou un Joueur IA",
-  "study:onlyContributorsCanRequestAnalysis": "Seuls les contributeurs de l'étude peuvent demander une analyse par moteur."
+  "study:onlyContributorsCanRequestAnalysis": "Seuls les contributeurs de l'étude peuvent demander une analyse par moteur.",
+  "variant:standardTitle": "Règles standard des échecs"
 }

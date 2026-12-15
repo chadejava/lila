@@ -20,5 +20,6 @@
   "search:aiLevel": "KI-Spielstufe",
   "search:onlyAnalysed": "Nur Partien, für die eine Engine-Analyse verfügbar ist",
   "search:humanOrComputer": "Ob der Gegner des Spielers ein Mensch oder ein KI-Spieler war",
-  "study:onlyContributorsCanRequestAnalysis": "Nur die Mitwirkenden der Studie können eine Engine-Analyse anfordern."
+  "study:onlyContributorsCanRequestAnalysis": "Nur die Mitwirkenden der Studie können eine Engine-Analyse anfordern.",
+  "variant:standardTitle": "Standardschachregeln"
 }

@@ -20,5 +20,6 @@
   "search:aiLevel": "AI Playing Level",
   "search:onlyAnalysed": "Only games where an engine analysis is available",
   "search:humanOrComputer": "Whether the player's opponent was a person or an AI Player",
-  "study:onlyContributorsCanRequestAnalysis": "Only the study contributors can request an engine analysis."
+  "study:onlyContributorsCanRequestAnalysis": "Only the study contributors can request an engine analysis.",
+  "variant:standardTitle": "Standard rules of chess"
 }

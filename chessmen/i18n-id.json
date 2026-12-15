@@ -20,5 +20,6 @@
   "search:aiLevel": "Tingkat Permainan Kecerdasan Buatan",
   "search:onlyAnalysed": "Hanya permainan yang memiliki analisis mesin catur",
   "search:humanOrComputer": "Apakah lawan pemain adalah manusia atau Pemain Kecerdasan Buatan",
-  "study:onlyContributorsCanRequestAnalysis": "Hanya kontributor studi yang dapat meminta analisis mesin catur."
+  "study:onlyContributorsCanRequestAnalysis": "Hanya kontributor studi yang dapat meminta analisis mesin catur.",
+  "variant:standardTitle": "Aturan catur standar"
 }
