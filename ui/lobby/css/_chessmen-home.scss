@@ -728,51 +728,38 @@
   }
 }
 
-/* ---------- our philosophy ---------- */
+/* ---------- our philosophy (bigger, without the motto line: Chacha 2026-12-15) ---------- */
 
 .cm-philosophy {
-  padding: 32px 24px 24px;
+  padding: 48px 32px 44px;
   background: $c-bg-page;
   border: 1px solid $c-border;
   border-radius: var(--cm-radius-lg);
   text-align: center;
 
   @media (max-width: at-most($x-small)) {
-    padding: 24px 16px 16px;
+    padding: 32px 16px 28px;
   }
 
   .cm-eyebrow {
-    margin: 0 0 16px;
+    margin: 0 0 20px;
+    font-size: 15px;
   }
 
   // the white sentence is the main message, the green one supports it (Chacha 2026-12-12)
   &__lead {
-    margin: 0 0 16px;
-    font-size: clamp(22px, 3vw, 30px);
+    margin: 0 0 20px;
+    font-size: clamp(26px, 3.6vw, 38px);
     font-weight: 600;
     line-height: 1.3;
   }
 
   &__accent {
-    margin: 0 0 24px;
-    font-size: 20px;
+    margin: 0;
+    font-size: clamp(20px, 2.4vw, 26px);
     font-weight: 600;
     line-height: 1.4;
     color: var(--cm-highlight);
-  }
-
-  &__mottos {
-    padding-top: 20px;
-    border-top: 1px solid $c-border;
-    color: $c-font-dim;
-
-    p {
-      margin: 0 0 12px;
-    }
-
-    p:last-child {
-      margin: 0;
-    }
   }
 }
 

@@ -687,8 +687,7 @@ object ChessmenUi:
       h2(id := "cm-philosophy-title", cls := "cm-eyebrow")(t("philosophy.title")),
       // Chacha 2026-12-12
       p(cls := "cm-philosophy__lead")(t("philosophy.lead")),
-      p(cls := "cm-philosophy__accent")(t("philosophy.accent")),
-      div(cls := "cm-philosophy__mottos")(p(t("philosophy.motto")))
+      p(cls := "cm-philosophy__accent")(t("philosophy.accent"))
     )
 
   // must match the anonymous playground (lila.core.chessmen, docs/PRIVACY_PLAN.md)
