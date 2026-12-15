@@ -3,6 +3,7 @@ import * as poolRangeStorage from 'lib/poolRangeStorage';
 import { pubsub } from 'lib/pubsub';
 import { colors } from 'lib/setup/color';
 import { wsPingInterval } from 'lib/socket';
+import { cmTrack, cmWaitBucket } from 'lib/chessmenAnalytics';
 import { storage, type LichessStorage } from 'lib/storage';
 
 import Filter from './filter';
@@ -303,6 +304,25 @@ export default class LobbyController {
   pendingPool?: { id: string; sent: boolean };
   private stopOnCreate?: { reason: string; then?: () => void };
 
+  // chessmen analytics (TASK #015 phase 1B): one started and one ending (cancelled or completed) per search
+  private cmSearch?: { tc: string; since: number; entry: string };
+  private cmEntry = 'play_home';
+  private cmStart = (tc: string) => {
+    this.cmSearch = { tc, since: Date.now(), entry: this.cmEntry };
+    this.cmEntry = 'play_home';
+    cmTrack('matchmaking_started', { time_control: tc, entry_point: this.cmSearch.entry });
+  };
+  cmEnd = (event: 'matchmaking_cancelled' | 'matchmaking_completed') => {
+    const s = this.cmSearch;
+    if (!s) return;
+    this.cmSearch = undefined;
+    cmTrack(event, {
+      time_control: s.tc,
+      entry_point: s.entry,
+      waiting_time_bucket: cmWaitBucket((Date.now() - s.since) / 1000),
+    });
+  };
+
   stopSearch = (reason: string, then?: () => void) => {
     if (this.cancelling) return;
     const own = this.ownHook();
@@ -313,6 +333,7 @@ export default class LobbyController {
         this.stopOnCreate = { reason, then };
       } else {
         this.pendingPool = undefined;
+        this.cmEnd('matchmaking_cancelled');
         then?.();
       }
       this.redraw();
@@ -346,12 +367,14 @@ export default class LobbyController {
       // too late to cancel: the game exists. Open it (guests get its address; members get the usual
       // redirect, and the page reloads if that was lost with the connection).
       this.cancelling.paired = true;
+      this.cmEnd('matchmaking_completed');
       if (d.url) location.href = d.url;
       else setTimeout(() => site.reload(), 8000);
     } else {
       const then = this.cancelling.then;
       this.cancelling = undefined;
       this.waitSince = undefined;
+      this.cmEnd('matchmaking_cancelled');
       then?.();
     }
     this.redraw();
@@ -374,6 +397,7 @@ export default class LobbyController {
     if (now - this.lastPresetClick < 700 || this.cancelling) return;
     this.lastPresetClick = now;
     this.waitNote = undefined;
+    cmTrack('time_control_selected', { time_control: id, entry_point: 'play_home' });
     const current = this.poolMember?.id ?? this.ownHook()?.clock ?? this.pendingPool?.id;
     if (current === id) this.stopSearch('cancel');
     else if (current) this.stopSearch('switch', () => this.clickPool(id));
@@ -385,6 +409,7 @@ export default class LobbyController {
 
   clickPool = (id: string) => {
     if (!this.me) {
+      this.cmStart(id);
       this.pendingPool = { id, sent: true };
       xhr
         .anonPoolSeek(this.pools.find(p => p.id === id)!, this.aiAllowed())
@@ -404,6 +429,7 @@ export default class LobbyController {
           this.pendingPool = undefined;
           this.stopOnCreate = undefined;
           this.cancelling = undefined;
+          this.cmSearch = undefined; // the search never started
           this.redraw();
         });
       this.setTab('real_time');
@@ -415,6 +441,7 @@ export default class LobbyController {
   enterPool = (member: PoolMember) => {
     poolRangeStorage.set(this.me?.username, member.id, member.range);
     this.setTab('pools');
+    this.cmStart(member.id);
     this.poolMember = { ...member, ai: this.aiAllowed() };
     this.poolIn();
     site.mousetrap.bind(
@@ -433,6 +460,7 @@ export default class LobbyController {
     if (!this.poolMember) return;
     this.socket.poolOut(this.poolMember);
     this.poolMember = undefined;
+    this.cmEnd('matchmaking_cancelled'); // nothing when the search just ended in a game (already completed)
   };
 
   poolIn = () => {
@@ -468,6 +496,7 @@ export default class LobbyController {
   }
 
   setRedirecting = () => {
+    this.cmEnd('matchmaking_completed');
     this.redirecting = true;
     setTimeout(() => {
       this.redirecting = false;
@@ -496,6 +525,7 @@ export default class LobbyController {
   private readonly joinPoolFromLocationHash = () => {
     if (location.hash.startsWith('#pool/')) {
       this.revealWait = true;
+      this.cmEntry = 'web_home'; // the search was started on the chess.men site
       const regex = /^#pool\/(\d+\+\d+)(?:\/(.+))?$/;
       const match = regex.exec(location.hash);
       // chessmen: #pool/10+5/people = People only, #pool/10+5/mixed = person or AI Player: the choice made on

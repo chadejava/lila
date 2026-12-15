@@ -234,5 +234,13 @@
   "mygames.newer": "Parties plus récentes",
   "mygames.older": "Parties plus anciennes",
   "game.you": "vous",
-  "mygames.you": "Vous"
+  "mygames.you": "Vous",
+  "analytics.title": "Mesure d'audience",
+  "analytics.banner": "Pouvons-nous utiliser Google Analytics pour savoir comment les visiteurs trouvent et utilisent chess.men ? Cela nous aide à améliorer le site. Nous n'envoyons jamais votre compte, vos parties, vos classements ni vos adversaires. Vous pouvez changer d'avis à tout moment.",
+  "analytics.allow": "Autoriser",
+  "analytics.decline": "Non merci",
+  "analytics.privacy": "Confidentialité",
+  "analytics.settings": "Paramètres de mesure d'audience",
+  "analytics.stateOn": "La mesure d'audience est activée.",
+  "analytics.stateOff": "La mesure d'audience est désactivée."
 }

@@ -1398,3 +1398,87 @@ main.page-menu .page-menu__content h2 {
   font-weight: normal;
   opacity: 0.75;
 }
+
+/* chessmen: analytics consent banner and the debug panel (TASK #015 phase 1B, chessmen-analytics.js).
+   The same rules on both sites (lila ui/lib/css/chessmen/_layout.scss and the chess.men site css/site.css). */
+.cm-consent {
+  position: fixed;
+  z-index: 1000;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 18px;
+  background: var(--cm-card);
+  color: var(--cm-text);
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius, 10px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.cm-consent__text {
+  margin: 0 0 12px;
+}
+.cm-consent__text a {
+  color: var(--cm-highlight);
+}
+.cm-consent__state {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+.cm-consent__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cm-consent__buttons button {
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: var(--cm-radius-sm, 8px);
+  border: 1px solid var(--cm-border);
+  background: var(--cm-surface);
+  color: var(--cm-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cm-consent__buttons .cm-consent__allow {
+  background: var(--cm-accent-fill);
+  border-color: var(--cm-accent-fill);
+  color: #fff;
+}
+.cm-consent__buttons button:focus-visible {
+  outline: 2px solid var(--cm-highlight);
+  outline-offset: 2px;
+}
+.cm-analytics-panel {
+  position: fixed;
+  z-index: 999;
+  left: 8px;
+  top: 72px;
+  max-width: min(720px, calc(100vw - 16px));
+  max-height: 60vh;
+  overflow: auto;
+  padding: 6px 10px;
+  background: rgba(16, 24, 32, 0.94);
+  color: #e2e8f0;
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+  font: 12px/1.4 ui-monospace, Consolas, monospace;
+}
+.cm-analytics-panel summary {
+  cursor: pointer;
+  color: #fbbf24;
+}
+.cm-analytics-panel pre {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.cm-analytics-panel button {
+  margin-top: 6px;
+  font: inherit;
+}

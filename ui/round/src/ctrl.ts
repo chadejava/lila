@@ -28,6 +28,7 @@ import { storage, once, storedBooleanProp, type LichessBooleanStorage } from 'li
 import type { NodeCrazy } from 'lib/tree/types';
 import type { QuestionOpts } from 'lib/types';
 import { toggleZenMode } from 'lib/view/zen';
+import { cmTrack, cmMovesBucket, cmOnceKey } from 'lib/chessmenAnalytics';
 import * as wakeLock from 'lib/wakeLock';
 
 import * as atomic from './atomic';
@@ -157,7 +158,18 @@ export default class RoundController implements MoveRootCtrl {
     pubsub.on('zen', toggleZenMode);
 
     if (!this.opts.noab && this.isPlaying()) ab.init(this);
+
+    // chessmen analytics (TASK #015 phase 1B): a player's own game, once per game in this tab
+    if (!this.data.player.spectator && game.playable(this.data))
+      cmTrack('game_started', this.cmParams(), { once: cmOnceKey(this.data.game.id) });
   }
+
+  // chessmen analytics: the time control as "5+3" (only whole minutes), never the game or the players
+  cmParams = (): Record<string, string> => {
+    const c = this.data.clock;
+    const tc = c && c.initial % 60 === 0 ? `${c.initial / 60}+${c.increment}` : undefined;
+    return tc ? { time_control: tc, entry_point: 'game_page' } : { entry_point: 'game_page' };
+  };
 
   private readonly showExpiration = () => {
     if (!this.data.expiration) return;
@@ -606,6 +618,12 @@ export default class RoundController implements MoveRootCtrl {
       else site.sound.play(key);
     }
     this.onTimeTrouble(false);
+    if (!d.player.spectator)
+      cmTrack(
+        'game_completed',
+        { ...this.cmParams(), game_duration_bucket: cmMovesBucket(Math.ceil(d.game.turns / 2)) },
+        { once: cmOnceKey(d.game.id) },
+      );
     endGameView();
     if (d.crazyhouse) crazyEndHook();
     this.clearJust();
@@ -843,6 +861,7 @@ export default class RoundController implements MoveRootCtrl {
       if (this.data.game.rematch) location.href = gameRoute(this.data.game.rematch, this.data.opponent.color);
       if (!game.rematchable(this.data)) return false;
       if (!this.data.opponent.offeringRematch) this.data.player.offeringRematch = true;
+      cmTrack('rematch_requested', this.cmParams());
       this.socket.send('rematch-yes');
     } else {
       if (!this.data.opponent.offeringRematch) return false;

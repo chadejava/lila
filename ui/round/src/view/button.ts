@@ -16,6 +16,7 @@ import {
   dataIcon,
 } from 'lib/view';
 
+import { cmTrack } from 'lib/chessmenAnalytics';
 import type RoundController from '../ctrl';
 import type { EventsWithoutPayload, RoundData } from '../interfaces';
 
@@ -280,6 +281,7 @@ export function followUp(ctrl: RoundController): VNode {
         'button.fbt.new-opponent',
         {
           hook: bind('click', () => {
+            cmTrack('new_opponent_requested', ctrl.cmParams());
             if (d.game.source === 'local') d.local?.newOpponent();
             else if (d.game.source === 'pool') location.href = poolUrl(d.clock!, d.opponent.user);
             else location.href = '/?hook_like=' + d.game.id;

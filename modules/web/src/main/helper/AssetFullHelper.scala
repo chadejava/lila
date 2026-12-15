@@ -51,8 +51,17 @@ trait AssetFullHelper:
     // ws csp also allows wss
     val sockets = webSocketConfig.csps.get().value.map(x => s"ws://$x")
     val localDev = secure.not.so(List("http://127.0.0.1:3000", "http://localhost:8666"))
-    lila.web.ContentSecurityPolicy.page:
+    val csp = lila.web.ContentSecurityPolicy.page:
       sockets ::: analyseEndpoints.explorer :: analyseEndpoints.tablebase :: localDev
+    // chessmen: Google Analytics only when it really collects (production, after the visitor's consent the page
+    // script loads gtag.js); debug and off allow nothing from Google, so nothing can be sent by mistake
+    if lila.web.ChessmenAnalytics.collects then
+      csp.copy(
+        scriptSrc = "https://www.googletagmanager.com" :: csp.scriptSrc,
+        connectSrc = "https://*.google-analytics.com" :: "https://*.analytics.google.com" ::
+          "https://www.googletagmanager.com" :: csp.connectSrc
+      )
+    else csp
 
   def defaultCsp(using nonce: Optionce)(using Context): ContentSecurityPolicy =
     nonce.foldLeft(basicCsp)(_.withNonce(_))

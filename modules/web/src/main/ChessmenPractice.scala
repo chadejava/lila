@@ -41,6 +41,9 @@ object ChessmenPractice:
       // chessmen: "Survive this losing position" (2026-12-14): the longest survival with perfect defence
       survivalMax: Option[Int] = None
   ):
+    // chessmen analytics (TASK #015): win, draw, save or survival; the topic key only when it is a plain slug
+    def analyticsType: String = if survivalMax.isDefined then "survival" else goalKey
+    def analyticsTopic: Option[String] = topicKey.map(_.toLowerCase).filter(_.matches("[a-z0-9_-]{1,32}"))
     def color: chess.Color = chess.Color.fromWhite(fen.value.split(' ').lift(1).forall(_ != "b"))
     def name(using Translate): String =
       val key = topicKey.fold(s"builtin.$id")(k => s"topic.$k")

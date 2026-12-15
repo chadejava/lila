@@ -166,10 +166,11 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
             env.user.repo
               .byId(name.id)
               .flatMap:
-                case Some(user) => fuccess(user.some)
-                case None => env.user.repo.createWithoutEmail(name, lang)
+                case Some(user) => fuccess(user.some -> false)
+                // chessmen: a new account is marked for the analytics event sign_up_completed (TASK #015)
+                case None => env.user.repo.createWithoutEmail(name, lang).map(_ -> true)
               .flatMap:
-                case Some(user) if user.enabled.yes =>
+                case (Some(user), isNew) if user.enabled.yes =>
                   // chessmen: linked sign-in, once through the chess.men site (its hand-over, then its
                   // /auth/to-play brings the player back here), so the player is signed in there too
                   val home =
@@ -178,6 +179,7 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
                     else routes.Lobby.home.url
                   authenticateUser(user, IsPwned.No, remember = true, Redirect(home).some)
                     .map(_.discardingCookies(done))
+                    .map(lila.web.ChessmenAnalytics.markSignUp(isNew, ctx.req.host))
                 case _ => back("provider")
       case _ => back("provider")
 
@@ -198,11 +200,12 @@ final class Auth(env: Env, accountC: => Account) extends LilaController(env):
             env.user.repo
               .byId(name.id)
               .flatMap:
-                case Some(user) => fuccess(user.some)
-                case None => env.user.repo.createWithoutEmail(name, none)
+                case Some(user) => fuccess(user.some -> false)
+                case None => env.user.repo.createWithoutEmail(name, none).map(_ -> true)
               .flatMap:
-                case Some(user) if user.enabled.yes =>
+                case (Some(user), isNew) if user.enabled.yes =>
                   authenticateUser(user, IsPwned.No, remember = true, Redirect(next).some)
+                    .map(lila.web.ChessmenAnalytics.markSignUp(isNew, ctx.req.host))
                 case _ => Redirect(next)
       case _ => Redirect(next)
 

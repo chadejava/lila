@@ -254,5 +254,13 @@
   "mygames.newer": "Newer games",
   "mygames.older": "Older games",
   "game.you": "you",
-  "mygames.you": "You"
+  "mygames.you": "You",
+  "analytics.title": "Analytics",
+  "analytics.banner": "May we use Google Analytics to learn how visitors find and use chess.men? It helps us improve the site. We never send your account, games, ratings or opponents. You can change this at any time.",
+  "analytics.allow": "Allow",
+  "analytics.decline": "No thanks",
+  "analytics.privacy": "Privacy",
+  "analytics.settings": "Analytics settings",
+  "analytics.stateOn": "Analytics is on.",
+  "analytics.stateOff": "Analytics is off."
 }

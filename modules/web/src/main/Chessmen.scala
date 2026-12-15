@@ -135,6 +135,8 @@ object Chessmen:
       case Some(secret) => lila.core.chessmen.setAliasSecret(secret)
       case None => lila.log("chessmen").warn("No chessmen.alias-secret: player aliases change at restart")
     loadEnvironment(config)
+    // privacy-conscious analytics (TASK #015 phase 1B): off by default, debug on dev, never collects outside prod
+    ChessmenAnalytics.load(config)
     aiOn = config.getOptional[Boolean]("chessmen.ai-opponent").getOrElse(false)
     aiPlayOn = config.getOptional[Boolean]("chessmen.ai-play").getOrElse(false)
     // "under development" placeholders on the home page (position difficulty, AI strength, play with AI):

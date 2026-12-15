@@ -98,7 +98,11 @@ object ChessmenUi:
           a(href := "/privacy")(trans.site.privacy()),
           a(href := "/terms-of-service")(trans.site.termsOfService()),
           a(href := "/source")(trans.site.sourceCode()),
-          a(href := "/support")(t("footer.support"))
+          a(href := "/support")(t("footer.support")),
+          // chessmen: change or withdraw the analytics consent (TASK #015 phase 1B)
+          lila.web.ChessmenAnalytics.active.option(
+            a(href := "#", attr("data-cm-consent-settings") := "")(t("analytics.settings"))
+          )
         )
         // chessmen: no licence line (Chacha 2026-12-15); the AGPL source stays linked as Source Code above
       )
@@ -191,7 +195,12 @@ object ChessmenUi:
           div(cls := "cm-login__buttons")(
             providers.map: (key, name) =>
               if available then
-                a(cls := s"cm-login__provider cm-login__provider--$key", href := s"/auth/chessmen/start?provider=$key")(
+                a(
+                  cls                           := s"cm-login__provider cm-login__provider--$key",
+                  href                          := s"/auth/chessmen/start?provider=$key",
+                  attr("data-cm-event")  := "sign_up_started", // chessmen: analytics (docs/ANALYTICS.md)
+                  attr("data-cm-params") := """{"site_section":"account"}"""
+                )(
                   providerLogo(key),
                   span(t("login.continueWith", name))
                 )
@@ -299,7 +308,13 @@ object ChessmenUi:
           )("60s")
       ),
       div(cls := "cm-flagship__main")(
-        a(cls := "cm-flagship__board", href := pos.playUrl, aria.label := t("practice.playAria", pos.name))(
+        a(
+          cls := "cm-flagship__board",
+          href := pos.playUrl,
+          aria.label := t("practice.playAria", pos.name),
+          attr("data-cm-event") := "featured_position_selected",
+          attr("data-cm-params") := """{"practice_type":"win","entry_point":"home"}"""
+        )(
           chessgroundMini(pos.board, pos.color)(div)
         ),
         div(cls := "cm-flagship__body")(
@@ -320,7 +335,13 @@ object ChessmenUi:
               )
             )
           ),
-          a(cls := "button cm-button-lg cm-flagship__play", href := pos.playUrl)(icon("play"), t("practice.play")),
+          a(
+            cls := "button cm-button-lg cm-flagship__play",
+            href := pos.playUrl,
+            // chessmen: analytics (TASK #015 phase 1B, chessmen-analytics.js reads data-cm-event on click)
+            attr("data-cm-event") := "featured_position_selected",
+            attr("data-cm-params") := """{"practice_type":"win","entry_point":"home"}"""
+          )(icon("play"), t("practice.play")),
           ul(cls := "cm-flagship__more")(
             li(a(href := "/position/next?goal=save")(icon("life-buoy"), t("practice.surviveShort"))),
             li(a(href := "/position/next?goal=draw")(icon("scale"), t("practice.holdShort")))
@@ -397,6 +418,10 @@ object ChessmenUi:
           Json.obj(
             "position" -> apiPosition,
             "moveUrl" -> "/position/move",
+            // chessmen analytics (TASK #015): the exercise's kind and topic key, nothing about the position
+            "analytics" -> Json
+              .obj("practice_type" -> pos.analyticsType)
+              .add("practice_topic" -> pos.analyticsTopic),
             "text" -> lila.web.ChessmenText.forJs(
               "practice.yourMove",
               "practice.progress",
@@ -451,7 +476,12 @@ object ChessmenUi:
             ),
             div(cls := "cm-practice-page__actions")(
               button(cls := "button button-metal cm-practice-restart", tpe := "button")(t("practice.restart")),
-              a(cls := "button cm-practice-next", href := s"/position/next?goal=${pos.goalKey}&exclude=${~pos.apiId}")(
+              a(
+                cls := "button cm-practice-next",
+                href := s"/position/next?goal=${pos.goalKey}&exclude=${~pos.apiId}",
+                attr("data-cm-event") := "practice_next_selected",
+                attr("data-cm-params") := s"""{"practice_type":"${pos.analyticsType}","entry_point":"practice_page"}"""
+              )(
                 t("practice.next")
               )
             ),

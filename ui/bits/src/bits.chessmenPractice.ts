@@ -22,6 +22,7 @@ import { makeSan } from 'chessops/san';
 import { makeSquare } from 'chessops/util';
 
 import type { Step } from 'lib/ceval';
+import { cmTrack } from 'lib/chessmenAnalytics';
 import * as xhr from 'lib/xhr';
 
 import { browserEngine, choosePromotion } from './chessmenBoard';
@@ -46,6 +47,7 @@ interface PracticeOpts {
   position: PracticePosition;
   moveUrl: string;
   text?: Record<string, string>; // chessmen: our texts in the visitor's language (ChessmenUi.practicePage)
+  analytics?: Record<string, string>; // chessmen: practice_type, practice_topic (TASK #015)
 }
 
 interface MoveAnswer {
@@ -122,8 +124,31 @@ export function initModule(opts: PracticeOpts): void {
     drawable: { enabled: true },
   });
 
+  // ---------- analytics (TASK #015 phase 1B): started, completed, retried; once per attempt ----------
+  let cmStarted = false;
+  let cmDone = false;
+  const cmBase = () => ({ ...(opts.analytics || {}), entry_point: 'practice_page' });
+  const cmOutcome = (code?: string | null): string =>
+    !code
+      ? 'other'
+      : code.startsWith('win')
+        ? 'win'
+        : code === 'loss' || code === 'held' || code === 'draw'
+          ? code
+          : 'other';
+  const cmCompleted = (outcome: string) => {
+    if (cmDone || !cmStarted) return;
+    cmDone = true;
+    cmTrack('practice_completed', { ...cmBase(), practice_outcome: outcome });
+  };
+
   reset();
-  root.querySelector('.cm-practice-restart')!.addEventListener('click', () => !busy && reset());
+  root.querySelector('.cm-practice-restart')!.addEventListener('click', () => {
+    if (busy) return;
+    if (cmStarted) cmTrack('practice_retried', cmBase());
+    reset();
+  });
+
 
   function reset() {
     pos = Chess.fromSetup(parseFen(opts.position.fen).unwrap()).unwrap();
@@ -132,6 +157,8 @@ export function initModule(opts: PracticeOpts): void {
     steps = [{ ply: (pos.fullmoves - 1) * 2 + (pos.turn === 'white' ? 0 : 1), fen: makeFen(pos.toSetup()) }];
     keys = [positionKey()];
     finished = false;
+    cmStarted = false;
+    cmDone = false;
     showResult();
     renderMoves();
     sync();
@@ -173,6 +200,10 @@ export function initModule(opts: PracticeOpts): void {
     // promotion: the player always chooses (a queen can stalemate; a rook or knight may be the win)
     const promo = promotes ? await choosePromotion(boardEl, player, dest, txt) : '';
     if (promo === undefined) return sync(); // cancelled: the pawn goes back
+    if (!cmStarted) {
+      cmStarted = true;
+      cmTrack('practice_started', cmBase());
+    }
     await send(orig + dest + promo);
   }
 
@@ -225,6 +256,7 @@ export function initModule(opts: PracticeOpts): void {
     finished = !!answer.finished;
     renderMoves();
     sync(lastMove);
+    if (finished && !answer.survival) cmCompleted(cmOutcome(answer.outcome));
     if (finished && answer.survival) return finishSurvival(answer);
     status(
       finished
@@ -238,6 +270,7 @@ export function initModule(opts: PracticeOpts): void {
   // ---------- Survival: the result at the end ----------
 
   function finishSurvival(answer: MoveAnswer) {
+    cmCompleted(answer.outcome === 'survived' ? 'survived' : 'escaped');
     const s = answer.survival!;
     const fill = (key: string, fallback: string, ...args: (string | number)[]) =>
       args.reduce<string>((t, a, i) => t.replace(`{${i}}`, String(a)), txt(key, fallback));
@@ -306,6 +339,7 @@ export function initModule(opts: PracticeOpts): void {
 
   function finish(outcome: string, lastMove?: [Key, Key]) {
     finished = true;
+    cmCompleted(cmOutcome(outcome));
     renderMoves();
     sync(lastMove);
     status(outcomeText(outcome, txt('practice.over', 'The game is over.')));

@@ -3,6 +3,8 @@
 // (hash first, then the last tab the visitor chose, else Practice). This adds clicks and arrow keys,
 // and remembers a deliberate choice. On wide screens both panels show side by side and the tabs are hidden.
 
+import { cmTrack } from 'lib/chessmenAnalytics';
+
 const storeKey = 'cm-home-tab';
 
 export function startHomeTabs(): void {
@@ -19,6 +21,8 @@ export function startHomeTabs(): void {
       t.tabIndex = on ? 0 : -1;
     });
     if (focus) tab.focus();
+    // a deliberate choice (click, arrow keys): analytics (TASK #015 phase 1B)
+    if (remember) cmTrack('home_tab_selected', { site_section: name, entry_point: 'play_home' });
     if (remember)
       try {
         localStorage.setItem(storeKey, name);

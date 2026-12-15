@@ -175,6 +175,27 @@ object page:
             lila.web.ui.ChessmenUi.footer(siteName)
           ,
           bottomHtml,
+          // chessmen: analytics settings and script (TASK #015 phase 1B); nothing at all when off
+          lila.web.ChessmenAnalytics.active.option:
+            frag(
+              script(tpe := "application/json", id := "cm-analytics-config"):
+                raw:
+                  safeStringify(
+                    lila.web.ChessmenAnalytics.config(
+                      member = ctx.isAuth,
+                      lang = ctx.lang.language,
+                      exclude =
+                        if ctx.impersonatedBy.isDefined then "impersonation".some
+                        else if ctx.userId.exists(u => lila.web.ChessmenAnalytics.isSynthetic(u.value)) then
+                          "synthetic".some
+                        else none,
+                      text = lila.web.ChessmenText.forJs("analytics.")
+                    )
+                  ).value
+              ,
+              iifeModule("javascripts/chessmen-analytics.js")
+            )
+          ,
           ctx.nonce.map(inlineJs(_, allModules)),
           modulesInit(allModules, ctx.nonce),
           p.pageModule.map(mod => frag(jsonScript(mod.data)))
