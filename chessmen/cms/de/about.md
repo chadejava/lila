@@ -26,6 +26,8 @@ Unser Ziel ist es, bestehende Wertungen vertraulich zu nutzen, um Spieler vergle
 
 Wird nicht schnell ein Gegner ähnlicher Spielstärke gefunden, können Sie stattdessen mit einem KI-Spieler ähnlicher Spielstärke gepaart werden, damit Sie nie lange auf eine Partie warten.
 
+Verlässt Ihr Gegner eine Partie und kommt nicht zurück, wird die Partie nach den normalen Regeln gewertet und Sie können dieselbe Stellung gegen einen KI-Spieler weiterspielen, damit Ihre Partie nicht verloren ist.
+
 Sie können auch jemanden direkt herausfordern, indem Sie einen Partie-Link teilen, oder mit menschenähnlicher Künstlicher Intelligenz üben.
 
 ## Lernen, üben, besser werden

@@ -86,6 +86,7 @@ final class Env(
   private val tourApi = lila.core.data.CircularDep(() => tourApiCircularDep)
 
   private lazy val proxyDependencies = wire[GameProxy.Dependencies]
+  private lazy val chessmenSubstitution = wire[ChessmenSubstitution] // chessmen: TASK #020
   private lazy val roundDependencies = wire[RoundAsyncActor.Dependencies]
 
   lazy val roundSocket: RoundSocket = wire[RoundSocket]

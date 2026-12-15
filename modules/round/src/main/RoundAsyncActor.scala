@@ -29,6 +29,9 @@ final private class RoundAsyncActor(
 
   private var mightBeSimul = true // until proven otherwise
 
+  // chessmen: an AI Player substitution has been asked for this game (TASK #020)
+  private var substituting = false
+
   final private class Player(color: Color):
 
     private var offlineSince: Option[Long] = nowMillis.some
@@ -42,6 +45,9 @@ final private class RoundAsyncActor(
     var goneWeight = 1f
 
     def isOnline = offlineSince.isEmpty || botConnected
+
+    // chessmen: how long the player has been offline (TASK #020)
+    def offlineMillis: Option[Long] = (!botConnected).so(offlineSince.map(nowMillis - _))
 
     def setOnline(on: Boolean): Unit =
       proxy.withGameOptionSync: g =>
@@ -368,7 +374,13 @@ final private class RoundAsyncActor(
         g.forceResignableNow.so(fuccess:
           Color.all.foreach: c =>
             if !players(c).isOnline && players(!c).isOnline then
-              players(c).showMillisToGone.foreach {
+              // chessmen: AI Player substitution (TASK #020): while it is possible, no "opponent left"
+              // countdown; after the grace period the game ends and the remaining player continues vs an AI
+              if substitution.eligible(g, c) then
+                if !substituting && players(c).offlineMillis.exists(_ >= substitution.graceMillis(g)) then
+                  substituting = true
+                  this ! ChessmenSubstitute(c)
+              else players(c).showMillisToGone.foreach {
                 _.so: millis =>
                   val pov = g.pov(c)
                   if millis <= 0 then
@@ -380,6 +392,21 @@ final private class RoundAsyncActor(
                     publishBoardBotGone(pov, millis.some)
               })
       } | funit
+
+    // chessmen: the takeover itself (TASK #020): checked again, then one atomic step in this actor
+    case ChessmenSubstitute(gone) =>
+      handle: game =>
+        val still =
+          substitution.eligible(game, gone) && !players(gone).isOnline && players(!gone).isOnline &&
+            players(gone).offlineMillis.exists(_ >= substitution.graceMillis(game))
+        if !still then
+          substituting = false
+          fuccess(Nil)
+        else
+          for
+            ended <- finisher.rageQuit(game, Some(!gone).ifFalse(RoundGame.cannotLose(game.pov(gone))))
+            next <- substitution.continuation(game, gone)
+          yield ended ++ substitution.redirect(next, !gone)
 
     case Stop => for _ <- proxy.terminate() yield socketSend.exec(RP.Out.stop(roomId))
 
@@ -464,6 +491,7 @@ object RoundAsyncActor:
   case class HasUserId(userId: UserId, promise: Promise[Boolean])
   case class SetGameInfo(game: Game, goneWeights: ByColor[Float])
   case object Tick
+  case class ChessmenSubstitute(gone: Color) // chessmen: TASK #020
   case object Stop
   case object WsBoot
   case class LilaStop(promise: Promise[Unit])
@@ -482,5 +510,6 @@ object RoundAsyncActor:
       val drawer: Drawer,
       val forecastApi: ForecastApi,
       val simulApi: lila.core.data.CircularDep[lila.core.simul.SimulApi],
-      val jsonView: JsonView
+      val jsonView: JsonView,
+      val substitution: ChessmenSubstitution // chessmen: TASK #020
   )

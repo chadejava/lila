@@ -172,7 +172,7 @@
   "play.timeControls": "Kontrol waktu",
   "play.looking": "Mencari kawan ({0})…",
   "play.cancel": "Batal",
-  "play.mixed.note": "Lawan Anda bisa manusia atau Pemain AI. Anda akan tahu setelah permainan selesai.",
+  "play.mixed.note": "Lawan Anda bisa manusia atau Pemain AI. Anda akan tahu setelah permainan selesai. Jika manusia meninggalkan permainan, Pemain AI dapat melanjutkannya.",
   "play.mixed.peopleOnly": "Hanya manusia",
   "play.wait.finding": "Mencari kawan…",
   "play.wait.still": "Masih mencari kawan…",

@@ -1,0 +1,76 @@
+package lila.round
+
+import chess.{ ByColor, Color, Rated }
+
+import lila.core.chessmenAi as cai
+import lila.core.game.{ GameRepo, IdGenerator }
+import lila.game.{ AnonCookie, Event }
+
+/* chessmen: AI Player substitution (TASK #020 phase 1, lila-fork/docs/reports/TASK_020_AI_SUBSTITUTION_INVESTIGATION.md).
+ *
+ * When a player of a Quick Pairing game stays offline longer than the grace period of the speed, the round
+ * actor ends the game exactly as "Claim victory" does (Finisher.rageQuit: Timeout, the remaining player wins,
+ * playban RageQuit, ratings as usual), then the remaining player is sent to a linked casual continuation:
+ * the same game state (all moves, so castling, en passant, repetition and the fifty-move count are exact; the
+ * clocks as they are, nothing reset), the same player ids (so the same anonymous names), and the departed side
+ * played by an AI Player whose profile comes from the departed player's hidden rating. The departed player finds
+ * the original game finished and has no access to the continuation. AI moves never touch the original game. */
+final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.game.OnStart)(using Executor)(
+    using idGenerator: IdGenerator
+):
+
+  /* can the remaining player (opposite of gone) be given an AI continuation? */
+  def eligible(game: Game, gone: Color): Boolean =
+    val s = cai.substitution
+    s.enabled && game.playable && game.hasClock && !game.isCorrespondence &&
+    game.variant.standard && !game.fromPosition && game.nonAi &&
+    (game.sourceIs(_.Pool) || game.sourceIs(_.Lobby)) &&
+    game.playedPlies.value >= s.minPlies &&
+    game.clock.exists(_.remainingTime(gone).centis > 0) &&
+    cai.allowsAi(game.id.value, (!gone).white) &&
+    cai.canStartGame
+
+  def graceMillis(game: Game): Long =
+    game.clock.fold(Long.MaxValue)(c => cai.substitution.graceMillis(cai.speedOf(c.config)))
+
+  def continuation(game: Game, gone: Color): Fu[Game] =
+    val departed = game.player(gone)
+    val settings = cai.settings
+    val profile = departed.rating.fold(settings.guestProfile)(r => settings.profileForRating(r.value))
+    val level = cai.level(profile, settings.drawPersonality)
+    for
+      id <- idGenerator.game
+      next = game.copy(
+        id = id,
+        players = ByColor: c =>
+          val p = game.player(c)
+          if c == gone then
+            p.copy(
+              aiLevel = level.some,
+              userId = none,
+              rating = none,
+              ratingDiff = none,
+              provisional = chess.rating.RatingProvisional.No,
+              isWinner = none,
+              isOfferingDraw = false,
+              berserk = false,
+              name = none
+            )
+          else p.copy(isWinner = none, isOfferingDraw = false, ratingDiff = none),
+        rated = Rated.No,
+        metadata = lila.core.game.newMetadata(lila.core.game.Source.Pool),
+        createdAt = nowInstant
+      )
+      _ <- gameRepo.insertDenormalized(next)
+    yield
+      onStart(next.id)
+      lila.log("chessmenAi").info:
+        s"cmai t=${java.time.Instant.now} ev=substitute game=${game.id} cont=${next.id} " +
+          s"tc=${game.clock.so(_.config.show)} plies=${game.playedPlies} gone=${gone.name} " +
+          s"profile=${cai.profileOf(level)} personality=${cai.personalityOf(level)} " +
+          s"clocks=${game.clock.so(c => s"${c.remainingTime(Color.White).roundSeconds}/${c.remainingTime(Color.Black).roundSeconds}")}"
+      next
+
+  /* only the remaining player is sent to the continuation */
+  def redirect(next: Game, remaining: Color): Events =
+    List(Event.RedirectOwner(remaining, next.fullIdOf(remaining), AnonCookie.json(next.pov(remaining))))

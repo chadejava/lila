@@ -26,6 +26,8 @@ Tujuan kami adalah menggunakan rating catur yang sudah ada secara tertutup untuk
 
 Jika lawan dengan kekuatan serupa tidak segera ditemukan, Anda dapat dipasangkan dengan Pemain Kecerdasan Buatan berkekuatan serupa, sehingga Anda tidak perlu menunggu lama untuk bermain.
 
+Jika lawan Anda meninggalkan permainan dan tidak kembali, permainan diputuskan menurut aturan biasa dan Anda dapat melanjutkan posisi yang sama melawan Pemain Kecerdasan Buatan, sehingga permainan Anda tidak sia-sia.
+
 Anda juga dapat menantang seseorang secara langsung dengan membagikan tautan permainan, atau berlatih bersama Kecerdasan Buatan yang cara bermainnya menyerupai manusia.
 
 ## Belajar, Berlatih, Berkembang

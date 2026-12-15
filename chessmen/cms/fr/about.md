@@ -26,6 +26,8 @@ Notre objectif est d'utiliser, en toute confidentialité, les classements Elo ex
 
 Si aucun adversaire de force similaire n'est trouvé rapidement, vous pouvez être apparié avec un Joueur IA de force similaire, pour ne jamais attendre longtemps une partie.
 
+Si votre adversaire quitte une partie et ne revient pas, la partie est décidée selon les règles habituelles et vous pouvez poursuivre la même position contre un Joueur IA, pour que votre partie ne soit pas perdue.
+
 Vous pouvez aussi défier quelqu'un directement en partageant un lien de partie, ou vous entraîner avec une Intelligence Artificielle au jeu proche de celui d'un humain.
 
 ## Apprendre, s'entraîner, progresser

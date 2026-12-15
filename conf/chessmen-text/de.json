@@ -172,7 +172,7 @@
   "play.timeControls": "Bedenkzeiten",
   "play.looking": "Suche nach einem Gegner ({0}) …",
   "play.cancel": "Abbrechen",
-  "play.mixed.note": "Dein Gegner kann ein Mensch oder ein KI-Spieler sein. Nach der Partie siehst du, wer es war.",
+  "play.mixed.note": "Dein Gegner kann ein Mensch oder ein KI-Spieler sein. Nach der Partie siehst du, wer es war. Verlässt ein Mensch die Partie, kann ein KI-Spieler sie fortsetzen.",
   "play.mixed.peopleOnly": "Nur Menschen",
   "play.wait.finding": "Suche nach einem Gegner…",
   "play.wait.still": "Die Suche nach einem Gegner läuft noch…",

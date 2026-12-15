@@ -97,6 +97,8 @@ final private class GameStarter(
         _ <- gameRepo.insertDenormalized(game)
       yield
         onStart(game.id)
+        // chessmen: who chose mixed matchmaking, for an AI continuation if the opponent leaves (TASK #020)
+        lila.core.chessmenAi.setMixed(game.id.value, whiteMember.aiFallback, blackMember.aiFallback)
         Pairing(ByColor(whiteMember.sri -> game.fullIds.white, blackMember.sri -> game.fullIds.black))
 
   private def makeGame(

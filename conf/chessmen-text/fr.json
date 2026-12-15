@@ -172,7 +172,7 @@
   "play.timeControls": "Cadences",
   "play.looking": "Recherche d'un adversaire ({0})…",
   "play.cancel": "Annuler",
-  "play.mixed.note": "Votre adversaire peut être une personne ou un Joueur IA. Vous le saurez après la partie.",
+  "play.mixed.note": "Votre adversaire peut être une personne ou un Joueur IA. Vous le saurez après la partie. Si une personne quitte la partie, un Joueur IA peut la poursuivre.",
   "play.mixed.peopleOnly": "Personnes uniquement",
   "play.wait.finding": "Recherche d'un adversaire…",
   "play.wait.still": "Toujours à la recherche d'un adversaire…",

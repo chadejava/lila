@@ -172,7 +172,7 @@
   "play.timeControls": "Time controls",
   "play.looking": "Looking for an opponent ({0})…",
   "play.cancel": "Cancel",
-  "play.mixed.note": "Your opponent may be a person or an AI Player. You'll see which after the game.",
+  "play.mixed.note": "Your opponent may be a person or an AI Player. You'll see which after the game. If a person leaves the game, an AI Player may continue it.",
   "play.mixed.peopleOnly": "People only",
   "play.wait.finding": "Finding an opponent…",
   "play.wait.still": "Still looking for an opponent…",

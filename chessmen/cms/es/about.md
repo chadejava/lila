@@ -26,6 +26,8 @@ Nuestro objetivo es utilizar de forma privada el Elo de ajedrez ya existente par
 
 Si no se encuentra rápidamente un rival de fuerza similar, es posible que se le empareje con un Jugador de Inteligencia Artificial de fuerza similar, para que nunca tenga que esperar mucho una partida.
 
+Si su rival abandona una partida y no regresa, la partida se decide según las reglas normales y usted puede continuar la misma posición contra un Jugador de Inteligencia Artificial, para que su partida no se pierda.
+
 También puede desafiar directamente a alguien compartiendo el enlace de una partida, o practicar con una Inteligencia Artificial de estilo humano.
 
 ## Aprenda, practique, mejore

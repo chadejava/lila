@@ -186,6 +186,18 @@ final class Env(
       )
     )
     chessmenAi.foreach(p => cai.setCapacity(() => p.capacity()))
+    // AI Player substitution for abandoned Quick Pairing games (TASK #020 phase 1); off unless configured
+    val subConf = appConfig.getOptional[Configuration]("chessmen.ai-substitution") | Configuration.empty
+    val subDefaults = cai.Substitution()
+    cai.setSubstitution(
+      cai.Substitution(
+        enabled = chessmenAi.isDefined && (subConf.getOptional[Boolean]("enabled") | false),
+        graceSeconds = subDefaults.graceSeconds.map: (k, d) =>
+          k -> (subConf.getOptional[Int](s"grace.$k") | d).atLeast(5).atMost(600),
+        minPlies = (subConf.getOptional[Int]("min-plies") | subDefaults.minPlies).atLeast(2)
+      )
+    )
+    if cai.substitution.enabled then lila.log("chessmenAi").info(s"AI substitution on: ${cai.substitution}")
     if cai.settings.enabled then lila.log("chessmenAi").info(s"AI fallback on: ${cai.settings}")
 
   Bus.sub[lila.core.fishnet.FishnetMoveRequest]: req =>

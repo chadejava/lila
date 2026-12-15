@@ -236,6 +236,8 @@ final private class LobbySyncActor(
       pairId: String = ThreadLocalRandom.nextString(8)
   ) =
     hookRepo.byId(hookId).foreach { hook =>
+      // chessmen: whether the joining player's own search allowed an AI Player (TASK #020)
+      val joinerMixed = hookRepo.bySri(sri).exists(_.aiFallback)
       remove(hook)
       hookRepo.bySri(sri).foreach(remove)
       // chessmen: from here on, a cancel by either player is answered "paired"
@@ -243,6 +245,13 @@ final private class LobbySyncActor(
       markPaired(sri, None)
       logEnd(hook, "paired", s" pair=$pairId")
       val joined = biter(hook, sri, user)
+      joined.foreach: j =>
+        val creatorWhite = j.creatorColor.white
+        lila.core.chessmenAi.setMixed(
+          j.game.id.value,
+          white = if creatorWhite then hook.aiFallback else joinerMixed,
+          black = if creatorWhite then joinerMixed else hook.aiFallback
+        )
       joined.foreach(this.!)
       joined.failed.foreach(_ => this ! JoinFailed(List(hook.sri, sri)))
     }

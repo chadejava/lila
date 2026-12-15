@@ -72,6 +72,35 @@ object chessmenAi:
   def setSettings(s: Settings): Unit = current = s
 
   /* Set by the engine pool: true when another AI game can start now (engine up, queue short, game limit). */
+  /* AI Player substitution (TASK #020 phase 1, lila-fork/docs/reports/TASK_020_AI_SUBSTITUTION_INVESTIGATION.md):
+   * in a Quick Pairing game, when a player has been offline longer than the grace period of the speed, the
+   * game ends as "Claim victory" does (lila.round.Finisher.rageQuit) and the remaining player continues the
+   * same position in a linked casual game against an AI Player. Config chessmen.ai-substitution, off unless set. */
+  case class Substitution(
+      enabled: Boolean = false,
+      // seconds of absence (from the moment lila marks the player offline) before the AI Player takes over
+      graceSeconds: Map[String, Int] = Map("bullet" -> 10, "blitz" -> 20, "rapid" -> 40, "classical" -> 75),
+      // half-moves played before a takeover is possible (5 moves each)
+      minPlies: Int = 10
+  ):
+    def graceMillis(speed: String): Long = graceSeconds.getOrElse(speed, 75).toLong * 1000
+
+  @volatile private var substitutionSettings = Substitution()
+  def substitution: Substitution = substitutionSettings
+  def setSubstitution(s: Substitution): Unit = substitutionSettings = s
+
+  /* Which players of a Quick Pairing game chose mixed matchmaking (person or AI Player), set when the game is
+   * paired. Kept in memory: after a restart nobody is marked, so no substitution happens (the normal claim
+   * stays), which is the safe side. People only players are never given an AI continuation. */
+  private val mixedGames = scala.collection.concurrent.TrieMap.empty[String, (Boolean, Boolean, Long)]
+  def setMixed(gameId: String, white: Boolean, black: Boolean): Unit =
+    val now = System.currentTimeMillis
+    if mixedGames.size > 20000 then
+      mixedGames.filterInPlace((_, v) => now - v._3 < 6 * 3600 * 1000L)
+    if white || black then mixedGames.put(gameId, (white, black, now))
+  def allowsAi(gameId: String, white: Boolean): Boolean =
+    mixedGames.get(gameId).exists(m => if white then m._1 else m._2)
+
   @volatile private var capacity: () => Boolean = () => false
   def setCapacity(f: () => Boolean): Unit = capacity = f
   def canStartGame: Boolean = current.enabled && capacity()
