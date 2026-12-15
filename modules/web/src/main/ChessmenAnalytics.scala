@@ -41,6 +41,14 @@ object ChessmenAnalytics:
   def collects: Boolean = mode == Mode.Production
 
   /* our synthetic test members (9990000001 ...): their events are marked and never collected */
+  /* pages that never get analytics, not even the script: admin and moderator pages, sign-in and
+   * its callbacks, impersonation, account settings, inbox, API and OAuth (docs/ANALYTICS.md) */
+  private val neverPrefixes =
+    List("/mod", "/admin", "/auth", "/impersonate", "/account", "/inbox", "/api", "/oauth", "/logout")
+
+  def installOn(path: String): Boolean =
+    !neverPrefixes.exists(p => path == p || path.startsWith(p + "/"))
+
   def isSynthetic(userId: String): Boolean = userId.matches("999\\d{7}")
 
   /* the settings block for the page script: nothing identifying, only what the allowlists need */
