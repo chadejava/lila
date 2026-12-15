@@ -123,7 +123,13 @@ function renderSearching(ctrl: LobbyController) {
     t('play.wait.longer', 'Finding an opponent is taking a little longer.'),
     t('play.wait.elsewhere', 'Would you like to do something else while you wait?'),
   ][stage];
-  return div('.cm-wait', { class: { long: stage >= 2 } }, [
+  // arriving from a chess.men link (#pool/…): make sure the panel and its Cancel button are on screen
+  const reveal = (vnode: VNode) => {
+    if (!ctrl.revealWait) return;
+    ctrl.revealWait = false;
+    (vnode.elm as HTMLElement).scrollIntoView({ block: 'nearest' });
+  };
+  return div('.cm-wait', { class: { long: stage >= 2 }, hook: { insert: reveal } }, [
     // the title is announced only when it changes (aria-live), not every second
     h('p.cm-wait__title', { attrs: { role: 'status', 'aria-live': 'polite' } }, title),
     h('p.cm-wait__tc', tcLine(waiting)),

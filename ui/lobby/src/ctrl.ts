@@ -472,8 +472,12 @@ export default class LobbyController {
 
   // after click on round "new opponent" button
   // also handles onboardink link for anon users
+  // chessmen: set on arrival with #pool/…; the waiting panel then scrolls itself into view once (view/main.ts)
+  revealWait = false;
+
   private readonly joinPoolFromLocationHash = () => {
     if (location.hash.startsWith('#pool/')) {
+      this.revealWait = true;
       const regex = /^#pool\/(\d+\+\d+)(?:\/(.+))?$/;
       const match = regex.exec(location.hash);
       const member: PoolMember = { id: match![1], blocking: match![2] };
