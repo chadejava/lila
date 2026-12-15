@@ -362,7 +362,7 @@ final class GameUi(helpers: Helpers):
           .getOrElse:
             player.aiLevel
               // chessmen: a Chess Intelligence opponent is shown as anonymous until the game is over (TASK #011)
-              .filter(l => over || !lila.core.chessmenAi.is(l))
+              .filter(l => lila.core.chessmenAi.revealed(over) || !lila.core.chessmenAi.is(l))
               .map: level =>
                 span(aiNameFrag(level))
               .getOrElse:

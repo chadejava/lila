@@ -232,5 +232,7 @@
   "mygames.moves": "Züge",
   "mygames.open": "Öffnen",
   "mygames.newer": "Neuere Partien",
-  "mygames.older": "Ältere Partien"
+  "mygames.older": "Ältere Partien",
+  "game.you": "Sie",
+  "mygames.you": "Sie"
 }

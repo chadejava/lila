@@ -232,5 +232,7 @@
   "mygames.moves": "Coups",
   "mygames.open": "Ouvrir",
   "mygames.newer": "Parties plus récentes",
-  "mygames.older": "Parties plus anciennes"
+  "mygames.older": "Parties plus anciennes",
+  "game.you": "vous",
+  "mygames.you": "Vous"
 }

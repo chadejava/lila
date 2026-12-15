@@ -232,5 +232,7 @@
   "mygames.moves": "Jugadas",
   "mygames.open": "Abrir",
   "mygames.newer": "Partidas más recientes",
-  "mygames.older": "Partidas anteriores"
+  "mygames.older": "Partidas anteriores",
+  "game.you": "usted",
+  "mygames.you": "Usted"
 }

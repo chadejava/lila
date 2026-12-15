@@ -252,5 +252,7 @@
   "mygames.moves": "Moves",
   "mygames.open": "Open",
   "mygames.newer": "Newer games",
-  "mygames.older": "Older games"
+  "mygames.older": "Older games",
+  "game.you": "you",
+  "mygames.you": "You"
 }

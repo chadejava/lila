@@ -18,7 +18,12 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
   import assetHelper.{ defaultCsp, netConfig, webSocketConfig, cashTag, siteName }
 
   val doctype = raw("<!DOCTYPE html>")
-  def htmlTag(using lang: Lang) = html(st.lang := lang.code, dir := isRTL(lang).option("rtl"))
+  def htmlTag(using lang: Lang) = html(
+    st.lang := lang.code,
+    dir := isRTL(lang).option("rtl"),
+    // chessmen: the "(you)" marker after the viewer's own alias (GameHelper.playerLink, css .cm-you)
+    style := s"--cm-you: ' (${lila.web.ChessmenText.get(lang.language, "game.you").filterNot("'\\".contains(_))})'"
+  )
   // chessmen: was "Lichess is open source! See https://lichess.org/source"
   val topComment = raw("""<!-- This site is free software (AGPL)! Source code: /source -->""")
   val charset = raw("""<meta charset="utf-8">""")

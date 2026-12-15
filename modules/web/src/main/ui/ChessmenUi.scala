@@ -671,7 +671,9 @@ object ChessmenUi:
     def opponentName(g: lila.core.game.Game, color: _root_.chess.Color): String =
       val o = g.opponent(color)
       o.aiLevel match
-        case Some(level) if g.finishedOrAborted && lila.core.chessmenAi.is(level) => lila.core.chessmenAi.label(level)
+        // an AI Player keeps the name it played under, unless chessmen.ai-fallback.reveal (Chacha 2026-12-15)
+        case Some(level) if lila.core.chessmenAi.is(level) && lila.core.chessmenAi.revealed(g.finishedOrAborted) =>
+          lila.core.chessmenAi.label(level)
         case Some(level) if !lila.core.chessmenAi.is(level) => s"AI Player · Playing Level $level"
         case _ => lila.core.chessmen.alias(o.id.value, o.color.white)
     def result(g: lila.core.game.Game, color: _root_.chess.Color): (String, String) =
@@ -704,6 +706,7 @@ object ChessmenUi:
                 tr(
                   th(t("mygames.date")),
                   th(t("mygames.timeControl")),
+                  th(t("mygames.you")),
                   th(t("mygames.opponent")),
                   th(t("mygames.result")),
                   th(cls := "cm-mygames__moves")(t("mygames.moves")),
@@ -715,15 +718,16 @@ object ChessmenUi:
                   g.player(me).map: p =>
                     val color = p.color
                     val (kind, label) = result(g, color)
-                    val href =
-                      if g.finishedOrAborted then s"/${g.id}/${color.name}" else s"/${g.fullIdOf(color)}"
+                    // as the game's player (own side at the bottom, player chat), finished or not
+                    val href = s"/${g.fullIdOf(color)}"
                     tr(
                       td(tag("time")(cls := "timeago abs", attr("datetime") := g.createdAt.toString)(nbsp)),
                       td(g.clock.fold("-")(_.config.show)),
                       td(
                         span(cls := s"cm-mygames__color cm-mygames__color--${color.name}", title := color.name),
-                        opponentName(g, color)
+                        lila.core.chessmen.alias(p.id.value, color.white)
                       ),
+                      td(opponentName(g, color)),
                       td(cls := s"cm-mygames__result cm-mygames__result--$kind")(
                         label,
                         reason(g).map(r => span(cls := "cm-mygames__reason")(" · ", r))

@@ -174,6 +174,7 @@ final class Env(
       cai.Settings(
         enabled = chessmenAi.isDefined && (aiConf.getOptional[Boolean]("enabled") | false),
         notice = aiConf.getOptional[Boolean]("notice") | false,
+        reveal = aiConf.getOptional[Boolean]("reveal") | false,
         windows = defaults.windows.map((k, d) => k -> window(k, d)),
         bands = aiConf.getOptional[Seq[Int]]("bands").filter(_.size == 4).fold(defaults.bands)(_.toVector),
         guestProfile = aiInt("guest-profile", defaults.guestProfile).atLeast(1).atMost(5),

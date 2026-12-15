@@ -87,10 +87,12 @@ trait GameHelper:
     // chessmen: anonymous players: per-game alias, no profile link, rating or rating change
     // a Chess Intelligence opponent is an anonymous player too until the game is over (TASK #011 phase 2)
     if lila.core.chessmen.anonymous &&
-      player.aiLevel.forall(l => lila.core.chessmenAi.is(l) && !revealAi)
+      player.aiLevel.forall(l => lila.core.chessmenAi.is(l) && !lila.core.chessmenAi.revealed(revealAi))
     then
       span(cls := s"user-link${cssClass.so(" " + _)}")(
         lila.core.chessmen.alias(player.id.value, player.color.white),
+        // chessmen: "(you)" after the viewer's own alias, only for the viewer (text: --cm-you, layout.htmlTag)
+        ctx.userId.exists(player.userId.contains).option(span(cls := "cm-you")),
         statusIcon
       )
     else player.userId.flatMap(lightUserSync) match

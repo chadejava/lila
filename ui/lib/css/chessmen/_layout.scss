@@ -1391,3 +1391,10 @@ main.page-menu .page-menu__content h2 {
     }
   }
 }
+
+// "(you)" after the viewer's own alias (GameHelper.playerLink); the text comes from --cm-you (layout.htmlTag)
+.cm-you::after {
+  content: var(--cm-you, ' (you)');
+  font-weight: normal;
+  opacity: 0.75;
+}

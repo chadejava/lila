@@ -23,8 +23,11 @@ object chessmenAi:
   def profileOf(level: Int): String = profiles((level % 10) - 1)
   def personalityOf(level: Int): String = personalities(math.min(4, math.max(0, (level - 100) / 10)))
 
-  /* During the game a CI opponent is an anonymous player like any other; after it, an AI Player. */
-  def hidden(aiLevel: Option[Int], gameOver: Boolean): Boolean = isCi(aiLevel) && !gameOver
+  /* A CI opponent is an anonymous player like any other, with its per-game alias. With
+   * chessmen.ai-fallback.reveal it becomes "AI Player · <strength>" once the game is over; off by default:
+   * it keeps the name it played under (Chacha 2026-12-15). */
+  def revealed(gameOver: Boolean): Boolean = gameOver && current.reveal
+  def hidden(aiLevel: Option[Int], gameOver: Boolean): Boolean = isCi(aiLevel) && !revealed(gameOver)
   def label(level: Int): String = s"AI Player · ${profileOf(level).capitalize}"
 
   case class Settings(
@@ -32,6 +35,8 @@ object chessmenAi:
       // show the "person or AI Player" note and the People only switch before a search (hidden: Chacha
       // 2026-12-15); hidden, every search may end with an AI Player and a saved People only is ignored
       notice: Boolean = false,
+      // after the game, show a CI opponent as "AI Player · <strength>" instead of its alias (off: Chacha 2026-12-15)
+      reveal: Boolean = false,
       // seconds [min, max] per speed; one deadline is drawn per search
       windows: Map[String, (Int, Int)] = Map(
         "bullet" -> (10, 20),
