@@ -88,7 +88,7 @@ def get(sess, path, where=None, accept=None, timeout=8, stream=False, headers=No
         h["Accept"] = accept
     try:
         if stream:   # ndjson streams: read for a few seconds
-            r = sess.get(BASE + path, headers=h, stream=True, timeout=timeout)
+            r = sess.get(BASE + path, headers=h, stream=True, timeout=(20, timeout))  # connect limit: reaching dev through Cloudflare can take up to 8 s (see waiting_test.py ws_connect)
             buf, t0 = b"", time.time()
             for chunk in r.iter_content(1024):
                 buf += chunk
@@ -97,9 +97,9 @@ def get(sess, path, where=None, accept=None, timeout=8, stream=False, headers=No
             r.close()
             text = buf.decode("utf-8", "replace")
         else:
-            r = sess.get(BASE + path, headers=h, timeout=timeout, allow_redirects=False)
+            r = sess.get(BASE + path, headers=h, timeout=(20, timeout), allow_redirects=False)
             if r.is_redirect and r.headers.get("Location", "").startswith("/"):   # follow only inside the site
-                r = sess.get(BASE + r.headers["Location"], headers=h, timeout=timeout, allow_redirects=False)
+                r = sess.get(BASE + r.headers["Location"], headers=h, timeout=(20, timeout), allow_redirects=False)
             text = r.text
         scan(where or path, text)
         return r.status_code, text
@@ -112,7 +112,8 @@ def socket_log(path, cookies, seconds, label, out):
     hdr = [f"User-Agent: {UA}", f"Origin: {BASE}",
            "Cookie: " + "; ".join(f"{k}={v}" for k, v in cookies.items())]
     try:
-        ws = websocket.create_connection(WS + path, header=hdr, timeout=3)
+        ws = websocket.create_connection(WS + path, header=hdr, timeout=20)  # connect limit: reaching dev through Cloudflare can take up to 8 s (see waiting_test.py ws_connect)
+        ws.settimeout(3)
     except Exception as e:
         out.append((label, "CONNECT FAILED " + str(e)[:80]))
         return

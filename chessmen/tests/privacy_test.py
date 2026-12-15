@@ -71,7 +71,7 @@ check("running game thumbnail blocked", r.status_code == 404, str(r.status_code)
 def watch_socket_status(gid):
     """Status of a spectator WebSocket handshake to lila-ws (101 = accepted)."""
     try:
-        r = requests.get(f"{BASE}/watch/{gid}/white/v6?sri=privacytest", stream=True, timeout=5, headers={
+        r = requests.get(f"{BASE}/watch/{gid}/white/v6?sri=privacytest", stream=True, timeout=(20, 5), headers={
             "Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13",
             "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==", "Origin": BASE,
             "User-Agent": "Mozilla/5.0 chessmen-privacy-test"})

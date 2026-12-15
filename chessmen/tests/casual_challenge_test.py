@@ -295,7 +295,7 @@ if pool_game:
             fid_ = full_id(u, gid)
             hdr = [f"User-Agent: {UA}", f"Origin: {BASE}",
                    "Cookie: " + "; ".join(f"{k}={v}" for k, v in sess[u].cookies.get_dict().items())]
-            socks.append(websocket.create_connection(f"{WS}/play/{fid_}/v6?sri=casual{u[:6]}", header=hdr, timeout=3))
+            socks.append(websocket.create_connection(f"{WS}/play/{fid_}/v6?sri=casual{u[:6]}", header=hdr, timeout=20))  # connect limit: reaching dev through Cloudflare can take up to 8 s (see waiting_test.py ws_connect)
         start = int(time.time() * 1000) - 1000
         for s in socks:
             s.send(json.dumps({"t": "rematch-yes"}))

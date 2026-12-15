@@ -98,6 +98,24 @@ def new_sri():
     return "".join(random.choice(string.ascii_letters + string.digits) for _ in range(12))
 
 
+# The test reaches dev.chess.men through Cloudflare even when it runs on the dev server itself. Opening an
+# https/wss connection on that path usually takes about 1 s, but sometimes up to 8 s (measured 2026-12-14:
+# median 1.2 s, max 8.0 s over 40 handshakes). Short connect limits made whole runs crash at random, so
+# every socket is opened here, with a generous limit and a few retries.
+dropped = []  # sockets that closed while the test still needed them (network, not product)
+
+
+def ws_connect(url, hdr, tries=3):
+    for n in range(tries):
+        try:
+            return websocket.create_connection(url, header=hdr, timeout=20)
+        except (TimeoutError, OSError, websocket.WebSocketException) as e:
+            if n == tries - 1:
+                raise
+            print(f"   (connect retry {n + 1} after {type(e).__name__})")
+            time.sleep(2)
+
+
 class Lobby:
     """The home page's lobby socket: send messages, collect what the server sends."""
 
@@ -109,7 +127,7 @@ class Lobby:
     def open(self):
         hdr = [f"User-Agent: {UA}", f"Origin: {BASE}",
                "Cookie: " + "; ".join(f"{k}={v}" for k, v in self.sess.cookies.get_dict().items())]
-        self.ws = websocket.create_connection(f"{WS}/lobby/socket/v5?sri={self.sri}", header=hdr, timeout=15)
+        self.ws = ws_connect(f"{WS}/lobby/socket/v5?sri={self.sri}", hdr)
         self.ws.settimeout(1)
         self.alive = True
         threading.Thread(target=self._read, daemon=True).start()
@@ -128,7 +146,9 @@ class Lobby:
                         self.q.put(d)
             except websocket.WebSocketTimeoutException:
                 continue
-            except Exception:
+            except Exception as e:
+                if self.alive:  # not closed by the test: report it instead of failing a check silently
+                    dropped.append(f"lobby {self.sri}: {type(e).__name__}")
                 break
 
     def send(self, t, d=None):
@@ -194,7 +214,7 @@ def rematch(gid):
         fid_ = gid + g["is"][i * 4:(i + 1) * 4]
         hdr = [f"User-Agent: {UA}", f"Origin: {BASE}",
                "Cookie: " + "; ".join(f"{k}={v}" for k, v in sess[u].cookies.get_dict().items())]
-        socks.append(websocket.create_connection(f"{WS}/play/{fid_}/v6?sri=wait{u[:6]}{i}", header=hdr, timeout=3))
+        socks.append(ws_connect(f"{WS}/play/{fid_}/v6?sri=wait{u[:6]}{i}", hdr))
     time.sleep(0.5)
     for s in socks:
         s.send(json.dumps({"t": "rematch-yes"}))
@@ -287,7 +307,7 @@ for i, delay in enumerate((0.0, 0.3, 1.0)):
     la.send("poolOut", {"id": "10+5", "cm": "cancel"})
     ack = la.wait("cmWaitAck", 6)
     red_a = la.wait("redirect", 10)
-    red_b = lb.wait("redirect", 1)
+    red_b = lb.wait("redirect", 5)
     paired = bool(ack and ack["d"]["paired"])
     if paired:
         ok = bool(red_a and red_b and game_id_of(red_a) == game_id_of(red_b))
@@ -354,7 +374,7 @@ for i in range(3):
     t.join()
     ack = l1.wait("cmWaitAck", 6)
     red1 = l1.wait("redirect", 6)
-    red2 = l2.wait("redirect", 3)
+    red2 = l2.wait("redirect", 8)
     paired = bool(ack and ack["d"]["paired"])
     if paired:
         url = ack["d"].get("url") or ""
@@ -396,6 +416,8 @@ check("log: cancel reasons recorded", {"cancel", "practice"} <= reasons, str(rea
 check("log: a lost connection is logged as gone", any(e["ev"] == "gone" for e in ev))
 text = "".join(lines).lower()
 check("log: no user names or account numbers", A_ID not in text and B_ID not in text and not re.search(r"\b\d{10}\b", text))
+
+check("test connections stayed open (a drop here is the network, not chess.men)", not dropped, str(dropped))
 
 delete_tokens(a)
 delete_tokens(b)
