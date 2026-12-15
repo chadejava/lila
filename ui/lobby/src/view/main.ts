@@ -29,17 +29,34 @@ export default function (ctrl: LobbyController) {
   return div(`.lobby__app.cm-app.lobby__app-${ctrl.tab}`, [
     renderPresets(ctrl),
     renderSearching(ctrl),
-    h(
-      'button.cm-more-toggle',
-      {
-        attrs: { type: 'button', 'aria-expanded': ctrl.moreOpen ? 'true' : 'false', 'aria-controls': 'cm-more' },
-        class: { open: ctrl.moreOpen },
-        hook: bind('click', ctrl.toggleMore, ctrl.redraw),
-      },
-      [h('span', cmText(ctrl, 'play.moreTimeControls', 'More time controls')), icon('chevronDown')],
-    ),
+    // side by side when there is room, wrapping on narrow screens and with long translations
+    div('.cm-play-actions', [
+      h(
+        'button.cm-more-toggle',
+        {
+          attrs: { type: 'button', 'aria-expanded': ctrl.moreOpen ? 'true' : 'false', 'aria-controls': 'cm-more' },
+          class: { open: ctrl.moreOpen },
+          hook: bind('click', ctrl.toggleMore, ctrl.redraw),
+        },
+        [h('span', cmText(ctrl, 'play.moreTimeControls', 'More time controls')), icon('chevronDown')],
+      ),
+      friendButton(ctrl),
+    ]),
     ctrl.moreOpen ? div('#cm-more.cm-more', renderLobby(ctrl)) : null,
   ]);
+}
+
+function friendButton(ctrl: LobbyController) {
+  const busy = ctrl.hasOngoingRealTimeGame(true);
+  return h(
+    'button.cm-play-link.lobby__start__button--friend',
+    {
+      attrs: { type: 'button', 'aria-disabled': busy ? 'true' : 'false' },
+      class: { disabled: busy },
+      hook: busy ? {} : bind('click', () => ctrl.setupCtrl.openModal('friend'), ctrl.redraw),
+    },
+    [icon('link'), h('span', i18n.site.challengeAFriend)],
+  );
 }
 
 // chessmen: our texts in the visitor's language, sent by the server (ChessmenUi.lobbyText)

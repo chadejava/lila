@@ -567,16 +567,19 @@ object ChessmenUi:
           )
       ),
       p(cls := "cm-searching"),
-      button(cls := "cm-more-toggle", tpe := "button", st.disabled)(
-        span(t("play.moreTimeControls")),
-        span(cls := "cm-icon-wrap")(icon("chevron-down"))
+      div(cls := "cm-play-actions")(
+        button(cls := "cm-more-toggle", tpe := "button", st.disabled)(
+          span(t("play.moreTimeControls")),
+          span(cls := "cm-icon-wrap")(icon("chevron-down"))
+        ),
+        button(cls := "cm-play-link", tpe := "button", st.disabled)(icon("link"), trans.site.challengeAFriend())
       )
     )
 
-  /* Challenge a friend, play against the computer. Rendered again by ui/lobby/src/view/table.ts. */
+  /* Play against the computer, when it exists. Rendered again by ui/lobby/src/view/table.ts.
+   * (Challenge a friend sits next to More time controls: appPlaceholder, ui/lobby/src/view/main.ts.) */
   def secondaryPlaceholder(aiOpponent: Boolean)(using Translate) =
     div(cls := "lobby__table cm-secondary")(
-      button(cls := "cm-play-link", tpe := "button", st.disabled)(icon("link"), trans.site.challengeAFriend()),
       if aiOpponent then optionCard("bot", t("play.aiTitle"), t("play.aiText"))
       else if lila.web.Chessmen.homeWip then wipCard("bot", t("play.aiTitle"), t("play.aiText"), "ai")
       else frag()

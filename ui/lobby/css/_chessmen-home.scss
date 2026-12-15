@@ -319,9 +319,9 @@
 .cm-home .lobby__table.cm-secondary {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 12px;
-  margin-top: 4px;
+  margin-top: 16px;
 
   &:empty {
     display: none;
@@ -576,20 +576,54 @@
   }
 }
 
-/* the two columns (desktop) or the two tabs (phones and tablets) */
+/* Tiles. Desktop: practice and chess tools on the left, play on the right across both rows, so the space
+   under the shorter practice card is used. Each tile only names its area: a future tile (recent games,
+   coach assignments …) is placed by adding an area here, not by measuring heights. The second row takes
+   the left-over height (1fr), so the play card growing (More time controls, the waiting panel) never moves
+   the left column. Phones and tablets: one column, the tab's card, then tools under either tab. */
 .cm-primary {
   display: grid;
   grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
-  gap: 24px;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'practice play'
+    'tools play';
+  gap: 20px 24px;
   align-items: start;
 
-  > .cm-card {
+  > * {
     min-width: 0;
   }
 
+  > #practice {
+    grid-area: practice;
+  }
+
+  > #play {
+    grid-area: play;
+  }
+
+  > .cm-tools {
+    grid-area: tools;
+  }
+
   @media (max-width: 899px) {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
     gap: 16px;
+  }
+}
+
+// More time controls and Challenge a friend: one row when they fit, wrapping otherwise
+.cm-play-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+
+  .cm-more-toggle {
+    margin-top: 0;
   }
 }
 

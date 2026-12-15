@@ -11,17 +11,10 @@ import { cmText, icon } from './main';
 // "More time controls" (custom game); player and game counters are not shown.
 // Without a server-side AI Player (fishnet), that card is "under development".
 // Wording: docs/UX_TERMINOLOGY.md ("Play with Artificial Intelligence", never "against the computer").
-type CardInfo = { gameType: 'friend' | 'ai'; icon: IconName; title: string; text: string; disabled: boolean };
+type CardInfo = { gameType: 'ai'; icon: IconName; title: string; text: string; disabled: boolean };
 
 export default function table(ctrl: LobbyController) {
   const busy = ctrl.hasOngoingRealTimeGame(true);
-  const friend: CardInfo = {
-    gameType: 'friend',
-    icon: 'link',
-    title: i18n.site.challengeAFriend,
-    text: cmText(ctrl, 'play.friendText', 'Share a link or scan a QR code.'),
-    disabled: busy,
-  };
   const ai: CardInfo = {
     gameType: 'ai',
     icon: 'bot',
@@ -29,18 +22,10 @@ export default function table(ctrl: LobbyController) {
     text: cmText(ctrl, 'play.aiText', 'Choose an AI Playing Strength and play.'),
     disabled: busy,
   };
-  // TASK #005 phase 2b.1: inside the play card, under the time controls. The computer card only when it
-  // exists, or as "under development" when chessmen.home-wip is on (aiWipSince is then sent).
+  // TASK #005 phase 2b.1: inside the play card, under the time controls (Challenge a friend is next to
+  // More time controls, view/main.ts). The computer card only when it exists, or as "under development"
+  // when chessmen.home-wip is on (aiWipSince is then sent). Empty otherwise (hidden by CSS).
   return hl('div.lobby__table.cm-secondary', [
-    h(
-      'button.cm-play-link.lobby__start__button--friend',
-      {
-        attrs: { type: 'button', 'aria-disabled': busy ? 'true' : 'false' },
-        class: { disabled: busy },
-        hook: busy ? {} : bind('click', () => ctrl.setupCtrl.openModal('friend'), ctrl.redraw),
-      },
-      [icon('link'), h('span', friend.title)],
-    ),
     ctrl.opts.aiOpponent
       ? card(ai)
       : ctrl.opts.aiWipSince
