@@ -9,6 +9,7 @@
 import { Chessground } from '@lichess-org/chessground';
 import type { Api as CgApi } from '@lichess-org/chessground/api';
 import { Chess, parseUci } from 'chessops';
+import { normalizeMove } from 'chessops/chess';
 import type { NormalMove } from 'chessops/types';
 import { chessgroundDests } from 'chessops/compat';
 import { makeFen, parseFen, INITIAL_FEN } from 'chessops/fen';
@@ -160,7 +161,7 @@ export function initModule(opts: AiOpts): void {
   function play(uci: string): [Key, Key] | undefined {
     const parsed = parseUci(uci);
     if (!parsed || !('from' in parsed)) return undefined;
-    const move = pos.normalizeMove(parsed) as NormalMove;
+    const move = normalizeMove(pos, parsed) as NormalMove;
     if (!pos.isLegal(move)) return undefined;
     const san = makeSan(pos, move);
     const u = makeUci(move);
@@ -274,7 +275,7 @@ export function initModule(opts: AiOpts): void {
   function standardUci(uci: string): string | undefined {
     const m = parseUci(uci);
     if (!m || !('from' in m)) return undefined;
-    const n = pos.normalizeMove(m) as NormalMove;
+    const n = normalizeMove(pos, m) as NormalMove;
     if (!pos.isLegal(n)) return undefined;
     const piece = pos.board.get(n.from);
     const target = pos.board.get(n.to);
