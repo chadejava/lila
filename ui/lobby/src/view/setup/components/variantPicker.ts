@@ -1,6 +1,6 @@
 import perfIcons from 'lib/game/perfIcons';
 import { option } from 'lib/setup/option';
-import * as licon from 'lib/licon';
+import { licon } from 'lib/licon';
 import { dataIcon, enter, hl, onChange } from 'lib/view';
 
 import { variantsForGameType } from '@/options';
