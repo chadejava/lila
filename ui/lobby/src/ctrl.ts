@@ -318,15 +318,21 @@ export default class LobbyController {
       this.redraw();
       return;
     }
-    let send: () => void;
     if (member) {
       this.poolMember = undefined;
-      send = () => this.socket.send('poolOut', { id: member.id, cm: reason });
-    } else {
-      this.cancelledHook = own!.id;
-      send = () => this.socket.send('cancel', { cm: reason });
-    }
-    this.cancelling = { tc: member?.id ?? own!.clock, then };
+      this.sendStop(member.id, () => this.socket.send('poolOut', { id: member.id, cm: reason }), then);
+    } else this.cancelHook(own!.id, own!.clock, reason, then);
+  };
+
+  // a guest's seek, known by its id; it may not have reached the page yet (the socket brings it a moment
+  // after the server's reply), so it is cancelled by id, not looked up
+  private cancelHook = (hookId: string, tc: string, reason: string, then?: () => void) => {
+    this.cancelledHook = hookId;
+    this.sendStop(tc, () => this.socket.send('cancel', { cm: reason }), then);
+  };
+
+  private sendStop = (tc: string, send: () => void, then?: () => void) => {
+    this.cancelling = { tc, then };
     send();
     this.cancelRetry = window.setInterval(send, 4000);
     this.redraw();
@@ -376,9 +382,10 @@ export default class LobbyController {
           this.pendingPool = undefined;
           const stop = this.stopOnCreate;
           if (stop) {
+            // cancelled while the request was on its way: cancel the new seek now and wait for the ack
             this.stopOnCreate = undefined;
             this.cancelling = undefined;
-            this.stopSearch(stop.reason, stop.then);
+            this.cancelHook(data.hook.id, id, stop.reason, stop.then);
           }
           this.redraw();
         })
