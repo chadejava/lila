@@ -29,10 +29,11 @@ final class ChessmenEnginePool(
   private val searches = AtomicLong(0)
   private val aliveFlags = Array.fill(processes.atLeast(1) + 1)(false)
 
-  /* Candidate moves of a position: `moves` are the game's UCI moves from the standard start. */
-  def search(moves: Seq[String], multiPv: Int, movetimeMs: Int): Fu[Result] =
+  /* Candidate moves of a position. `position` is the UCI position command's argument: "startpos moves ..."
+   * (standard castling, e1g1) or "fen ...". */
+  def search(position: String, multiPv: Int, movetimeMs: Int): Fu[Result] =
     val p = Promise[Result]()
-    if !queue.offer(Job(moves, multiPv, movetimeMs, nowMillis, p)) then fufail(Exception("engine queue full"))
+    if !queue.offer(Job(position, multiPv, movetimeMs, nowMillis, p)) then fufail(Exception("engine queue full"))
     else p.future
 
   def queueLength: Int = queue.size
@@ -65,6 +66,14 @@ final class ChessmenEnginePool(
                 job.promise.trySuccess(
                   Result(lines.lines, lines.depth, (nowMillis - started).toInt, waited.toInt)
                 )
+              case Left(Rejected(err)) =>
+                // the engine refused the position (a wrong input, not a broken engine): no restart, no retry
+                log.warn(s"engine $n: $err")
+                if !e.ready() then
+                  e.kill()
+                  engine = None
+                  restarts.incrementAndGet()
+                job.promise.tryFailure(BadInput(err))
               case Left(err) =>
                 log.warn(s"engine $n: $err, restarting")
                 e.kill()
@@ -138,10 +147,17 @@ final class ChessmenEnginePool(
         if l != null && l.startsWith(prefix) then found = true
       found
 
+    /* after a refused position: is the engine still answering? */
+    def ready(): Boolean =
+      lines.clear()
+      send("stop")
+      send("isready")
+      waitFor("readyok", 2000)
+
     def run(job: Job): Either[String, Lines] =
       lines.clear()
       send(s"setoption name MultiPV value ${job.multiPv.atLeast(1).atMost(20)}")
-      send("position startpos" + (if job.moves.isEmpty then "" else job.moves.mkString(" moves ", " ", "")))
+      send(s"position ${job.position}")
       send(s"go movetime ${job.movetimeMs.atLeast(10)}")
       val end = System.currentTimeMillis + job.movetimeMs + 5000
       val best = scala.collection.mutable.Map.empty[Int, (Int, Line)] // multipv -> (depth, line)
@@ -153,6 +169,8 @@ final class ChessmenEnginePool(
         else
           val l = lines.poll(left, TimeUnit.MILLISECONDS)
           if l == null then error = Some("no bestmove in time")
+          // Stockfish refuses a bad position with this line and then ignores "go": stop waiting at once
+          else if l.startsWith("info string") && l.contains("ERROR") then error = Some(Rejected(l.drop(12)))
           else if l.startsWith("bestmove") then done = true
           else if l.startsWith("info ") && l.contains(" multipv ") && l.contains(" pv ") then
             parseInfo(l).foreach: (pv, depth, line) =>
@@ -176,7 +194,16 @@ object ChessmenEnginePool:
   case class Line(uci: String, cp: Option[Int], mate: Option[Int])
   case class Lines(lines: List[Line], depth: Int)
   case class Result(lines: List[Line], depth: Int, searchMs: Int, queueMs: Int)
-  case class Job(moves: Seq[String], multiPv: Int, movetimeMs: Int, queuedAt: Long, promise: Promise[Result])
+  case class Job(position: String, multiPv: Int, movetimeMs: Int, queuedAt: Long, promise: Promise[Result])
+
+  /* the input was wrong (the engine refused the position, CI refused the request): trying again cannot help */
+  final class BadInput(msg: String) extends Exception(msg)
+
+  /* the engine's error text for a refused position */
+  object Rejected:
+    private val prefix = "engine rejected the position: "
+    def apply(msg: String): String = prefix + msg
+    def unapply(err: String): Option[String] = Option.when(err.startsWith(prefix))(err)
 
   private val Depth = """ depth (\d+)""".r.unanchored
   private val MultiPv = """ multipv (\d+)""".r.unanchored
