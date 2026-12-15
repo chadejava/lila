@@ -264,7 +264,7 @@ final class Setup(
    * practice position from the chess.men practice API (win or draw goal: tablebase endgames and engine
    * middlegames, not curated collections). Falls back to a Chess960 start if the API does not answer. */
   private def chessmenSurpriseFen: Fu[Option[Fen.Full]] =
-    val chess960 = chess.variant.Chess960.positionToFen(scala.util.Random.nextInt(960))
+    val chess960: Option[Fen.Full] = chess.variant.Chess960.positionToFen(scala.util.Random.nextInt(960))
     if scala.util.Random.nextInt(100) < 30 then fuccess(chess960)
     else
       val goal = if scala.util.Random.nextInt(100) < 60 then "win" else "draw"
@@ -272,6 +272,6 @@ final class Setup(
         .random(0, goal)
         .map:
           _.flatMap(js => (js \ "fen").asOpt[String])
-            .map(Fen.Full.clean)
+            .map(f => Fen.Full.clean(f): Fen.Full)
             .orElse(chess960)
         .recover { case _ => chess960 }
