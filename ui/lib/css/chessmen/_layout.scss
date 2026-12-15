@@ -102,6 +102,10 @@ html:not(.transp) body {
   // 100% (the page width without the scrollbar), not 100vw: centred exactly like the chess.men site
   padding: 0 max(16px, calc((100% - #{$cm-content-max}) / 2 + 16px));
   background: $c-bg-page;
+
+  @media (max-width: 399.98px) {
+    padding: 0 8px;
+  }
   border-bottom: 1px solid $c-border;
   font-size: 16px;
 
@@ -310,6 +314,11 @@ html:not(.transp) body {
         border: none;
         color: #fff;
         text-shadow: none;
+
+        // German "Anmelden" and French "Connexion" are longer: on 360px phones the header overflowed
+        @media (max-width: 399.98px) {
+          padding: 0 10px;
+        }
 
         &:hover {
           background: hsl(from var(--cm-accent-fill) h s calc(l - 4));
