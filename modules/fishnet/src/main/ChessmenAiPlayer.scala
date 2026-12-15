@@ -62,7 +62,7 @@ final class ChessmenAiPlayer(
         case None => "draw"
         case Some(c) if aiColor.contains(c) => "ai-won"
         case _ => "ai-lost"
-      val level = ~game.aiLevel
+      val level = game.aiLevel.getOrElse(0)
       log.info:
         s"cmai t=${java.time.Instant.now} ev=end game=${game.id} profile=${chessmenAi.profileOf(level)} " +
           s"personality=${chessmenAi.personalityOf(level)} tc=${game.clock.so(_.config.show)} result=$result " +
@@ -136,7 +136,7 @@ final class ChessmenAiPlayer(
           .map { l =>
             Json.obj(
               "move" -> l.uci,
-              "score" -> l.mate.fold(Json.obj("type" -> "cp", "value" -> ~l.cp))(m =>
+              "score" -> l.mate.fold(Json.obj("type" -> "cp", "value" -> l.cp.getOrElse(0)))(m =>
                 Json.obj("type" -> "mate", "value" -> m)
               )
             )
@@ -148,7 +148,7 @@ final class ChessmenAiPlayer(
         case (200, js) =>
           (js \ "move").asOpt[String] match
             case Some(m) if (js \ "requestId").asOpt[String].contains(s"${game.id}-${game.ply.value}") =>
-              fuccess(Answer(m, ~(js \ "thinkingTimeMs").asOpt[Int]))
+              fuccess(Answer(m, (js \ "thinkingTimeMs").asOpt[Int].getOrElse(0)))
             case _ => fufail(Exception(s"bad CI answer $js"))
         case (_, js) if (js \ "code").asOpt[String].contains("session") =>
           sessions.remove(game.id)
