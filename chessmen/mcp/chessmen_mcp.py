@@ -411,7 +411,9 @@ def game_details(game_id: str) -> str:
 def _ai_settings() -> list[str]:
     out = []
     try:
-        with urllib.request.urlopen(CI_STATUS, timeout=5) as r:
+        # Cloudflare refuses Python's default User-Agent
+        req = urllib.request.Request(CI_STATUS, headers={"User-Agent": "chessmen-mcp/1"})
+        with urllib.request.urlopen(req, timeout=5) as r:
             m = re.search(r'"algorithmVersion"\s*:\s*"([^"]+)"', r.read().decode("utf-8", "replace"))
         out.append(f"Chess Intelligence version now: {m.group(1) if m else 'unknown'}")
     except Exception as e:  # noqa: BLE001
