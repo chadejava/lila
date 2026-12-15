@@ -35,6 +35,7 @@ export interface Challenge {
   rules?: unknown[];
   variant: Variant;
   initialFen: FEN;
+  surprise?: string; // chessmen: "Surprise me" challenge, position hidden until the game starts
   rated: boolean;
   timeControl: TimeControl;
   color: Color | 'random';

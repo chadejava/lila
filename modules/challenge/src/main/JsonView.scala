@@ -91,7 +91,13 @@ final class JsonView(
       )
       .add("rematchOf" -> c.rematchOf)
       .add("direction" -> direction.map(_.name))
-      .add("initialFen" -> c.initialFen)
+      // chessmen: a "Surprise me" position stays hidden until the game starts
+      .add("initialFen" -> c.initialFen.filterNot(_ => ChessmenSurprise.is(c)))
+      .add(
+        "surprise" -> ChessmenSurprise
+          .is(c)
+          .option(lila.core.chessmen.text(summon[Translate].lang.language, "play.surprise.label"))
+      )
       .add("declineReason" -> c.declineReason.map(_.trans.txt()))
       .add("declineReasonKey" -> c.declineReason.map(_.key))
       .add("open" -> c.open)

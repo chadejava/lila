@@ -39,8 +39,16 @@ final class Setup(
       limit.setupPost.use(rateLimited):
         bindForm(forms.friend)(
           doubleJsonFormError,
-          config =>
+          formConfig =>
             for
+              // chessmen: "Surprise me" (?surprise=1): the server picks the position, kept hidden until the game starts
+              surprise <- getInt("surprise").contains(1).so(chessmenSurpriseFen)
+              config = surprise.fold(formConfig): fen =>
+                formConfig.copy(
+                  variant = chess.variant.FromPosition,
+                  fen = fen.some,
+                  color = lila.lobby.TriColor.Random
+                )
               origUser <- ctx.user.traverse(env.user.perfsRepo.withPerf(_, config.perfType))
               destUser <- userId.so(env.user.api.enabledWithPerf(_, config.perfType))
               denied <- destUser.so(u => env.challenge.granter.isDenied(u.user, config.perfKey.some))
@@ -76,6 +84,7 @@ final class Setup(
                           )
                         .flatMap:
                           case Some(challenge) =>
+                            surprise.so(_ => lila.challenge.ChessmenSurprise.mark(challenge.id)) >>
                             negotiate(
                               Redirect(routes.Round.watcher(challenge.gameId, Color.white)),
                               challengeC.showChallenge(challenge, justCreated = true)
@@ -250,3 +259,19 @@ final class Setup(
           httpOnly = false.some
         )
       )
+
+  /* chessmen: "Surprise me": a mix of positions, never mate puzzles. 30%: a Chess960 start; otherwise a
+   * practice position from the chess.men practice API (win or draw goal: tablebase endgames and engine
+   * middlegames, not curated collections). Falls back to a Chess960 start if the API does not answer. */
+  private def chessmenSurpriseFen: Fu[Option[Fen.Full]] =
+    val chess960 = chess.variant.Chess960.positionToFen(scala.util.Random.nextInt(960))
+    if scala.util.Random.nextInt(100) < 30 then fuccess(chess960)
+    else
+      val goal = if scala.util.Random.nextInt(100) < 60 then "win" else "draw"
+      env.web.chessmenPractice
+        .random(0, goal)
+        .map:
+          _.flatMap(js => (js \ "fen").asOpt[String])
+            .map(Fen.Full.clean)
+            .orElse(chess960)
+        .recover { case _ => chess960 }

@@ -129,6 +129,7 @@ object Chessmen:
       hiddenPrefixes = prefixesOf(hidden)
     // anonymous playground (lila.core.chessmen): players never see each other's identity
     lila.core.chessmen.setAnonymous(config.getOptional[Boolean]("chessmen.anonymous").getOrElse(true))
+    lila.core.chessmen.setText(ChessmenText.get)
     // server-side game analysis off unless switched on (TASK #019)
     lila.core.chessmen.setServerAnalysis(config.getOptional[Boolean]("chessmen.server-analysis").getOrElse(false))
     // challenges and rematches never change ratings (TASK #005 phase 2a)

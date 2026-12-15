@@ -281,5 +281,8 @@
   "mygames.speed.classical": "Klassisch",
   "mygames.speed.unlimited": "Ohne Zeitlimit",
   "mygames.end.noStart": "Nicht begonnen",
-  "mygames.end.insufficient": "Ungenügendes Material"
+  "mygames.end.insufficient": "Ungenügendes Material",
+  "play.surprise.name": "Überrasch mich",
+  "play.surprise.desc": "Eine für dich gewählte Stellung, enthüllt beim Spielbeginn",
+  "play.surprise.label": "Überraschungsstellung"
 }

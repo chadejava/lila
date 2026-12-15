@@ -36,7 +36,8 @@ const allChallenges = (ctrl: ChallengeCtrl, d: ChallengeData, nb: number): VNode
 
 function challenge(ctrl: ChallengeCtrl, dir: ChallengeDirection) {
   return (c: Challenge) => {
-    const fromPosition = c.variant.key === 'fromPosition';
+    // chessmen: a "Surprise me" position stays hidden until the game starts (c.surprise = its label)
+    const fromPosition = c.variant.key === 'fromPosition' && !c.surprise;
     const origColor = c.color === 'random' ? (fromPosition ? c.finalColor : 'random') : c.finalColor;
     const myColor = dir === 'out' ? origColor : origColor === 'random' ? 'random' : opposite(origColor);
     const opponent = dir === 'in' ? c.challenger : c.destUser;
@@ -52,7 +53,7 @@ function challenge(ctrl: ChallengeCtrl, dir: ChallengeDirection) {
             h('span.desc', [
               h('span.is.color-icon.' + myColor),
               ' • ',
-              [i18n.site[c.rated ? 'rated' : 'casual'], timeControl(c.timeControl), c.variant.name].join(
+              [i18n.site[c.rated ? 'rated' : 'casual'], timeControl(c.timeControl), c.surprise ?? c.variant.name].join(
                 ' • ',
               ),
             ]),

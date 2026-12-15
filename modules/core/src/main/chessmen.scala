@@ -34,6 +34,12 @@ object chessmen:
   /* Server-side game analysis (fishnet) is off for the MVP (TASK #019): no request is queued, from the
    * button, studies or automatic triggers; browser analysis is unaffected. Config chessmen.server-analysis,
    * default false. Later: an entitlement check per user can replace this switch (Analyser.allowed). */
+  /* chess.men texts for modules that cannot reach lila.web.ChessmenText (set in Chessmen.load):
+   * (language, key) => text */
+  @volatile private var textOf: (String, String) => String = (_, key) => key
+  def text(language: String, key: String): String = textOf(language, key)
+  def setText(f: (String, String) => String): Unit = textOf = f
+
   @volatile private var serverAnalysisOn = false
   def serverAnalysis: Boolean = serverAnalysisOn
   def setServerAnalysis(value: Boolean): Unit = serverAnalysisOn = value

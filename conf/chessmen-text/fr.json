@@ -281,5 +281,8 @@
   "mygames.speed.classical": "Classique",
   "mygames.speed.unlimited": "Illimitée",
   "mygames.end.noStart": "Non commencée",
-  "mygames.end.insufficient": "Matériel insuffisant"
+  "mygames.end.insufficient": "Matériel insuffisant",
+  "play.surprise.name": "Surprenez-moi",
+  "play.surprise.desc": "Une position choisie pour vous, révélée au début de la partie",
+  "play.surprise.label": "Position surprise"
 }

@@ -35,6 +35,8 @@ export default class SetupController {
   aiLevel: Prop<number>;
 
   variantMenuOpen = toggle(false);
+  // chessmen: "Surprise me" in Challenge a friend: the server picks the position (hidden until the game starts)
+  surprise = toggle(false);
 
   timeControl: TimeControl;
 
@@ -245,8 +247,8 @@ export default class SetupController {
 
   propsToFormData = (color: ColorChoice) =>
     xhr.form({
-      variant: variants.findIndex(v => v === this.variant()) + 1,
-      fen: this.variant() === 'fromPosition' ? this.fen() : undefined,
+      variant: this.isSurprise() ? 1 : variants.findIndex(v => v === this.variant()) + 1,
+      fen: this.variant() === 'fromPosition' && !this.isSurprise() ? this.fen() : undefined,
       timeMode: timeModes.findIndex(tm => tm === this.timeControl.mode()),
       time: this.timeControl.time().toString(),
       increment: this.timeControl.increment().toString(),
@@ -258,7 +260,9 @@ export default class SetupController {
       color,
     });
 
-  validFen = () => this.variant() !== 'fromPosition' || (!this.fenError && !!this.fen());
+  isSurprise = (): boolean => this.gameType === 'friend' && this.surprise();
+
+  validFen = () => this.isSurprise() || this.variant() !== 'fromPosition' || (!this.fenError && !!this.fen());
 
   valid = () =>
     this.validFen() && this.timeControl.valid(this.minimumTimeIfReal()) && this.validConstraints();
@@ -303,7 +307,7 @@ export default class SetupController {
 
     let urlPath = `/setup/${this.gameType}`;
     if (this.gameType === 'hook') urlPath += `/${site.sri}`;
-    const urlParams = { user: this.friendUser || undefined };
+    const urlParams = { user: this.friendUser || undefined, surprise: this.isSurprise() ? 1 : undefined };
     let response;
     try {
       response = await xhr.textRaw(xhr.url(urlPath, urlParams), {

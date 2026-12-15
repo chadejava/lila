@@ -281,5 +281,8 @@
   "mygames.speed.classical": "Klasik",
   "mygames.speed.unlimited": "Tanpa batas waktu",
   "mygames.end.noStart": "Tidak dimulai",
-  "mygames.end.insufficient": "Bahan tidak cukup"
+  "mygames.end.insufficient": "Bahan tidak cukup",
+  "play.surprise.name": "Kejutkan saya",
+  "play.surprise.desc": "Posisi yang dipilihkan untuk Anda, terungkap saat permainan dimulai",
+  "play.surprise.label": "Posisi kejutan"
 }

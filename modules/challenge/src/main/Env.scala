@@ -39,6 +39,9 @@ final class Env(
 
   private val colls = wire[ChallengeColls]
 
+  // chessmen: "Surprise me" challenges keep their position hidden until the game starts
+  ChessmenSurprise.init(colls.surprise)
+
   def version(challengeId: ChallengeId): Fu[SocketVersion] =
     socket.rooms.ask[SocketVersion](challengeId.into(RoomId))(GetVersion.apply)
 
@@ -80,3 +83,4 @@ final class Env(
 private class ChallengeColls(db: lila.db.Db):
   val challenge = db(CollName("challenge"))
   val bulk = db(CollName("challenge_bulk"))
+  val surprise = db(CollName("chessmen_surprise")) // chessmen

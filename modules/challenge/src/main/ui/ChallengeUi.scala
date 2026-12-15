@@ -63,7 +63,10 @@ final class ChallengeUi(helpers: Helpers):
           dataIcon := (if c.initialFen.isDefined then Icon.Feather else c.perfType.icon)
         )(
           div(
-            variantLink(c.variant, c.perfType, c.initialFen),
+            // chessmen: a "Surprise me" challenge names no variant or position until the game starts
+            if lila.challenge.ChessmenSurprise.is(c) then
+              span(lila.core.chessmen.text(ctx.lang.language, "play.surprise.label"))
+            else variantLink(c.variant, c.perfType, c.initialFen),
             br,
             span(cls := "clock"):
               c.daysPerTurn
@@ -190,7 +193,7 @@ final class ChallengeUi(helpers: Helpers):
                         )
                     )
                 },
-              c.notableInitialFen.map: fen =>
+              c.notableInitialFen.filterNot(_ => lila.challenge.ChessmenSurprise.is(c)).map: fen =>
                 frag(
                   br,
                   div(cls := "board-preview", chessgroundMini(fen.board, c.finalColor)(div))
@@ -250,7 +253,7 @@ final class ChallengeUi(helpers: Helpers):
                       )
               ,
               details(c, color),
-              c.notableInitialFen.map: fen =>
+              c.notableInitialFen.filterNot(_ => lila.challenge.ChessmenSurprise.is(c)).map: fen =>
                 div(cls := "board-preview", chessgroundMini(fen.board, !c.finalColor)(div)),
               if relation.has(Relation.Block) then badTag("You have blocked this player.")
               else if c.open.exists(!_.canJoin) then
