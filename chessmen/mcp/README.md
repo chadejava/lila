@@ -51,3 +51,24 @@ Files: `chessmen_mcp.py`, `requirements.txt` (mcp 2.x, pymongo), `chessmen-mcp.s
 - ChatGPT: Settings → Apps & Connectors → Advanced settings → Developer mode on; then Create (custom connector),
   MCP server URL = the address, Authentication = No authentication.
 - claude.ai: Settings → Connectors → Add custom connector → the address.
+
+## Sign-in (OAuth, TASK #016 phase 1)
+
+With `CM_PUBLIC_URL` set, the MCP is an OAuth 2.1 server (`chessmen_mcp_auth.py`): clients such as
+ChatGPT register themselves, the person signs in through the chess.men site (`/auth/to-mcp` there
+issues a one-minute pass, act `mcp`), and only numbers in `CM_MCP_ADMINS` get tokens (access 1 h,
+refresh 30 days, stored as hashes in `CM_STATE_DIR/oauth.sqlite`). Every tool call and sign-in
+attempt goes to `CM_AUDIT` (JSON lines, no IP addresses, 90 days). nginx publishes it under
+`/cm-mcp/` plus the two OAuth discovery addresses at the site root; the MCP address is
+`https://<site>/cm-mcp/mcp`.
+
+| Setting | dev (Bima, `mcp/start-mcp.sh`) |
+|---|---|
+| CM_PUBLIC_URL | https://dev.chess.men/cm-mcp |
+| CM_SIGNIN_URL | https://web.chess.men/auth/to-mcp |
+| CM_PASS_AUD | dev |
+| CM_SITE_KEY_ID / CM_SITE_KEY_FILE | the chess.men site's hand-over key id and its PUBLIC key (`mcp-state/site-public-key.pem`) |
+| CM_MCP_ADMINS | 1001001001 |
+
+Revoke everything: `CM_STATE_DIR=... python chessmen_mcp_auth.py revoke-all`; list: `tokens`.
+
