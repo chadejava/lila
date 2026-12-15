@@ -13,6 +13,10 @@ final class PaginatorBuilder(gameRepo: GameRepo)(using Executor):
   def recentlyCreated(selector: Bdoc, nb: Option[Int] = None) =
     apply(selector, Query.sortCreated, nb)
 
+  // chessmen: the player's own games page (/my-games), more games per page than the default 12
+  def recentlyCreatedPaged(selector: Bdoc, perPage: Int)(page: Int): Fu[Paginator[Game]] =
+    Paginator(noCacheAdapter(selector, Query.sortCreated), currentPage = page, maxPerPage = MaxPerPage(perPage))
+
   def apply(selector: Bdoc, sort: Bdoc, nb: Option[Int] = None)(page: Int): Fu[Paginator[Game]] =
     apply(nb.fold[AdapterLike[Game]](noCacheAdapter(selector, sort)) { cached =>
       noCacheAdapter(selector, sort).withNbResults(fuccess(cached))

@@ -99,15 +99,8 @@ object ChessmenUi:
           a(href := "/terms-of-service")(trans.site.termsOfService()),
           a(href := "/source")(trans.site.sourceCode()),
           a(href := "/support")(t("footer.support"))
-        ),
-        // one line (Chacha 2026-12-12)
-        p(cls := "cm-footer__license")(
-          withFrag(
-            t("footer.line"),
-            a(href := "https://github.com/lichess-org/lila", rel := "noopener")(t("footer.lichessProject")),
-            a(href := "/source")("GNU Affero General Public License")
-          )
         )
+        // chessmen: no licence line (Chacha 2026-12-15); the AGPL source stays linked as Source Code above
       )
     )
 
@@ -665,6 +658,91 @@ object ChessmenUi:
         span(cls := "cm-option__sub")(text)
       )
     )
+
+  /* ---------- My games (Chacha 2026-12-15) ---------- */
+
+  /* The signed-in player's own games, newest first (controllers.Main.myGames). The opponent is shown by the
+   * per-game alias, as in the game; an AI Player by its name and strength once the game is over (TASK #011).
+   * No ratings, no account numbers. */
+  def myGames(pager: scalalib.paginator.Paginator[lila.core.game.Game], me: lila.core.userId.UserId)(using
+      Translate
+  ) =
+    import _root_.chess.Status
+    def opponentName(g: lila.core.game.Game, color: _root_.chess.Color): String =
+      val o = g.opponent(color)
+      o.aiLevel match
+        case Some(level) if g.finishedOrAborted && lila.core.chessmenAi.is(level) => lila.core.chessmenAi.label(level)
+        case Some(level) if !lila.core.chessmenAi.is(level) => s"AI Player · Playing Level $level"
+        case _ => lila.core.chessmen.alias(o.id.value, o.color.white)
+    def result(g: lila.core.game.Game, color: _root_.chess.Color): (String, String) =
+      if g.aborted then ("aborted", t("mygames.aborted"))
+      else if !g.finished then ("playing", t("mygames.playing"))
+      else
+        g.winnerColor match
+          case Some(c) if c == color => ("won", t("mygames.won"))
+          case Some(_) => ("lost", t("mygames.lost"))
+          case None => ("draw", t("mygames.draw"))
+    def reason(g: lila.core.game.Game): Option[String] =
+      g.status match
+        case Status.Mate => t("mygames.end.mate").some
+        case Status.Resign => t("mygames.end.resign").some
+        case Status.Outoftime => t("mygames.end.time").some
+        case Status.Timeout => t("mygames.end.left").some
+        case Status.Stalemate => t("mygames.end.stalemate").some
+        case Status.Draw => t("mygames.end.agreed").some
+        case _ => none
+    def pageLink(n: Int) = if n <= 1 then "/my-games" else s"/my-games?page=$n"
+    Page(t("mygames.title")):
+      main(cls := "page-small box cm-mygames")(
+        div(cls := "box__top")(h1(t("mygames.title"))),
+        p(cls := "cm-mygames__intro")(t("mygames.intro")),
+        if pager.nbResults == 0 then p(cls := "cm-mygames__empty")(t("mygames.empty"))
+        else
+          frag(
+            table(cls := "slist cm-mygames__list")(
+              thead(
+                tr(
+                  th(t("mygames.date")),
+                  th(t("mygames.timeControl")),
+                  th(t("mygames.opponent")),
+                  th(t("mygames.result")),
+                  th(cls := "cm-mygames__moves")(t("mygames.moves")),
+                  th()
+                )
+              ),
+              tbody(
+                pager.currentPageResults.flatMap: g =>
+                  g.player(me).map: p =>
+                    val color = p.color
+                    val (kind, label) = result(g, color)
+                    val href =
+                      if g.finishedOrAborted then s"/${g.id}/${color.name}" else s"/${g.fullIdOf(color)}"
+                    tr(
+                      td(tag("time")(cls := "timeago abs", attr("datetime") := g.createdAt.toString)(nbsp)),
+                      td(g.clock.fold("-")(_.config.show)),
+                      td(
+                        span(cls := s"cm-mygames__color cm-mygames__color--${color.name}", title := color.name),
+                        opponentName(g, color)
+                      ),
+                      td(cls := s"cm-mygames__result cm-mygames__result--$kind")(
+                        label,
+                        reason(g).map(r => span(cls := "cm-mygames__reason")(" · ", r))
+                      ),
+                      td(cls := "cm-mygames__moves")(((g.playedPlies.value + 1) / 2).toString),
+                      td(a(cls := "button button-empty", st.href := href)(t("mygames.open")))
+                    )
+              )
+            ),
+            (pager.currentPage > 1 || pager.nextPage.isDefined).option(
+              div(cls := "cm-mygames__pager")(
+                (pager.currentPage > 1).option(
+                  a(cls := "button button-empty", href := pageLink(pager.currentPage - 1))(t("mygames.newer"))
+                ),
+                pager.nextPage.map(n => a(cls := "button button-empty", href := pageLink(n))(t("mygames.older")))
+              )
+            )
+          )
+      )
 
   /* ---------- Challenge a friend (Chacha 2026-12-15: replaces the Chess tools card) ---------- */
 

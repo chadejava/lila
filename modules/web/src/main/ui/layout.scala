@@ -162,6 +162,7 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
         ),
         div(cls := "cm-user__menu")(
           p(cls := "cm-user__who")("Signed in as ", strong(number)),
+          a(cls := "cm-user__item", href := "/my-games")("My games"),
           Chessmen.siteUrl.isDefined.option(
             frag(
               a(cls := "cm-user__item", href := siteLink("/my-coach"))("My coach"),

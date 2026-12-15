@@ -1319,3 +1319,75 @@ main.page-menu .page-menu__content h2 {
   background: color-mix(in srgb, $c-bad 12%, transparent);
   font-size: 15px;
 }
+
+/* ---------- My games (Chacha 2026-12-15, ChessmenUi.myGames) ---------- */
+
+.cm-mygames {
+  &__intro,
+  &__empty {
+    padding: 0 var(--box-padding, 2em) 1em;
+    color: $c-font-dim;
+  }
+
+  &__list {
+    td,
+    th {
+      vertical-align: middle;
+    }
+
+    td:last-child {
+      text-align: right;
+    }
+  }
+
+  &__color {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 8px;
+    border: 1px solid $c-border;
+    border-radius: 50%;
+    vertical-align: middle;
+
+    &--white {
+      background: #fff;
+    }
+
+    &--black {
+      background: #222;
+    }
+  }
+
+  &__result {
+    font-weight: 600;
+
+    &--won {
+      color: var(--cm-highlight);
+    }
+
+    &--lost {
+      color: $c-bad;
+    }
+  }
+
+  &__reason {
+    font-weight: normal;
+    color: $c-font-dim;
+  }
+
+  &__moves {
+    text-align: right;
+  }
+
+  &__pager {
+    display: flex;
+    justify-content: space-between;
+    padding: 1em var(--box-padding, 2em);
+  }
+
+  @media (max-width: at-most($x-small)) {
+    &__moves {
+      display: none;
+    }
+  }
+}

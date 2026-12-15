@@ -79,6 +79,16 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
     if !lila.web.Chessmen.aiPlay then Redirect("/")
     else Ok.page(lila.web.ui.ChessmenUi.aiPage)
 
+  /* chessmen: the signed-in player's own games, newest first (Chacha 2026-12-15). Only the player sees the
+   * list: profiles and other players' game lists stay hidden. Opponents are shown by their per-game alias,
+   * an AI Player by its strength once the game is over; no ratings. */
+  def myGames(page: Int) = Auth { _ ?=> me ?=>
+    env.game.paginator
+      .recentlyCreatedPaged(lila.game.Query.user(me.userId), perPage = 30)(page.atLeast(1).atMost(1000))
+      .flatMap: pager =>
+        Ok.page(lila.web.ui.ChessmenUi.myGames(pager, me.userId))
+  }
+
   def aiSession = Anon:
     if !lila.web.Chessmen.aiPlay then NotFound(jsonError("Not available."))
     else env.web.chessmenPractice.aiSession.map((status, json) => Status(status)(json).as(JSON))
