@@ -62,7 +62,8 @@ object page:
           metaThemeColor,
           st.headTitle:
             val prodTitle = p.fullTitle | s"${p.title} • $siteName"
-            if env.mode.isProd then prodTitle
+            // chessmen: no account name in the title, also on dev (the name is the chess.men number)
+            if env.mode.isProd || lila.core.chessmen.anonymous then prodTitle
             else s"${ctx.me.so(_.username.value + " ")} $prodTitle"
           ,
           cssTag("lib.theme.all"),

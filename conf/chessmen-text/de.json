@@ -175,6 +175,7 @@
   "play.wait.stops": "Üben oder einen Freund herausfordern beendet die Suche.",
   "play.wait.pickOther": "Suche beendet. Wählen Sie eine andere Bedenkzeit.",
   "play.wait.found": "Gegner gefunden. Die Partie beginnt…",
+  "play.wait.cancelling": "Wird abgebrochen…",
   "play.friendText": "Teilen Sie einen Link oder scannen Sie einen QR-Code.",
   "play.aiTitle": "Mit Künstlicher Intelligenz spielen",
   "play.aiText": "Wählen Sie eine KI-Spielstärke und spielen Sie.",

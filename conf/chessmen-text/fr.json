@@ -175,6 +175,7 @@
   "play.wait.stops": "S'entraîner ou défier un ami arrête la recherche.",
   "play.wait.pickOther": "Recherche arrêtée. Choisissez une autre cadence.",
   "play.wait.found": "Adversaire trouvé. La partie commence…",
+  "play.wait.cancelling": "Annulation…",
   "play.friendText": "Partagez un lien ou scannez un code QR.",
   "play.aiTitle": "Jouer avec l'Intelligence Artificielle",
   "play.aiText": "Choisissez une force de jeu de l'IA et jouez.",

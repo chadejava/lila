@@ -175,6 +175,7 @@
   "play.wait.stops": "Practicing or challenging a friend stops the search.",
   "play.wait.pickOther": "Search stopped. Choose another time control.",
   "play.wait.found": "Opponent found. Starting the game…",
+  "play.wait.cancelling": "Cancelling…",
   "play.friendText": "Share a link or scan a QR code.",
   "play.aiTitle": "Play with Artificial Intelligence",
   "play.aiText": "Choose an AI Playing Strength and play.",

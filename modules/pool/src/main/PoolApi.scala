@@ -37,10 +37,19 @@ final class PoolApi(
           if id == poolId then
             rageSitOf(member.userId).foreach: rageSit =>
               actor ! Join(member.copy(rageSitCounter = rageSit.counterView))
-          else actor ! Leave(member.userId)
+          else actor ! Leave(member.userId, "switch")
       case _ =>
 
   def leave(poolId: PoolConfigId, userId: UserId) = sendTo(poolId, Leave(userId))
+
+  // chessmen: see lila.core.pool.PoolApi.leaveAck
+  def leaveAck(poolId: PoolConfigId, userId: UserId, reason: String): Fu[Boolean] =
+    actors
+      .get(poolId)
+      .fold(fuFalse): actor =>
+        val promise = Promise[Boolean]()
+        actor ! LeaveAck(userId, reason, promise)
+        promise.future
 
   def poolOf(clock: chess.Clock.Config): Option[PoolConfigId] =
     configs.find(_.clock == clock).map(_.id)

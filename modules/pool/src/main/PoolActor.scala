@@ -19,6 +19,15 @@ final private class PoolActor(
 
   private var lastPairedUserIds = Set.empty[UserId]
 
+  // chessmen: searches being logged (waitLog): user -> (random search id, start)
+  private var searches = Map.empty[UserId, (String, Instant)]
+  private def endSearch(userId: UserId, ev: String, extra: String = ""): Unit =
+    searches
+      .get(userId)
+      .foreach: (sid, start) =>
+        waitLog(ev, sid, config.id.value, waitLog.since(start) + extra)
+        searches = searches - userId
+
   var nextWave: Cancellable = scala.compiletime.uninitialized
 
   given Executor = context.dispatcher
@@ -41,6 +50,10 @@ final private class PoolActor(
       members.find(m => joiner.userId.is(m.userId)) match
         case None =>
           members = members :+ joiner
+          if joiner.from == PoolFrom.Socket then
+            val sid = ThreadLocalRandom.nextString(8)
+            searches = searches + (joiner.userId -> (sid, nowInstant))
+            waitLog("start", sid, config.id.value)
           // #TODO #FIXME race condition. several full waves can be sent here.
           if members.sizeIs >= config.wave.players.value then self ! FullWave
         case Some(existing) if existing.ratingRange != joiner.ratingRange =>
@@ -49,11 +62,22 @@ final private class PoolActor(
         case _ => // no change
       members
 
-    case Leave(userId) =>
+    case Leave(userId, ev) =>
       members
         .find(_.userId == userId)
         .foreach: member =>
           members = members.filterNot(_ == member)
+          endSearch(userId, ev) // "switch": joined another pool; "gone": page closed, Board API
+
+    // chessmen: a cancel the player waits for. Answered in order with the waves: once answered "not
+    // paired", the member is out and no later wave can pair them; "paired" = the last wave paired them.
+    case LeaveAck(userId, reason, promise) =>
+      members.find(_.userId == userId) match
+        case Some(member) =>
+          members = members.filterNot(_ == member)
+          endSearch(userId, if reason == "switch" then "switch" else "cancel", s" reason=$reason")
+          promise.success(false)
+        case None => promise.success(lastPairedUserIds(userId))
 
     case ScheduledWave =>
       monitor.scheduled(monId).increment()
@@ -84,6 +108,9 @@ final private class PoolActor(
       )
 
       members = members.diff(pairedMembers).map(_.incMisses)
+      pairings.foreach: p =>
+        val pairId = ThreadLocalRandom.nextString(8)
+        p.members.foreach(m => endSearch(m.userId, "paired", s" pair=$pairId"))
 
       gameStarter(config, pairings)
 
@@ -100,8 +127,10 @@ final private class PoolActor(
     // lila-ws sends us the list of sris currently connected through WS
     // so we can cleanup members that are not connected anymore
     case Sris(sris) =>
-      members = members.filter: member =>
+      val (kept, gone) = members.partition: member =>
         member.from != PoolFrom.Socket || sris.contains(member.sri)
+      members = kept
+      gone.foreach(m => endSearch(m.userId, "gone"))
 
   val monitor = lila.mon.lobby.pool.wave
   val monId = config.id.value.replace('+', '_')
@@ -109,7 +138,8 @@ final private class PoolActor(
 private object PoolActor:
 
   case class Join(member: PoolMember) extends AnyVal
-  case class Leave(userId: UserId) extends AnyVal
+  case class Leave(userId: UserId, ev: String = "gone") // chessmen: ev for the waiting log
+  case class LeaveAck(userId: UserId, reason: String, promise: Promise[Boolean])
 
   case object ScheduledWave
   case object FullWave

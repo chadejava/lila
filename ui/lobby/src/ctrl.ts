@@ -282,32 +282,69 @@ export default class LobbyController {
   };
 
   // stop searching: pool membership (signed in) or the guest's own seek
-  cancelWait = () => {
+  /* chessmen: stopping a search waits for the server's answer ("cmWaitAck"), which comes in order with
+   * the pairing: either the search is gone and cannot be paired any more, or a game was already made and
+   * opens. Until then the panel says "Cancelling…" and the tiles do nothing. Without an answer (connection
+   * lost) the request is sent again every 4 s; it is harmless to repeat. reason goes to the waiting
+   * statistics: cancel, other, practice, friend, switch. */
+  cancelling?: { tc: string; then?: () => void; paired?: boolean };
+  private cancelRetry?: number;
+
+  stopSearch = (reason: string, then?: () => void) => {
+    if (this.cancelling) return;
     const own = this.ownHook();
-    // straight to the server: clickHook ignores clicks while the seek list is animating (hooks.stepping)
-    if (own) {
-      this.socket.send('cancel', own.id);
-      this.cancelledHook = own.id;
+    const member = this.poolMember;
+    if (!own && !member) {
+      then?.();
+      this.redraw();
+      return;
     }
-    this.leavePool();
-    this.waitSince = undefined;
+    let send: () => void;
+    if (member) {
+      this.poolMember = undefined;
+      send = () => this.socket.send('poolOut', { id: member.id, cm: reason });
+    } else {
+      this.cancelledHook = own!.id;
+      send = () => this.socket.send('cancel', { cm: reason });
+    }
+    this.cancelling = { tc: member?.id ?? own!.clock, then };
+    send();
+    this.cancelRetry = window.setInterval(send, 4000);
+    this.redraw();
+  };
+
+  onWaitAck = (d: { paired: boolean; url?: string }) => {
+    if (!this.cancelling) return;
+    window.clearInterval(this.cancelRetry);
+    this.cancelRetry = undefined;
+    if (d.paired) {
+      // too late to cancel: the game exists. Open it (guests get its address; members get the usual
+      // redirect, and the page reloads if that was lost with the connection).
+      this.cancelling.paired = true;
+      if (d.url) location.href = d.url;
+      else setTimeout(() => site.reload(), 8000);
+    } else {
+      const then = this.cancelling.then;
+      this.cancelling = undefined;
+      this.waitSince = undefined;
+      then?.();
+    }
     this.redraw();
   };
 
   clickPreset = (id: string) => {
     // a second click within a moment (double click, impatient tap) is ignored: no duplicate request
     const now = Date.now();
-    if (now - this.lastPresetClick < 700) return;
+    if (now - this.lastPresetClick < 700 || this.cancelling) return;
     this.lastPresetClick = now;
     this.waitNote = undefined;
-    this.waitSince = undefined;
-    const own = this.ownHook();
-    if (own) {
-      this.socket.send('cancel', own.id); // cancel the waiting seek (not clickHook: it can ignore the click)
-      this.cancelledHook = own.id;
-      if (own.clock === id) return;
+    const current = this.poolMember?.id ?? this.ownHook()?.clock;
+    if (current === id) this.stopSearch('cancel');
+    else if (current) this.stopSearch('switch', () => this.clickPool(id));
+    else {
+      this.waitSince = undefined;
+      this.clickPool(id);
     }
-    this.clickPool(id);
   };
 
   clickPool = (id: string) => {

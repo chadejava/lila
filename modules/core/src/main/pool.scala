@@ -56,4 +56,6 @@ trait PoolApi:
   def poolPerfKeys: Map[PoolConfigId, PerfKey]
   def join(poolId: PoolConfigId, member: PoolMember): Unit
   def leave(poolId: PoolConfigId, user: UserId): Unit
+  // chessmen: leave with a confirmation, answered in order with the pool's pairing: true = already paired
+  def leaveAck(poolId: PoolConfigId, user: UserId, reason: String): scala.concurrent.Future[Boolean]
   def poolOf(clock: Clock.Config): Option[PoolConfigId]

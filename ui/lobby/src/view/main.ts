@@ -64,7 +64,7 @@ function renderPresets(ctrl: LobbyController) {
             type: 'button',
             'data-id': p.id,
             'aria-pressed': active ? 'true' : 'false',
-            disabled: !!ctrl.redirecting,
+            disabled: !!ctrl.redirecting || !!ctrl.cancelling,
           },
           class: { active, dim: !!waiting && !active },
           hook: bind('click', () => ctrl.clickPreset(p.id), ctrl.redraw),
@@ -89,11 +89,22 @@ const mmss = (sec: number) =>
 
 const waitStage = (sec: number): number => (sec < 15 ? 0 : sec < 30 ? 1 : sec < 60 ? 2 : 3);
 
+const tcLine = (id: string) => {
+  const preset = presets.find(p => p.id === id);
+  return preset ? `${i18n.site[preset.speed]} · ${id}` : id;
+};
+
 function renderSearching(ctrl: LobbyController) {
   const waiting = waitingOn(ctrl);
-  const sec = ctrl.waitSeconds(!!waiting && !ctrl.redirecting);
   const t = (key: string, fallback: string) => cmText(ctrl, key, fallback);
-  if (ctrl.redirecting && waiting)
+  const c = ctrl.cancelling;
+  if (c && !c.paired)
+    return div('.cm-wait.cancelling', { attrs: { role: 'status', 'aria-live': 'polite' } }, [
+      h('p.cm-wait__title', t('play.wait.cancelling', 'Cancelling…')),
+      h('p.cm-wait__tc', tcLine(c.tc)),
+    ]);
+  const sec = ctrl.waitSeconds(!!waiting && !ctrl.redirecting);
+  if ((ctrl.redirecting && waiting) || c?.paired)
     return div('.cm-wait.found', { attrs: { role: 'status', 'aria-live': 'polite' } }, [
       h('p.cm-wait__title', t('play.wait.found', 'Opponent found. Starting the game…')),
     ]);
@@ -105,7 +116,6 @@ function renderSearching(ctrl: LobbyController) {
         ? [t('play.wait.pickOther', 'Search stopped. Choose another time control.')]
         : [],
     );
-  const preset = presets.find(p => p.id === waiting);
   const stage = waitStage(sec);
   const title = [
     t('play.wait.finding', 'Finding an opponent…'),
@@ -116,11 +126,7 @@ function renderSearching(ctrl: LobbyController) {
   return div('.cm-wait', { class: { long: stage >= 2 } }, [
     // the title is announced only when it changes (aria-live), not every second
     h('p.cm-wait__title', { attrs: { role: 'status', 'aria-live': 'polite' } }, title),
-    h('p.cm-wait__tc', [
-      preset ? i18n.site[preset.speed] : null,
-      preset ? ' · ' : null,
-      waiting,
-    ]),
+    h('p.cm-wait__tc', tcLine(waiting)),
     h(
       'p.cm-wait__time',
       { attrs: { 'aria-hidden': 'true' } },
@@ -129,7 +135,7 @@ function renderSearching(ctrl: LobbyController) {
     stage >= 2 && ctrl.waitKept < stage ? renderWaitOptions(ctrl, stage) : null,
     h(
       'button.button.button-empty.cm-wait__cancel',
-      { attrs: { type: 'button' }, hook: bind('click', ctrl.cancelWait, ctrl.redraw) },
+      { attrs: { type: 'button' }, hook: bind('click', () => ctrl.stopSearch('cancel'), ctrl.redraw) },
       t('play.cancel', 'Cancel'),
     ),
   ]);
@@ -144,18 +150,15 @@ function renderWaitOptions(ctrl: LobbyController, stage: number) {
       label,
     );
   const keep = btn(t('play.wait.keep', 'Keep waiting'), () => (ctrl.waitKept = stage), true);
-  const other = btn(t('play.wait.other', 'Try another time control'), () => {
-    ctrl.cancelWait();
-    ctrl.waitNote = 'pickOther';
-  });
-  const practice = btn(t('play.wait.practice', 'Practice an endgame'), () => {
-    ctrl.cancelWait();
-    location.href = '/position/next?goal=win';
-  });
-  const friend = btn(t('play.wait.friend', 'Challenge a friend'), () => {
-    ctrl.cancelWait();
-    ctrl.setupCtrl.openModal('friend');
-  });
+  const other = btn(t('play.wait.other', 'Try another time control'), () =>
+    ctrl.stopSearch('other', () => (ctrl.waitNote = 'pickOther')),
+  );
+  const practice = btn(t('play.wait.practice', 'Practice an endgame'), () =>
+    ctrl.stopSearch('practice', () => (location.href = '/position/next?goal=win')),
+  );
+  const friend = btn(t('play.wait.friend', 'Challenge a friend'), () =>
+    ctrl.stopSearch('friend', () => ctrl.setupCtrl.openModal('friend')),
+  );
   return div('.cm-wait__options', [
     div('.cm-wait__buttons', stage === 2 ? [keep, other, practice] : [keep, practice, friend]),
     h('p.cm-wait__hint', t('play.wait.stops', 'Practicing or challenging a friend stops the search.')),

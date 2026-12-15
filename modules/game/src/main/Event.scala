@@ -267,7 +267,8 @@ object Event:
             Color.White.name -> rds.white,
             Color.Black.name -> rds.black
           ))
-        .add("boosted" -> game.boosted)
+        // chessmen: no "short rated game" block on the rematch button while rematches are casual
+        .add("boosted" -> (game.boosted && !lila.core.chessmen.casualChallenges))
 
   case object Reload extends Empty:
     def typ = "reload"

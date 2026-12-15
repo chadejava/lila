@@ -165,6 +165,15 @@ final class LobbySocket(
         o.str("d").foreach { id =>
           lobby ! BiteHook(id, member.sri, member.user)
         }
+    // chessmen: the home page's waiting panel sends d.cm (why: cancel, other, practice, friend, switch)
+    // and waits for "cmWaitAck" before it says the search stopped (TASK #005 phase 2b)
+    case ("cancel", o) if o.obj("d").exists(_.contains("cm")) =>
+      HookPoolLimit(member, cost = 1, msg = "cancel"):
+        val reason = cmReason(o)
+        lobby
+          .ask[CancelResult](CancelHookAck(member.sri, reason, _))
+          .foreach: r =>
+            send.exec(P.Out.tellSri(member.sri, cmWaitAck(r.paired, r.url)))
     case ("cancel", _) =>
       HookPoolLimit(member, cost = 1, msg = "cancel"):
         lobby ! CancelHook(member.sri)
@@ -214,6 +223,17 @@ final class LobbySocket(
               )
             )
     // leaving a pool
+    case ("poolOut", o) if o.obj("d").exists(_.contains("cm")) =>
+      HookPoolLimit(member, cost = 1, msg = s"poolOut $o"):
+        for
+          d <- o.obj("d")
+          id <- d.str("id")
+          user <- member.user
+        do
+          poolApi
+            .leaveAck(PoolConfigId(id), user.id, cmReason(o))
+            .foreach: paired =>
+              send.exec(P.Out.tellSri(member.sri, cmWaitAck(paired, None)))
     case ("poolOut", o) =>
       HookPoolLimit(member, cost = 1, msg = s"poolOut $o"):
         for
@@ -226,6 +246,12 @@ final class LobbySocket(
         lobby ! HookSub(member, value = true)
     // leaving the hooks view
     case ("hookOut", _) => actor ! HookSub(member, value = false)
+
+  private val cmReasons = Set("cancel", "other", "practice", "friend", "switch")
+  private def cmReason(o: JsObject): String =
+    o.obj("d").flatMap(_.str("cm")).filter(cmReasons).getOrElse("cancel")
+  private def cmWaitAck(paired: Boolean, url: Option[String]) =
+    makeMessage("cmWaitAck", Json.obj("paired" -> paired, "url" -> url))
 
   private def getOrConnect(sri: Sri, userOpt: Option[UserId]): Fu[Member] =
     actor

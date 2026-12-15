@@ -43,7 +43,8 @@ final private class Rematcher(
     g.finishedOrAborted &&
       g.nonMandatory &&
       !g.hasRule(_.noRematch) &&
-      !g.boosted &&
+      // chessmen: rematches are casual (pickedOpponent), so a short rated game no longer blocks one
+      (!g.boosted || lila.core.chessmen.casualChallenges) &&
       !(g.hasAi && g.variant == FromPosition && g.clock.exists(_.config.limitSeconds < 60))
 
   def yes(pov: Pov): Fu[Events] =

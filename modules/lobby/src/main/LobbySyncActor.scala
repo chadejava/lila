@@ -1,5 +1,6 @@
 package lila.lobby
 
+import scalalib.ThreadLocalRandom
 import scalalib.actor.SyncActor
 
 import lila.common.Bus
@@ -28,6 +29,17 @@ final private class LobbySyncActor(
       println(s"stub trouper received: $msg")
     }
 
+  // chessmen: sockets whose seek was just joined (game being created): sri -> (when, game url once known).
+  // A cancel arriving after the join is answered "paired", so the page opens the game instead.
+  private var justPaired = Map.empty[Sri, (Instant, Option[String])]
+  private def markPaired(sri: Sri, url: Option[String]) =
+    val cutoff = nowInstant.minusSeconds(60)
+    justPaired = justPaired.filter(_._2._1.isAfter(cutoff)) + (sri -> (nowInstant, url))
+
+  private def tc(hook: Hook) = hook.clock.show
+  private def logEnd(hook: Hook, ev: String, extra: String = "") =
+    if hook.user.isEmpty then waitLog(ev, hook.id, tc(hook), waitLog.since(hook.createdAt) + extra)
+
   val process: SyncActor.Receive =
 
     // solve circular reference
@@ -35,15 +47,22 @@ final private class LobbySyncActor(
 
     case msg @ SetupBus.AddHook(hook) =>
       lila.mon.lobby.hook.create.increment()
-      hookRepo.bySri(hook.sri).foreach(remove)
+      hookRepo.bySri(hook.sri).foreach: h =>
+        logEnd(h, "switch")
+        remove(h)
       hook.sid.so: sid =>
         hookRepo.bySid(sid).foreach(remove)
       (!hook.compatibleWithPools).so(findCompatible(hook)) match
         case Some(h) =>
-          biteHook(h.id, hook.sri, hook.user)
+          val pairId = ThreadLocalRandom.nextString(8)
+          if hook.user.isEmpty then
+            waitLog("start", hook.id, tc(hook))
+            waitLog("paired", hook.id, tc(hook), s" wait=0.0 pair=$pairId")
+          biteHook(h.id, hook.sri, hook.user, pairId)
           publishRemoveHook(hook)
         case None =>
           hookRepo.save(msg.hook)
+          if hook.user.isEmpty then waitLog("start", hook.id, tc(hook))
           socket ! msg
 
     case msg @ SetupBus.AddSeek(seek) =>
@@ -58,6 +77,20 @@ final private class LobbySyncActor(
 
     case CancelHook(sri) =>
       hookRepo.bySri(sri).foreach(remove)
+
+    case CancelHookAck(sri, reason, promise) =>
+      hookRepo.bySri(sri) match
+        case Some(hook) =>
+          logEnd(hook, if reason == "switch" then "switch" else "cancel", s" reason=$reason")
+          remove(hook)
+          promise.success(CancelResult(paired = false, url = None))
+        case None =>
+          promise.success:
+            justPaired.get(sri) match
+              case Some((_, url)) => CancelResult(paired = true, url = url)
+              case None => CancelResult(paired = false, url = None)
+
+    case JoinFailed(sris) => justPaired = justPaired -- sris
 
     case CancelSeek(seekId, user) =>
       seekApi.removeBy(seekId, user.id)
@@ -79,7 +112,9 @@ final private class LobbySyncActor(
                   biter(seek, user).foreach(this.!)
         }
 
-    case msg @ JoinHook(_, hook, game, _) =>
+    case msg @ JoinHook(sri, hook, game, creatorColor) =>
+      markPaired(hook.sri, s"/${game.pov(creatorColor).fullId}".some)
+      markPaired(sri, s"/${game.pov(!creatorColor).fullId}".some)
       onStart.exec(game.id)
       socket ! msg
       remove(hook)
@@ -121,7 +156,10 @@ final private class LobbySyncActor(
       lila.mon.actor.queueSize("lobby").update(queueSize)
       promise.success(())
 
-    case RemoveHooks(hooks) => hooks.foreach(remove)
+    case RemoveHooks(hooks) =>
+      hooks.foreach: h =>
+        logEnd(h, "gone")
+        remove(h)
 
     case Resync => socket ! HookIds(hookRepo.ids)
 
@@ -140,11 +178,22 @@ final private class LobbySyncActor(
       .foreach:
         if _ then () else f
 
-  private def biteHook(hookId: String, sri: Sri, user: Option[LobbyUser]) =
+  private def biteHook(
+      hookId: String,
+      sri: Sri,
+      user: Option[LobbyUser],
+      pairId: String = ThreadLocalRandom.nextString(8)
+  ) =
     hookRepo.byId(hookId).foreach { hook =>
       remove(hook)
       hookRepo.bySri(sri).foreach(remove)
-      biter(hook, sri, user).foreach(this.!)
+      // chessmen: from here on, a cancel by either player is answered "paired"
+      markPaired(hook.sri, None)
+      markPaired(sri, None)
+      logEnd(hook, "paired", s" pair=$pairId")
+      val joined = biter(hook, sri, user)
+      joined.foreach(this.!)
+      joined.failed.foreach(_ => this ! JoinFailed(List(hook.sri, sri)))
     }
 
   private def findCompatible(hook: Hook): Option[Hook] =

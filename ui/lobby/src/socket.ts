@@ -31,6 +31,9 @@ export default class LobbySocket {
         ctrl.hooks.syncIds(ids.match(/.{8}/g) || []);
         ctrl.redraw();
       },
+      cmWaitAck(d: { paired: boolean; url?: string }) {
+        ctrl.onWaitAck(d); // chessmen: answer to stopping a search (ctrl.stopSearch)
+      },
       reload_seeks() {
         if (ctrl.tab === 'seeks') ctrl.fetchSeeks();
       },
