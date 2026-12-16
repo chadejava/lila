@@ -470,10 +470,10 @@ def substitution(kind, tc, leaver_role, leave_on, label, members):
           f"ra={c.get('ra')}, ai={ai_p.get('ai')}, fields {sorted(ai_p)} / {sorted(hu_p)}")
     if kind == "member":
         uid = A_ID if stayer.sess is members[0] else B_ID
-        us = c.get("us") or []
+        us = ((c.get("us") or []) + ["", ""])[:2]  # the database leaves out a trailing empty entry
         idx = 0 if stayer.color == "white" else 1
         check(rec, "same colours: remaining member on the same side, AI side has no account",
-              len(us) == 2 and us[idx] == uid and not us[1 - idx], f"us={us}")
+              us[idx] == uid and not us[1 - idx], f"us={us}")
     after_takeover = None
     if kind == "member":
         time.sleep(2)
