@@ -154,6 +154,7 @@ export function initModule(opts: PracticeOpts): void {
 
 
   function reset() {
+    root.classList.remove('cm-practice-page--solved');
     pos = Chess.fromSetup(parseFen(opts.position.fen).unwrap()).unwrap();
     moves = [];
     sans = [];
@@ -261,9 +262,11 @@ export function initModule(opts: PracticeOpts): void {
     sync(lastMove);
     if (finished && !answer.survival) cmCompleted(cmOutcome(answer.outcome));
     if (finished && answer.survival) return finishSurvival(answer);
-    // a puzzle not solved: the "Try again" button resets the same diagram (focused, so Enter retries)
-    if (finished && goal === 'mate' && answer.outcome === 'failed')
-      root.querySelector<HTMLElement>('.cm-practice-restart')?.focus();
+    // a puzzle (TASK #025): not solved -> the attempt stays visible a moment, then the same diagram comes back with
+    // an encouraging line (unlimited attempts, never the solution); solved -> a short celebration and the focus on
+    // "Another puzzle"
+    if (finished && goal === 'mate' && answer.outcome === 'failed') return puzzleRetry(answer);
+    if (finished && goal === 'mate' && answer.outcome === 'solved') return puzzleSolved(answer);
     status(
       finished
         ? (answer.outcome && outcomeText(answer.outcome, answer.message || '')) ||
@@ -271,6 +274,29 @@ export function initModule(opts: PracticeOpts): void {
             txt('practice.over', 'The game is over.')
         : yourMove(),
     );
+  }
+
+  // ---------- puzzles (TASK #025) ----------
+
+  function puzzleRetry(answer: MoveAnswer) {
+    status(outcomeText('failed', answer.message || ''));
+    busy = true;
+    sync();
+    setTimeout(() => {
+      busy = false;
+      reset();
+      status(txt('practice.puzzleReset', 'Good try! The position is back: look for another idea.'));
+    }, 1600);
+  }
+
+  function puzzleSolved(answer: MoveAnswer) {
+    status(
+      `${outcomeText('solved', answer.message || '')} ${txt('practice.solvedCheer', 'Well done! Ready for another one?')}`,
+    );
+    root.classList.remove('cm-practice-page--solved');
+    void root.offsetWidth; // restart the animation when solved again after "Try again"
+    root.classList.add('cm-practice-page--solved');
+    root.querySelector<HTMLElement>('.cm-practice-next')?.focus();
   }
 
   // ---------- Survival: the result at the end ----------

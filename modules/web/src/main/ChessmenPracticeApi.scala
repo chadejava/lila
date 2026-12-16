@@ -36,13 +36,21 @@ final class ChessmenPracticeApi(
   def enabled = endpoint.isDefined
 
   /* goal: "win" (default), "draw" (hold a drawn position), "save" (defend a lost one) or "mate" (a puzzle of the
-   * configured collections). hero: the home card, where a collection may take its configured share of the picks. */
-  def random(exclude: Int, goal: String = "win", hero: Boolean = false): Fu[Option[JsObject]] =
+   * configured collections). hero: the home card, where a collection may take its configured share of the picks.
+   * collection (TASK #025): "Another puzzle" stays in the puzzle's own collection when it is one of the configured
+   * ones (else all of them, as before). */
+  def random(
+      exclude: Int,
+      goal: String = "win",
+      hero: Boolean = false,
+      collection: Option[String] = None
+  ): Fu[Option[JsObject]] =
     val g = if goal == "draw" || goal == "save" || goal == "mate" then goal else "win"
     val withCollections = collections.nonEmpty && (hero && g == "win" || g == "mate")
     if g == "mate" && !withCollections then fuccess(none)
     else
-      val c = if withCollections then s"&collections=${collections.mkString(",")}" else ""
+      val asked = collection.filter(c => g == "mate" && collections.contains(c)).fold(collections)(List(_))
+      val c = if withCollections then s"&collections=${asked.mkString(",")}" else ""
       getPosition(s"action=random&goal=$g&exclude=$exclude$c")
 
   def position(id: Int): Fu[Option[JsObject]] = getPosition(s"action=position&id=$id")

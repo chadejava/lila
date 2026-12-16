@@ -323,7 +323,7 @@ object ChessmenUi:
           p(
             cls := "cm-flagship__collection",
             (!pos.isPuzzle).option(attr("hidden") := "hidden")
-          )(span(cls := "cm-collection-label")(pos.collection.filter(_ => pos.isPuzzle).getOrElse(""))),
+          )(span(cls := "cm-collection-label")(pos.collectionLabel.filter(_ => pos.isPuzzle).getOrElse(""))),
           p(cls := "cm-flagship__objective")(
             strong(cls := "cm-flagship__goal")(pos.objective),
             br,
@@ -442,6 +442,8 @@ object ChessmenUi:
               "practice.promotion",
               "practice.piece.",
               "practice.outcome.",
+              "practice.puzzleReset",
+              "practice.solvedCheer",
               "practice.engineFailed"
             )
           )
@@ -452,7 +454,7 @@ object ChessmenUi:
           div(cls := "cm-practice-page__side")(
             // chessmen: a collection puzzle (TASK #018) shows the collection's label, the exact objective and
             // nothing else: no evaluation, difficulty, AI Player, hints or solution
-            if pos.isPuzzle then p(cls := "cm-eyebrow")(span(cls := "cm-collection-label")(pos.collection | pos.name))
+            if pos.isPuzzle then p(cls := "cm-eyebrow")(span(cls := "cm-collection-label")(pos.collectionLabel | pos.name))
             else p(cls := "cm-eyebrow")(pos.kind),
             h1(cls := "cm-practice-page__title")(pos.title),
             p(cls := "cm-flagship__objective")(strong(pos.objective), (!pos.isPuzzle).option(frag(" ", span(pos.name)))),
@@ -492,7 +494,9 @@ object ChessmenUi:
               ),
               a(
                 cls := "button cm-practice-next",
-                href := s"/position/next?goal=${pos.goalKey}&exclude=${~pos.apiId}",
+                // chessmen: a puzzle's "Another puzzle" stays in its collection (TASK #025)
+                href := s"/position/next?goal=${pos.goalKey}&exclude=${~pos.apiId}" +
+                  pos.topicKey.filter(_ => pos.isPuzzle).fold("")(k => s"&collection=$k"),
                 attr("data-cm-event") := "practice_next_selected",
                 attr("data-cm-params") := s"""{"practice_type":"${pos.analyticsType}","entry_point":"practice_page"}"""
               )(

@@ -46,6 +46,10 @@ object ChessmenPractice:
       collection: Option[String] = None
   ):
     def isPuzzle: Boolean = goal == Goal.Mate
+    // a puzzle's label: the theme's name in the visitor's language when there is one (TASK #025: topic.mate-in-one),
+    // else the collection's own name (e.g. "Sam Loyd")
+    def collectionLabel(using Translate): Option[String] =
+      topicKey.map(k => s"topic.$k").filter(ChessmenText.has).map(ChessmenText(_)).orElse(collection)
     // chessmen analytics (TASK #015): win, draw, save or survival; the topic key only when it is a plain slug
     def analyticsType: String =
       if survivalMax.isDefined then "survival" else if isPuzzle then "puzzle" else goalKey

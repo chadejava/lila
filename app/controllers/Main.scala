@@ -47,9 +47,9 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
         case Some((pos, js)) => Ok.page(lila.web.ui.ChessmenUi.practicePage(pos, js))
         case None => Redirect("/#practice") // unknown id, or the API is resting
 
-  def practiceNext(exclude: Int, goal: String) = Open:
+  def practiceNext(exclude: Int, goal: String, collection: Option[String]) = Open:
     env.web.chessmenPractice
-      .random(exclude, goal)
+      .random(exclude, goal, collection = collection.filter(_.matches("[a-z0-9-]{1,50}")))
       .map:
         _.flatMap(js => (js \ "id").asOpt[Int]).fold(Redirect("/#practice"))(id => Redirect(s"/position/$id"))
 
@@ -70,7 +70,7 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
                   "name" -> p.name,
                   "button" -> lila.web.ChessmenText(if p.isPuzzle then "practice.tryPuzzle" else "practice.play")
                 )
-                .add("collection" -> p.collection.filter(_ => p.isPuzzle))
+                .add("collection" -> p.collectionLabel.filter(_ => p.isPuzzle))
           Ok(Json.obj("position" -> js, "text" -> text))
 
   def practiceMove = AnonBodyOf(parse.tolerantText): body =>
