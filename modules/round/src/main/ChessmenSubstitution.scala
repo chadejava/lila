@@ -63,7 +63,7 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
       )
       _ <- gameRepo.insertDenormalized(next)
     yield
-      onStart(next.id)
+      onStart.exec(next.id)
       lila.log("chessmenAi").info:
         s"cmai t=${java.time.Instant.now} ev=substitute game=${game.id} cont=${next.id} " +
           s"tc=${game.clock.so(_.config.show)} plies=${game.playedPlies} gone=${gone.name} " +
