@@ -167,7 +167,7 @@
   "builtin.kbbk": "Dos alfiles contra rey solo",
   "builtin.kqkp": "Dama contra peón en séptima fila",
   "play.title": "Jugar una partida",
-  "play.sub": "Encuentre un rival de fuerza de juego similar. Elija uno o varios ritmos de juego: jugará la primera partida que se encuentre.",
+  "play.sub": "Encuentre un rival de fuerza de juego similar. Mientras espera, también puede solicitar otros ritmos de juego: jugará la primera partida que se encuentre.",
   "play.moreTimeControls": "Más ritmos de juego",
   "play.timeControls": "Ritmos de juego",
   "play.looking": "Buscando un rival ({0})…",

@@ -167,7 +167,7 @@
   "builtin.kbbk": "Zwei Läufer gegen blanken König",
   "builtin.kqkp": "Dame gegen Bauer auf der siebten Reihe",
   "play.title": "Eine Partie spielen",
-  "play.sub": "Finden Sie einen Gegner ähnlicher Spielstärke. Wählen Sie eine oder mehrere Bedenkzeiten: Sie spielen die erste gefundene Partie.",
+  "play.sub": "Finden Sie einen Gegner ähnlicher Spielstärke. Während Sie warten, können Sie auch andere Bedenkzeiten anfragen: Sie spielen die erste gefundene Partie.",
   "play.moreTimeControls": "Weitere Bedenkzeiten",
   "play.timeControls": "Bedenkzeiten",
   "play.looking": "Suche nach einem Gegner ({0}) …",

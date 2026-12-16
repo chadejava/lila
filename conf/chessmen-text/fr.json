@@ -167,7 +167,7 @@
   "builtin.kbbk": "Deux fous contre roi seul",
   "builtin.kqkp": "Dame contre pion en septième rangée",
   "play.title": "Jouer une partie",
-  "play.sub": "Trouvez un adversaire de force de jeu similaire. Choisissez une ou plusieurs cadences : vous jouez la première partie trouvée.",
+  "play.sub": "Trouvez un adversaire de force de jeu similaire. Pendant l'attente, vous pouvez aussi demander d'autres cadences : vous jouez la première partie trouvée.",
   "play.moreTimeControls": "Plus de cadences",
   "play.timeControls": "Cadences",
   "play.looking": "Recherche d'un adversaire ({0})…",

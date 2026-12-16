@@ -167,7 +167,7 @@
   "builtin.kbbk": "Two bishops against a lone king",
   "builtin.kqkp": "Queen against a pawn on the seventh rank",
   "play.title": "Play a game",
-  "play.sub": "Find an opponent of similar playing strength. Pick one or more time controls: you play the first game found.",
+  "play.sub": "Find an opponent of similar playing strength. While you wait, you can also request different time controls: you play the first game found.",
   "play.moreTimeControls": "More time controls",
   "play.timeControls": "Time controls",
   "play.looking": "Looking for an opponent ({0})…",
