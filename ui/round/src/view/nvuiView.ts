@@ -153,7 +153,7 @@ function gameInfo(ctx: RoundNvuiContext): LooseVNodes {
     hl('h1', gameText(ctrl)),
     hl('h2', i18n.nvui.gameInfo),
     COLORS.map(color => hl('p', [i18n.site[color], ':', playerHtml(ctrl, ctrl.playerByColor(color))])),
-    hl('p', [i18n.site[d.game.rated ? 'rated' : 'casual'] + ' ' + perfName(d.game.perf)]),
+    hl('p', [perfName(d.game.perf)]), // chessmen: no Rated/Casual (anonymous play)
     d.clock ? hl('p', [i18n.site.clock, `${d.clock.initial / 60} + ${d.clock.increment}`]) : null,
     hl('h2', i18n.nvui.moveList),
     hl('p.moves', { attrs: { role: 'log', 'aria-live': 'off' } }, renderMoves(d.steps.slice(1), style)),
@@ -602,7 +602,7 @@ function gameText(ctrl: RoundController) {
         ? i18n.site[`youPlayThe${capitalize(ctrl.data.player.color)}Pieces`]
         : 'Spectating.'
       : i18n.site.gameOver,
-    i18n.site[ctrl.data.game.rated ? 'rated' : 'casual'],
+    // chessmen: no Rated/Casual (anonymous play)
     d.clock ? `${d.clock.initial / 60} + ${d.clock.increment}` : '',
     perfName(d.game.perf),
     i18n.site.gameVsX(playerText(ctrl)),

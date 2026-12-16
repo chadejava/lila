@@ -38,6 +38,12 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
     val settings = cai.settings
     val profile = departed.rating.fold(settings.guestProfile)(r => settings.profileForRating(r.value))
     val level = cai.level(profile, settings.drawPersonality)
+    // the clocks as they are now: the running side's thinking time so far is taken off (Clock.stop: no
+    // increment), then the clock runs again from now. The old timer must not be copied: it is stored relative
+    // to createdAt, and createdAt is new (QA 2026-12-16: game 1VTNgals gave White 5:01 instead of 4:15).
+    // createdAt is one second earlier so the stored timer is never 0 (0 reads as "clock not started").
+    val created = nowInstant.minusSeconds(1)
+    val clock = game.clock.map(_.stop.start)
     for
       id <- idGenerator.game
       next = game.copy(
@@ -57,9 +63,10 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
               name = none
             )
           else p.copy(isWinner = none, isOfferingDraw = false, ratingDiff = none),
+        chess = game.chess.copy(clock = clock),
         rated = Rated.No,
         metadata = lila.core.game.newMetadata(lila.core.game.Source.Pool),
-        createdAt = nowInstant
+        createdAt = created
       )
       _ <- gameRepo.insertDenormalized(next)
     yield
@@ -68,7 +75,7 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
         s"cmai t=${java.time.Instant.now} ev=substitute game=${game.id} cont=${next.id} " +
           s"tc=${game.clock.so(_.config.show)} plies=${game.playedPlies} gone=${gone.name} " +
           s"profile=${cai.profileOf(level)} personality=${cai.personalityOf(level)} " +
-          s"clocks=${game.clock.so(c => s"${c.remainingTime(Color.White).roundSeconds}/${c.remainingTime(Color.Black).roundSeconds}")}"
+          s"clocks=${clock.so(c => s"${c.remainingTime(Color.White).roundSeconds}/${c.remainingTime(Color.Black).roundSeconds}")}"
       next
 
   /* only the remaining player is sent to the continuation */

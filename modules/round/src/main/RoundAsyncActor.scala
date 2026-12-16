@@ -403,10 +403,12 @@ final private class RoundAsyncActor(
           substituting = false
           fuccess(Nil)
         else
+          // the end of the original game is saved as usual, but its events are not sent: the remaining player
+          // goes straight to the continuation instead of seeing "White left the game" first (QA 2026-12-16)
           for
-            ended <- finisher.rageQuit(game, Some(!gone).ifFalse(RoundGame.cannotLose(game.pov(gone))))
+            _ <- finisher.rageQuit(game, Some(!gone).ifFalse(RoundGame.cannotLose(game.pov(gone))))
             next <- substitution.continuation(game, gone)
-          yield ended ++ substitution.redirect(next, !gone)
+          yield substitution.redirect(next, !gone)
 
     case Stop => for _ <- proxy.terminate() yield socketSend.exec(RP.Out.stop(roomId))
 

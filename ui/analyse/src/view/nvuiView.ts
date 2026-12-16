@@ -118,7 +118,7 @@ export function renderNvui(ctx: AnalyseNvuiContext): VNode {
       studyDetails(ctrl),
       hl('h2', i18n.nvui.gameInfo),
       ...COLORS.map(color => hl('p', [`${i18n.site[color]}: `, renderPlayer(ctrl, playerByColor(d, color))])),
-      hl('p', `${i18n.site[d.game.rated ? 'rated' : 'casual']} ${d.game.perf || d.game.variant.name}`),
+      hl('p', `${d.game.perf || d.game.variant.name}`), // chessmen: no Rated/Casual (anonymous play)
       d.clock ? hl('p', `Clock: ${d.clock.initial / 60} + ${d.clock.increment}`) : null,
       hl('h2', i18n.nvui.moveList),
       hl('p.moves', { attrs: { role: 'log', 'aria-live': 'off' } }, renderCurrentLine(ctx)),
