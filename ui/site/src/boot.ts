@@ -19,9 +19,11 @@ import powertip from './powertip';
 import { updateTimeAgo, renderTimeAgo, renderLocalizedTimestamps } from './renderTimeAgo';
 import serviceWorker from './serviceWorker';
 import { addExceptionListeners } from './unhandledError';
+import { chessmenLastMove } from './chessmenLastMove'; // chessmen: TASK #021
 
 export function boot() {
   addExceptionListeners();
+  chessmenLastMove(); // chessmen: exact Soft Gold last-move squares on the chess.men board (TASK #021)
   const setBlind = location.hash === '#blind';
   const showDebug = location.hash.startsWith('#debug');
 

@@ -66,9 +66,31 @@ square {
     background: radial-gradient(transparent 0%, transparent 79%, rgb(20 30 85 / 0.2) 80%);
   }
 
-  // chessmen: warm yellow on the chess.men board, easy to see on both green and light squares
+  // chessmen: Soft Gold last move on the chess.men board (TASK #021): final colours light #f6e58d, dark
+  // #d4b94e. site/chessmenLastMove.ts marks each last-move square light or dark (one translucent layer cannot
+  // give both golds exactly); until a square is marked, the translucent gold below comes close.
   body[data-board='chessmen'] .is2d &.last-move {
-    background-color: rgb(255 214 0 / 0.55);
+    background-color: rgb(255 213 89 / 0.75);
+
+    &[data-cm-sq='light'] {
+      background-color: #f6e58d;
+    }
+
+    &[data-cm-sq='dark'] {
+      background-color: #d4b94e;
+    }
+
+    // a selected piece on a last-move square keeps its usual green tint, over the gold
+    &.selected {
+      background-image: linear-gradient(rgb(20 85 30 / 0.5), rgb(20 85 30 / 0.5));
+    }
+
+    @media (hover: hover) {
+      &.move-dest:hover,
+      &.move-dest.hover {
+        background-image: linear-gradient(rgb(20 85 30 / 0.3), rgb(20 85 30 / 0.3));
+      }
+    }
   }
 
   body[data-board='green'] .is2d &.last-move,
