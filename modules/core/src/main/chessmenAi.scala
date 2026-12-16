@@ -102,6 +102,15 @@ object chessmenAi:
   def allowsAi(gameId: String, white: Boolean): Boolean =
     mixedGames.get(gameId).exists(m => if white then m._1 else m._2)
 
+  /* TASK #022 phase 0: AI continuations for the CI decision log: continuation id -> (original game id, first
+   * ply, time). In memory: after a restart a continuation still running is logged as "unknown" origin. */
+  private val continuations = scala.collection.concurrent.TrieMap.empty[String, (String, Int, Long)]
+  def markContinuation(gameId: String, original: String, startPly: Int): Unit =
+    val now = System.currentTimeMillis
+    if continuations.size > 5000 then continuations.filterInPlace((_, v) => now - v._3 < 6 * 3600 * 1000L)
+    continuations.put(gameId, (original, startPly, now))
+  def continuationOf(gameId: String): Option[(String, Int)] = continuations.get(gameId).map(c => c._1 -> c._2)
+
   @volatile private var capacity: () => Boolean = () => false
   def setCapacity(f: () => Boolean): Unit = capacity = f
   def canStartGame: Boolean = current.enabled && capacity()

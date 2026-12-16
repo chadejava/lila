@@ -28,6 +28,8 @@ final class ChessmenEnginePool(
   private val restarts = AtomicInteger(0)
   private val searches = AtomicLong(0)
   private val aliveFlags = Array.fill(processes.atLeast(1) + 1)(false)
+  // the engine's own name and version ("id name" at start), for the CI decision log (TASK #022 phase 0)
+  @volatile private var engineId = "unknown"
 
   /* Candidate moves of a position. `position` is the UCI position command's argument: "startpos moves ..."
    * (standard castling, e1g1) or "fen ...". */
@@ -43,6 +45,8 @@ final class ChessmenEnginePool(
   def searchCount: Long = searches.get
   def size: Int = processes
   def queueCapacity: Int = queueSize
+  def engineName: String = engineId
+  def hash: Int = hashMb
 
   private def nowMillis = System.currentTimeMillis
 
@@ -95,7 +99,7 @@ final class ChessmenEnginePool(
       val proc = ProcessBuilder(cmd*).redirectErrorStream(true).start()
       val e = Engine(n, proc)
       e.send("uci")
-      if !e.waitFor("uciok", 10000) then
+      if !e.waitFor("uciok", 10000, l => if l.startsWith("id name ") then engineId = l.drop(8).trim) then
         e.kill()
         None
       else
@@ -139,12 +143,14 @@ final class ChessmenEnginePool(
       out.write(cmd + "\n")
       out.flush()
 
-    def waitFor(prefix: String, ms: Long): Boolean =
+    def waitFor(prefix: String, ms: Long, seen: String => Unit = _ => ()): Boolean =
       val end = System.currentTimeMillis + ms
       var found = false
       while !found && System.currentTimeMillis < end do
         val l = lines.poll(end - System.currentTimeMillis, TimeUnit.MILLISECONDS)
-        if l != null && l.startsWith(prefix) then found = true
+        if l != null then
+          seen(l)
+          if l.startsWith(prefix) then found = true
       found
 
     /* after a refused position: is the engine still answering? */

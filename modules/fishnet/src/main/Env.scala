@@ -129,6 +129,17 @@ final class Env(
    * unless enabled = true; the stockfish path must be set. lila-fork/docs/CHESS_INTELLIGENCE.md section 10. */
   private val aiConf = appConfig.getOptional[Configuration]("chessmen.ai-fallback") | Configuration.empty
   private def aiInt(k: String, d: Int) = aiConf.getOptional[Int](k) | d
+  // the CI decision log (TASK #022 phase 0, lila-fork/docs/CI_OBSERVABILITY.md): off unless decision-log.enabled
+  private val ciLogConf = aiConf.getOptional[Configuration]("decision-log") | Configuration.empty
+  private lazy val chessmenCiLog = ChessmenCiLog(
+    db(CollName("chessmen_ci_move")),
+    db(CollName("chessmen_ci_game")),
+    db(CollName("chessmen_ci_config")),
+    db(CollName("chessmen_ci_meta")),
+    enabled = ciLogConf.getOptional[Boolean]("enabled") | false,
+    retentionDays = (ciLogConf.getOptional[Int]("retention-days") | 180).atLeast(1),
+    maxPending = (ciLogConf.getOptional[Int]("max-pending") | 256).atLeast(1)
+  )
   val chessmenAi: Option[ChessmenAiPlayer] =
     for
       binary <- aiConf.getOptional[String]("stockfish").filter(_.nonEmpty)
@@ -160,7 +171,8 @@ final class Env(
           "classical" -> aiInt("search-ms.classical", 300)
         ),
         attempts = aiInt("attempts", 4),
-        diagnostics = aiConf.getOptional[Boolean]("diagnostics") | false
+        diagnostics = aiConf.getOptional[Boolean]("diagnostics") | false,
+        ciLog = chessmenCiLog
       )
 
   locally:

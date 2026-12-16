@@ -649,6 +649,392 @@ def health() -> str:
     return "\n".join(out)
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# Chess Intelligence observability (TASK #022 phase 0, lila-fork/docs/CI_OBSERVABILITY.md): JSON answers for
+# independent analysis. Data: lila's decision log (chessmen_ci_move, chessmen_ci_game, chessmen_ci_config,
+# chessmen_ci_meta), the game record (game5) and lila's PGN export. Only finished games; never identities.
+# ---------------------------------------------------------------------------------------------------------------
+
+CI_CONVENTIONS = {
+    "evaluation": "centipawns (cp) from the AI's side, the side to move when it decided: + = good for the AI. "
+                  "mate n: n > 0 the AI mates in n moves, n < 0 the AI is mated in n moves (Stockfish UCI scores).",
+    "lossCp": "how much worse than Stockfish's best candidate, in cp, from the AI's side; capped at the settings' lossCapCp. "
+              "Mates count as mateValue - mateStepCp x n (see the settings).",
+    "weight": "the candidate's chance in the draw that chose the move, 0..1 (0 = could not be chosen).",
+    "rolls": "the random numbers actually drawn for this decision, 0..1; -1 = not drawn. mate < mateFindRate plays a "
+             "forced mate; mistake < decision.defense mistakeRate (or the profile's) makes a deliberate mistake if one "
+             "is available; pick = where the weighted draw landed; limit = rounds a fractional defence limit up.",
+    "excludedBy": "the first rule that removed the candidate: walks-into-mate, not-a-mate, mate-missed, keep-winning, "
+                  "defense-limit, not-in-mistake-range, over-loss-limit, rank-beyond-groups. Absent = it stayed possible.",
+    "times": "milliseconds. intendedMs = CI's thinking time; elapsedMs = from the start of the AI's turn handling to the "
+             "move (includes engine, CI and waiting); waitMs = the part spent waiting; ciMs = the CI call incl. network; "
+             "engine.searchMs/queueMs = Stockfish search and queue time; clockBeforeMs = the AI's clock when it began.",
+    "ply": "half-move number of the position the AI decided in, from 0 (White's first move = ply 0).",
+    "phase": "lila's rule: endgame when <= 6 queens/rooks/bishops/knights remain in all; opening before ply 20; else middlegame.",
+}
+
+
+def _json(obj: dict) -> str:
+    import json
+    head = {"env": ENV, "site": HOST, "generatedAt": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
+    return json.dumps({**head, **obj}, default=str, ensure_ascii=False)
+
+
+def _ci_color(g: dict) -> str | None:
+    if ((g.get("p0") or {}).get("ai") or 0) >= 100:
+        return "white"
+    if ((g.get("p1") or {}).get("ai") or 0) >= 100:
+        return "black"
+    return None
+
+
+def _ci_level(g: dict) -> int:
+    return max((g.get("p0") or {}).get("ai") or 0, (g.get("p1") or {}).get("ai") or 0)
+
+
+def _level_names(level: int) -> dict:
+    personalities = ["impulsive", "fast", "normal", "thoughtful", "deliberate"]
+    return {"profile": PROFILES.get(level % 10, "?").lower(),
+            "personality": personalities[min(4, max(0, (level - 100) // 10))]} if level >= 100 else {}
+
+
+def _status(g: dict) -> str:
+    return STATUS.get(g.get("s", 0), str(g.get("s")))
+
+
+def _finished_game(game_id: str) -> tuple[str | None, dict | None, str | None]:
+    """(gid, game, error): only finished or aborted games; running games are never described."""
+    gid = _gid(game_id)
+    if not gid:
+        return None, None, "Give the 8-character game id or the game's URL, for example Gxd4zMV7."
+    g = DB.game5.find_one({"_id": gid}, {"p0": 1, "p1": 1, "c": 1, "cd": 1, "ca": 1, "ua": 1, "s": 1, "w": 1, "t": 1,
+                                         "so": 1, "ra": 1, "if": 1})
+    if not g:
+        return gid, None, f"No game {gid} on {ENV}."
+    if g.get("s", 0) < 25:
+        return gid, None, f"Game {gid} is still in progress; it is available once it has ended."
+    return gid, g, None
+
+
+def _plies_of(color: str, start: int, plies: int) -> list[int]:
+    first = start if (start % 2 == 0) == (color == "white") else start + 1
+    return list(range(first, plies, 2))
+
+
+def _ai_plies(g: dict, ci_game: dict | None) -> list[int]:
+    """the plies at which the AI was to move (from its first logged or known ply), up to the last ply played"""
+    color = _ci_color(g)
+    if not color:
+        return []
+    start = (ci_game.get("startPly", ci_game.get("firstLoggedPly", 0)) or 0) if ci_game else 0
+    return _plies_of(color, start, g.get("t", 0))
+
+
+def _logged_plies(gid: str) -> list[int]:
+    return sorted(d["ply"] for d in DB.chessmen_ci_move.find({"_id": {"$regex": f"^{gid}:"}}, {"ply": 1}))
+
+
+def _move_doc(d: dict) -> dict:
+    d = dict(d)
+    d.pop("_id", None)
+    d.pop("g", None)
+    return d
+
+
+@tool()
+def get_game(game_id: str) -> str:
+    """JSON: one finished game by id or URL: PGN with clocks (players named only by role), clock after each move,
+    metadata (time control, speed, rated, times), result and termination, whether the AI Player (Chess Intelligence)
+    took part, from which ply and how (new game or substitution), its profile, personality, CI and settings
+    versions, engine; and whether decision logs exist (available / partial / unavailable). Never identities."""
+    gid, g, err = _finished_game(game_id)
+    if err:
+        return _json({"error": err})
+    white, black = _sides(g)
+    tc, speed = _clock(g)
+    w = g.get("w")
+    out: dict = {
+        "gameId": gid, "url": f"https://{HOST}/{gid}", "kind": _kind(g), "fromPosition": bool(g.get("if")),
+        "players": {"white": white, "black": black},
+        "timeControl": tc, "speed": speed, "rated": bool(g.get("ra")),
+        "createdAt": g["ca"], "lastMoveAt": g.get("ua", g["ca"]), "plies": g.get("t", 0),
+        "result": "aborted" if g.get("s") == 25 else ("draw" if w is None else ("white" if w else "black")),
+        "termination": _status(g),
+    }
+    try:
+        pgn, moves = _pgn(gid, g)
+        out["pgn"] = pgn
+        out["clockAfterMoveSeconds"] = [{"ply": i, "san": s, "clock": c} for i, (s, c) in enumerate(moves)]
+    except Exception as e:  # noqa: BLE001
+        out["pgn"] = None
+        out["pgnError"] = type(e).__name__
+    color = _ci_color(g)
+    if not color:
+        out["ci"] = {"participated": False}
+        return _json(out)
+    level = _ci_level(g)
+    cg = DB.chessmen_ci_game.find_one({"_id": gid}) or {}
+    expected = _ai_plies(g, cg or None)
+    logged = _logged_plies(gid)
+    ci = {"participated": True, "aiColor": color, "level": level, **_level_names(level)}
+    if cg:
+        ci.update({k: cg.get(k) for k in ("origin", "originalGame", "startPly", "firstLoggedPly", "timeControl", "engine", "end")
+                   if cg.get(k) is not None})
+        ci["fromPly"] = cg.get("startPly", cg.get("firstLoggedPly"))
+        ci["algorithmVersion"] = (cg.get("ci") or {}).get("algorithmVersion")
+        ci["configVersions"] = (cg.get("ci") or {}).get("configVersions", [])
+        ci["defenseAsked"] = (cg.get("ci") or {}).get("defenseAsked")
+    else:
+        ci["fromPly"] = expected[0] if expected else None
+        ci["notRecorded"] = ["origin", "algorithmVersion", "configVersions", "engine"]
+    missing = [p for p in expected if p not in set(logged)]
+    ci["decisionLogging"] = {
+        "status": "available" if logged and not missing else ("partial" if logged else "unavailable"),
+        "aiMoves": len(expected), "logged": len(logged), "missingPlies": missing[:200],
+        "note": None if logged else "No decision records: the game was played before decision logging was on, "
+                                    "logging was off, or the records passed the retention period.",
+    }
+    out["ci"] = ci
+    return _json(out)
+
+
+@tool()
+def get_ci_decisions(game_id: str, from_ply: int = 0, to_ply: int = 9999, limit: int = 20) -> str:
+    """JSON: the AI Player's recorded decisions in a finished game, ply from_ply to to_ply, at most `limit` (max 60)
+    per page; `nextFromPly` continues. Each decision: position (FEN), move (UCI and SAN), all engine candidates with
+    evaluations, ranks, selection weights and the rule that excluded them, the reason, the random numbers actually
+    drawn, the defence settings applied, thinking and elapsed times, engine and API times, retries. AI plies in the
+    range without a record are listed in missingPlies. Conventions in `conventions`."""
+    gid, g, err = _finished_game(game_id)
+    if err:
+        return _json({"error": err})
+    if not _ci_color(g):
+        return _json({"gameId": gid, "error": "The AI Player did not play in this game."})
+    limit = max(1, min(limit, 60))
+    from_ply, to_ply = max(0, from_ply), max(0, to_ply)
+    docs = list(DB.chessmen_ci_move.find(
+        {"_id": {"$gte": f"{gid}:{from_ply:04d}", "$lte": f"{gid}:{min(to_ply, 9999):04d}"}}).sort("_id", 1).limit(limit + 1))
+    more = len(docs) > limit
+    docs = docs[:limit]
+    last = docs[-1]["ply"] if docs else None
+    cg = DB.chessmen_ci_game.find_one({"_id": gid})
+    upto = last if more and last is not None else to_ply
+    have = {d["ply"] for d in docs}
+    missing = [p for p in _ai_plies(g, cg) if from_ply <= p <= upto and p not in have]
+    return _json({
+        "gameId": gid, "fromPly": from_ply, "toPly": to_ply, "count": len(docs),
+        "nextFromPly": (last + 1) if more and last is not None else None,
+        "decisionLogging": "available" if docs else "unavailable",
+        "missingPlies": missing,
+        "decisions": [_move_doc(d) for d in docs],
+        "conventions": CI_CONVENTIONS,
+    })
+
+
+@tool()
+def get_ci_move(game_id: str, ply: int) -> str:
+    """JSON: one AI decision in a finished game, by ply (half-move number from 0; the AI's move at that ply), with
+    everything recorded: candidates, weights, rolls, exclusions, defence, timing, engine, settings version. Says so
+    when it was not recorded; never reconstructs it."""
+    gid, g, err = _finished_game(game_id)
+    if err:
+        return _json({"error": err})
+    color = _ci_color(g)
+    if not color:
+        return _json({"gameId": gid, "error": "The AI Player did not play in this game."})
+    d = DB.chessmen_ci_move.find_one({"_id": f"{gid}:{max(0, ply):04d}"})
+    if not d:
+        ai_turn = (ply % 2 == 0) == (color == "white")
+        return _json({"gameId": gid, "ply": ply, "recorded": False,
+                      "reason": "not the AI's move at this ply" if not ai_turn or ply >= g.get("t", 0)
+                      else "no decision record for this move (logging off, before logging started, or expired)"})
+    return _json({"gameId": gid, "recorded": True, "decision": _move_doc(d), "conventions": CI_CONVENTIONS})
+
+
+def _allowed_numbers() -> set[str]:
+    """Accounts whose games may be listed: CM_MCP_PLAYER_NUMBERS ("n1,n2,a-b" ranges), plus the administrators."""
+    out: set[str] = set()
+    for part in os.environ.get("CM_MCP_PLAYER_NUMBERS", "").split(","):
+        part = part.strip()
+        if re.fullmatch(r"\d{10}-\d{10}", part):
+            a, b = (int(x) for x in part.split("-"))
+            if 0 <= b - a <= 100000:
+                out.update(str(n) for n in range(a, b + 1))
+        elif re.fullmatch(r"\d{10}", part):
+            out.add(part)
+    if PUBLIC_URL:
+        out |= cm_auth.admins()
+    else:
+        out |= set(n.strip() for n in os.environ.get("CM_MCP_ADMINS", "").split(",") if n.strip())
+    return out
+
+
+@tool()
+def get_recent_games(player_number: str, limit: int = 20, ci_only: bool = False, speed: str = "",
+                     since_days: int = 30) -> str:
+    """JSON: the latest finished games of one chess.men account, newest first. Only for authorized accounts (the
+    administrators and the configured test accounts). Filters: ci_only (games against the AI Player), speed (bullet,
+    blitz, rapid, classical), since_days (max 365). The account number is never repeated in the answer; the player
+    is "you", the opponent is person / guest / AI Player · strength."""
+    number = player_number.strip()
+    if not re.fullmatch(r"\d{10}", number) or number not in _allowed_numbers():
+        return _json({"error": "This account is not authorized for this tool."})
+    limit = max(1, min(limit, 100))
+    since_days = max(1, min(since_days, 365))
+    q: dict = {"us": number, "s": {"$gte": 25}, "ca": {"$gte": _since(since_days)}}
+    if ci_only:
+        q["$or"] = [{"p0.ai": {"$gte": 100}}, {"p1.ai": {"$gte": 100}}]
+    games = []
+    for g in DB.game5.find(q, {"us": 1, "p0": 1, "p1": 1, "c": 1, "cd": 1, "ca": 1, "s": 1, "w": 1, "t": 1, "so": 1,
+                               "ra": 1}).sort("ca", -1).limit(limit * 4 if speed else limit):
+        tc, sp = _clock(g)
+        if speed and sp != speed:
+            continue
+        users = g.get("us") or []  # [White's account or "", Black's account]
+        mine = "white" if users and users[0] == number else "black"
+        white, black = _sides(g)
+        w = g.get("w")
+        res = "aborted" if g.get("s") == 25 else ("draw" if w is None else ("win" if (w and mine == "white") or (w is False and mine == "black") else "loss"))
+        color = _ci_color(g)
+        games.append({
+            "gameId": g["_id"], "url": f"https://{HOST}/{g['_id']}", "createdAt": g["ca"], "timeControl": tc, "speed": sp,
+            "rated": bool(g.get("ra")), "you": mine, "opponent": black if mine == "white" else white, "result": res,
+            "termination": _status(g), "plies": g.get("t", 0), "aiPlayer": bool(color),
+            "decisionLogs": (DB.chessmen_ci_move.count_documents({"_id": {"$regex": f"^{g['_id']}:"}}) > 0) if color else None,
+        })
+        if len(games) >= limit:
+            break
+    return _json({"count": len(games), "filters": {"ciOnly": ci_only, "speed": speed or None, "sinceDays": since_days},
+                  "games": games})
+
+
+@tool()
+def get_ci_configuration(version: str = "") -> str:
+    """JSON: Chess Intelligence playing settings by settings version ("cfg-..."; empty = the latest recorded):
+    candidate selection rules, randomization, strength profiles, adaptive defence, thinking time; plus lila's engine
+    settings from the latest logged game, and the list of all recorded versions. No secrets or credentials."""
+    versions = [{"version": d["_id"], "fetchedAt": d.get("fetchedAt"), "algorithmVersion": d.get("algorithmVersion")}
+                for d in DB.chessmen_ci_config.find({}, {"fetchedAt": 1, "algorithmVersion": 1}).sort("fetchedAt", -1)]
+    if not versions:
+        return _json({"error": "No settings version recorded yet (decision logging off, or no AI move since it was on).",
+                      "versions": []})
+    v = version.strip() or versions[0]["version"]
+    d = DB.chessmen_ci_config.find_one({"_id": v})
+    if not d:
+        return _json({"error": f"Unknown settings version {v}.", "versions": versions})
+    latest = DB.chessmen_ci_game.find_one({"engine": {"$exists": True}}, {"engine": 1, "ci.defenseAsked": 1},
+                                          sort=[("at", -1)]) or {}
+    return _json({
+        "version": v, "algorithmVersion": d.get("algorithmVersion"), "selector": d.get("selector"),
+        "fetchedAt": d.get("fetchedAt"), "settings": d.get("settings"),
+        "lilaEngine": {"fromLatestLoggedGame": latest.get("engine"), "defenseAsked": (latest.get("ci") or {}).get("defenseAsked")},
+        "versions": versions, "conventions": CI_CONVENTIONS,
+    })
+
+
+def _day(s: str, default: dt.datetime) -> dt.datetime:
+    try:
+        return dt.datetime.strptime(s.strip(), "%Y-%m-%d").replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return default
+
+
+def _dist(values: list) -> dict:
+    out: dict = {}
+    for v in values:
+        out[str(v)] = out.get(str(v), 0) + 1
+    return dict(sorted(out.items(), key=lambda kv: -kv[1]))
+
+
+def _pcts(values: list[float]) -> dict | None:
+    if not values:
+        return None
+    return {"n": len(values), "min": min(values), "p25": round(_pct(values, .25)), "median": round(_pct(values, .5)),
+            "p75": round(_pct(values, .75)), "p90": round(_pct(values, .9)), "max": max(values)}
+
+
+@tool()
+def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "", speed: str = "") -> str:
+    """JSON: AI Player statistics over logged games started between from_date and to_date (UTC, YYYY-MM-DD,
+    inclusive; default the last 7 days; at most 92 days), optionally one profile (beginner .. expert) and one speed:
+    games, human wins / draws / losses, by profile and speed, average length, candidate rank and selection reason
+    distributions, thinking and elapsed time distributions, engine failures, retries and fallback to the public
+    address, dropped or failed log writes, storage used. Only logged games (see notLoggedAiGames)."""
+    end = _day(to_date, dt.datetime.now(dt.timezone.utc)) + dt.timedelta(days=1)
+    start = _day(from_date, end - dt.timedelta(days=8))
+    start = max(start, end - dt.timedelta(days=92))
+    q: dict = {"at": {"$gte": start, "$lt": end}}
+    if profile:
+        q["profile"] = profile.strip().lower()
+    if speed:
+        q["speed"] = speed.strip().lower()
+    games = list(DB.chessmen_ci_game.find(q))
+    ids = {g["_id"] for g in games}
+    by: dict = {}
+    for g in games:
+        key = f"{g.get('profile', '?')}/{g.get('speed', '?')}"
+        b = by.setdefault(key, {"games": 0, "humanWins": 0, "draws": 0, "humanLosses": 0, "unfinished": 0})
+        b["games"] += 1
+        r = (g.get("end") or {}).get("result")
+        b[{"ai-lost": "humanWins", "draw": "draws", "ai-won": "humanLosses"}.get(r, "unfinished")] += 1
+    total = {k: sum(b[k] for b in by.values()) for k in ("games", "humanWins", "draws", "humanLosses", "unfinished")}
+    lengths = [((g.get("end") or {}).get("plies", 0) - (g.get("startPly") or 0)) / 2 for g in games if g.get("end")]
+    reasons_end = _dist([(g.get("end") or {}).get("reason") for g in games if g.get("end")])
+    moves = list(DB.chessmen_ci_move.find(
+        {"at": {"$gte": start, "$lt": end + dt.timedelta(hours=6)}, "g": {"$in": list(ids)}},
+        {"decision.rank": 1, "decision.reason": 1, "timing.intendedMs": 1, "timing.elapsedMs": 1, "timing.category": 1,
+         "attempts": 1, "g": 1, "ply": 1})) if ids else []
+    speed_of = {g["_id"]: g.get("speed") for g in games}
+    timing: dict = {}
+    for m in moves:
+        t = timing.setdefault(speed_of.get(m["g"], "?"), {"intended": [], "elapsed": []})
+        tm = m.get("timing") or {}
+        if isinstance(tm.get("intendedMs"), (int, float)):
+            t["intended"].append(tm["intendedMs"])
+        if isinstance(tm.get("elapsedMs"), (int, float)):
+            t["elapsed"].append(tm["elapsedMs"])
+    ended = {g["_id"] for g in games if g.get("end")}
+    expected = sum(len(_plies_of(g.get("aiColor", "white"), g.get("startPly", g.get("firstLoggedPly", 0)) or 0,
+                                 (g.get("end") or {}).get("plies", 0))) for g in games if g["_id"] in ended)
+    logged_ended = sum(1 for m in moves if m["g"] in ended)
+    ai_games_all = DB.game5.count_documents({"ca": {"$gte": start, "$lt": end},
+                                             "$or": [{"p0.ai": {"$gte": 100}}, {"p1.ai": {"$gte": 100}}]})
+    counters = DB.chessmen_ci_meta.find_one({"_id": "counters"}) or {}
+    storage = {}
+    for c in ("chessmen_ci_move", "chessmen_ci_game", "chessmen_ci_config"):
+        try:
+            s = DB.command("collStats", c)
+            storage[c] = {"documents": s.get("count", 0), "dataBytes": s.get("size", 0),
+                          "storageBytes": s.get("storageSize", 0), "indexBytes": s.get("totalIndexSize", 0),
+                          "avgDocBytes": s.get("avgObjSize", 0)}
+        except Exception as e:  # noqa: BLE001
+            storage[c] = {"error": type(e).__name__}
+    return _json({
+        "range": {"from": start.date(), "toInclusive": (end - dt.timedelta(days=1)).date()},
+        "filters": {"profile": profile or None, "speed": speed or None},
+        "games": total, "byProfileAndSpeed": by,
+        "averageLengthMoves": round(statistics.mean(lengths), 1) if lengths else None,
+        "endReasons": reasons_end,
+        "aiMoves": {"logged": len(moves), "expectedInEndedGames": expected, "loggedInEndedGames": logged_ended},
+        "candidateRank": _dist([(m.get("decision") or {}).get("rank") for m in moves]),
+        "selectionReason": _dist([(m.get("decision") or {}).get("reason") for m in moves]),
+        "thinkingCategory": _dist([(m.get("timing") or {}).get("category") for m in moves]),
+        "timingMsBySpeed": {k: {"intended": _pcts(v["intended"]), "elapsed": _pcts(v["elapsed"])} for k, v in timing.items()},
+        "engineAndApi": {
+            "technicalEndings": sum(v for k, v in reasons_end.items() if k.startswith("technical")),
+            "retries": sum(((m.get("attempts") or {}).get("retries") or 0) for m in moves),
+            "movesViaPublicAddress": sum(1 for m in moves if (m.get("attempts") or {}).get("endpoint") == "public"),
+        },
+        "notLoggedAiGames": max(0, ai_games_all - len(games)) if not (profile or speed) else None,
+        "logWriter": {"written": counters.get("written"), "dropped": counters.get("dropped"), "failed": counters.get("failed"),
+                      "since": counters.get("since"), "updatedAt": counters.get("updatedAt"),
+                      "retentionDays": counters.get("retentionDays")},
+        "storage": storage,
+        "conventions": {"humanResult": "humanWins = the AI lost; humanLosses = the AI won",
+                        "length": "moves (half-moves / 2) from the AI's first ply to the end"},
+    })
+
+
 if __name__ == "__main__":
     import logging
 

@@ -5,6 +5,7 @@ import play.api.libs.json.*
 import play.api.libs.ws.JsonBodyWritables.*
 import play.api.libs.ws.JsonBodyReadables.*
 import play.api.libs.ws.{ StandaloneWSClient, StandaloneWSRequest }
+import reactivemongo.api.bson.*
 
 import lila.common.{ Bus, LilaFuture }
 import lila.core.chessmenAi
@@ -34,7 +35,8 @@ final class ChessmenAiPlayer(
     multiPv: Int,
     searchMs: Map[String, Int],
     attempts: Int,
-    diagnostics: Boolean // one "cmai ev=move" line per AI move at info level (else debug)
+    diagnostics: Boolean, // one "cmai ev=move" line per AI move at info level (else debug)
+    ciLog: ChessmenCiLog // the decision log (TASK #022 phase 0), may be switched off
 )(using Executor, Scheduler):
 
   private val log = lila.log("chessmenAi")
@@ -95,6 +97,17 @@ final class ChessmenAiPlayer(
       val clocks = game.clock.so: c =>
         s" aiClockMs=${aiColor.so(col => c.remainingTime(col).millis.toInt)}" +
           s" humanClockMs=${aiColor.so(col => c.remainingTime(!col).millis.toInt)}"
+      ciLog.gameEnd(
+        game.id.value,
+        BSONDocument(
+          "result" -> result,
+          "reason" -> reason,
+          "status" -> status,
+          "plies" -> game.ply.value,
+          "aiClockMs" -> game.clock.flatMap(c => aiColor.map(col => c.remainingTime(col).millis.toInt)),
+          "humanClockMs" -> game.clock.flatMap(c => aiColor.map(col => c.remainingTime(!col).millis.toInt))
+        )
+      )
       log.info:
         s"cmai t=${java.time.Instant.now} ev=end game=${game.id} profile=${chessmenAi.profileOf(level)} " +
           s"personality=${chessmenAi.personalityOf(level)} tc=${game.clock.so(_.config.show)} result=$result " +
@@ -139,6 +152,7 @@ final class ChessmenAiPlayer(
                 s"thinkMs=${answer.thinkingMs} queueMs=${found.queueMs} searchMs=${found.searchMs} ciMs=$ciMs " +
                 s"waitMs=$waitMs elapsedMs=${nowMillis - turnStart} retries=${attempt - 1}" + answer.defenseLog
             if diagnostics then log.info(line) else log.debug(line)
+            logDecision(game, level, found, answer, movetime, clockBefore, ciMs, waitMs, nowMillis - turnStart, attempt)
       .recoverWith { case e: Exception =>
         val badInput = e.isInstanceOf[ChessmenEnginePool.BadInput]
         if !badInput then failedUntil = nowMillis + 60 * 1000
@@ -168,7 +182,9 @@ final class ChessmenAiPlayer(
       lossCp: String,
       budgetMs: String,
       countedLoss: Option[Int], // CI-1.3: this move's loss as the next cooldown counts it
-      defenseLog: String // CI-1.3 diagnostics for the cmai line ("" when CI did not use the defence)
+      defenseLog: String, // CI-1.3 diagnostics for the cmai line ("" when CI did not use the defence)
+      diag: JsObject, // tbase's whole diagnostics answer, for the decision log
+      endpoint: String // "direct" (local network) or "public" (through Cloudflare)
   )
 
   private def choose(
@@ -222,8 +238,8 @@ final class ChessmenAiPlayer(
                 )
               )
             else Json.obj())
-      post("action=select", body).flatMap:
-        case (200, js) =>
+      postAt("action=select", body).flatMap:
+        case (200, js, endpoint) =>
           (js \ "move").asOpt[String] match
             case Some(m) if (js \ "requestId").asOpt[String].contains(s"${game.id}-${game.ply.value}") =>
               val d = js \ "diagnostics"
@@ -252,15 +268,17 @@ final class ChessmenAiPlayer(
                       s"mistakeRate=${text(df \ "mistakeRate")} maxLossCp=${text(df \ "maxLossCp")} " +
                       s"cooldownLeft=${text(df \ "cooldownLeft")} cooldown=${text(df \ "cooldownStrength")} " +
                       s"countedLossCp=${text(df \ "countedLossCp")}"
-                  else ""
+                  else "",
+                  d.asOpt[JsObject] | Json.obj(),
+                  endpoint
                 )
               )
             case _ => fufail(Exception(s"bad CI answer $js"))
-        case (_, js) if (js \ "code").asOpt[String].contains("session") =>
+        case (_, js, _) if (js \ "code").asOpt[String].contains("session") =>
           sessions.remove(game.id)
           fufail(Exception("CI session expired"))
-        case (400, js) => fufail(ChessmenEnginePool.BadInput(s"CI 400 ${(js \ "code").asOpt[String] | ""}"))
-        case (status, js) => fufail(Exception(s"CI $status ${(js \ "code").asOpt[String] | ""}"))
+        case (400, js, _) => fufail(ChessmenEnginePool.BadInput(s"CI 400 ${(js \ "code").asOpt[String] | ""}"))
+        case (status, js, _) => fufail(Exception(s"CI $status ${(js \ "code").asOpt[String] | ""}"))
 
   /* One CI session per game (the per-session rate limit then counts one game). */
   private def session(id: GameId): Fu[(String, String)] =
@@ -279,18 +297,155 @@ final class ChessmenAiPlayer(
               case None => fufail(Exception("bad CI session answer"))
           case (status, _) => fufail(Exception(s"CI session $status"))
 
-  /* the direct endpoint first (local network), then the public one */
   private def post(query: String, body: JsObject): Fu[(Int, JsValue)] =
-    def go(eps: List[(String, Option[String])]): Fu[(Int, JsValue)] = eps match
+    postAt(query, body).map((status, js, _) => status -> js)
+
+  /* the direct endpoint first (local network), then the public one; also says which one answered */
+  private def postAt(query: String, body: JsObject): Fu[(Int, JsValue, String)] =
+    call(query, _.post(body))
+
+  private def call(
+      query: String,
+      send: StandaloneWSRequest => Future[play.api.libs.ws.StandaloneWSResponse]
+  ): Fu[(Int, JsValue, String)] =
+    def go(eps: List[(String, Option[String])]): Fu[(Int, JsValue, String)] = eps match
       case Nil => fufail(Exception("CI unreachable"))
       case (url, host) :: rest =>
         val req: StandaloneWSRequest = host.foldLeft(ws.url(s"$url?$query"))(_.withVirtualHost(_))
-        req
-          .withRequestTimeout(4.seconds)
-          .post(body)
-          .map(res => res.status -> (scala.util.Try(res.body[JsValue]).toOption | JsNull))
+        send(req.withRequestTimeout(4.seconds))
+          .map: res =>
+            val which = if host.isDefined then "direct" else "public"
+            (res.status, scala.util.Try(res.body[JsValue]).toOption | JsNull, which)
           .recoverWith { case _: Exception => go(rest) }
     go(endpoints)
+
+  /* TASK #022 phase 0: the decision as it was made, into the decision log (after the move is played) */
+  private def logDecision(
+      game: Game,
+      level: Int,
+      found: ChessmenEnginePool.Result,
+      answer: Answer,
+      movetimeMs: Int,
+      clockBefore: Option[Int],
+      ciMs: Long,
+      waitMs: Long,
+      elapsedMs: Long,
+      attempt: Int
+  ): Unit =
+    if ciLog.enabled then
+      try
+        val gid = game.id.value
+        val d = answer.diag
+        val th = (d \ "thinking").asOpt[JsObject] | Json.obj()
+        val df = (d \ "defense").asOpt[JsObject] | Json.obj()
+        val configVersion = (d \ "configVersion").asOpt[String] | ""
+        val fen = chess.format.Fen.write(game.chess).value
+        val san = chess.format.Uci.Move(answer.move).flatMap(u => game.chess(u).toOption).map(_._2.san.value)
+        val raw = found.lines.map(l => l.uci -> l).toMap
+        val candidates = (d \ "candidates").asOpt[List[JsObject]].getOrElse(Nil).map: c =>
+          val uci = (c \ "move").asOpt[String] | ""
+          val sf = raw.get(uci)
+          BSONDocument(
+            "uci" -> uci,
+            "cp" -> sf.flatMap(_.cp),
+            "mate" -> sf.flatMap(_.mate),
+            "rank" -> (c \ "rank").asOpt[Int],
+            "lossCp" -> (c \ "lossCp").asOpt[Int],
+            "weight" -> (c \ "p").asOpt[Double],
+            "group" -> (c \ "group").asOpt[Int],
+            "excludedBy" -> (c \ "excludedBy").asOpt[String].filter(_.nonEmpty),
+            "expectedReply" -> sf.flatMap(_.reply)
+          )
+        val chosen = (d \ "candidates").asOpt[List[JsObject]].getOrElse(Nil).find(c => (c \ "move").asOpt[String].contains(answer.move))
+        val origin = chessmenAi.continuationOf(gid) match
+          case Some((original, startPly)) =>
+            BSONDocument("origin" -> "substitution", "originalGame" -> original, "startPly" -> startPly)
+          case None if game.ply.value <= 1 => BSONDocument("origin" -> "new-game", "startPly" -> game.ply.value)
+          case None => BSONDocument("origin" -> "unknown", "firstLoggedPly" -> game.ply.value)
+        ciLog.gameStart(
+          gid,
+          BSONDocument(
+            "aiColor" -> game.turnColor.name,
+            "level" -> level,
+            "profile" -> chessmenAi.profileOf(level),
+            "personality" -> chessmenAi.personalityOf(level),
+            "timeControl" -> game.clock.map(_.config.show),
+            "speed" -> game.clock.fold("rapid")(c => chessmenAi.speedOf(c.config)),
+            "rated" -> game.rated.yes,
+            "engine" -> BSONDocument(
+              "name" -> pool.engineName,
+              "multiPv" -> multiPv,
+              "threads" -> 1,
+              "hashMb" -> pool.hash,
+              "processes" -> pool.size,
+              "searchMs" -> BSONDocument(searchMs.toList.map((k, v) => k -> BSONInteger(v)))
+            ),
+            "ci" -> BSONDocument(
+              "algorithmVersion" -> (d \ "algorithmVersion").asOpt[String],
+              "selector" -> (d \ "selector").asOpt[String],
+              "defenseAsked" -> chessmenAi.settings.defense,
+              "configVersions" -> BSONArray(List(configVersion).filter(_.nonEmpty).map(BSONString(_)))
+            )
+          ) ++ origin
+        )
+        if configVersion.nonEmpty then ciLog.gameConfig(gid, configVersion)
+        ciLog.move(
+          gid,
+          game.ply.value,
+          BSONDocument(
+            "color" -> game.turnColor.name,
+            "fen" -> fen,
+            "phase" -> ChessmenCiLog.phase(fen, game.ply.value),
+            "move" -> BSONDocument("uci" -> answer.move, "san" -> san),
+            "ci" -> BSONDocument(
+              "algorithmVersion" -> (d \ "algorithmVersion").asOpt[String],
+              "configVersion" -> configVersion,
+              "selector" -> (d \ "selector").asOpt[String],
+              "profile" -> chessmenAi.profileOf(level),
+              "personality" -> chessmenAi.personalityOf(level)
+            ),
+            "engine" -> BSONDocument(
+              "depth" -> found.depth,
+              "movetimeMs" -> movetimeMs,
+              "searchMs" -> found.searchMs,
+              "queueMs" -> found.queueMs,
+              "lines" -> found.lines.size
+            ),
+            "candidates" -> candidates,
+            "decision" -> BSONDocument(
+              "reason" -> (d \ "reason").asOpt[String],
+              "rank" -> (d \ "rank").asOpt[Int],
+              "lossCp" -> (d \ "lossCp").asOpt[Int],
+              "probability" -> chosen.flatMap(c => (c \ "p").asOpt[Double]),
+              "evalCp" -> (df \ "evalCp").asOpt[Int],
+              "poolBestLossCp" -> (d \ "poolBestLossCp").asOpt[Int],
+              "mistakeSkipped" -> (d \ "mistakeSkipped").asOpt[Boolean],
+              "legalMoves" -> (d \ "legalMoves").asOpt[Int],
+              "rolls" -> (d \ "rolls").asOpt[JsObject].map(ChessmenCiLog.bson),
+              "defense" -> ChessmenCiLog.bson(df),
+              "serverMs" -> (d \ "serverMs").asOpt[Double]
+            ),
+            "timing" -> (ChessmenCiLog.bson(th) ++ BSONDocument(
+              "clockBeforeMs" -> clockBefore,
+              "incrementMs" -> game.clock.map(_.config.incrementSeconds.value * 1000),
+              "intendedMs" -> answer.thinkingMs,
+              "waitMs" -> waitMs,
+              "elapsedMs" -> elapsedMs,
+              "ciMs" -> ciMs
+            )),
+            "attempts" -> BSONDocument("retries" -> (attempt - 1), "endpoint" -> answer.endpoint)
+          )
+        )
+        if ciLog.needsConfig(configVersion) then
+          call("action=config", _.get())
+            .map:
+              case (200, js: JsObject, _) if (js \ "configVersion").asOpt[String].contains(configVersion) =>
+                ciLog.config(configVersion, js)
+              case (status, _, _) =>
+                log.info(s"cmci ev=config-unavailable version=$configVersion status=$status")
+            .recover { case e: Exception => log.info(s"cmci ev=config-unavailable version=$configVersion ${e.getMessage}") }
+      catch
+        case e: Exception => log.warn(s"cmci ev=build-failed game=${game.id} ply=${game.ply.value} ${e.getMessage}")
 
 object ChessmenAiPlayer:
 

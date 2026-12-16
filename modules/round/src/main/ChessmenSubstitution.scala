@@ -89,6 +89,8 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
       )
       _ <- gameRepo.insertDenormalized(next)
     yield
+      // TASK #022 phase 0: the decision log names the original game and the first AI ply
+      cai.markContinuation(next.id.value, game.id.value, game.ply.value)
       onStart.exec(next.id)
       lila.log("chessmenAi").info:
         s"cmai t=${java.time.Instant.now} ev=substitute game=${game.id} cont=${next.id} " +
