@@ -80,8 +80,16 @@ export function initModule(opts: AiOpts): void {
   if (savedStrength && STRENGTHS.includes(savedStrength)) strengthEl.value = savedStrength;
   const savedColor = saved('cm-ai-color');
   if (savedColor && ['white', 'black', 'random'].includes(savedColor)) colorEl.value = savedColor;
-  strengthEl.addEventListener('change', () => save('cm-ai-strength', strengthEl.value));
-  colorEl.addEventListener('change', () => save('cm-ai-color', colorEl.value));
+  // a new choice applies at once while the player has not moved yet, otherwise with the next new game
+  const notStarted = () => moves.length <= (player === 'black' ? 1 : 0);
+  strengthEl.addEventListener('change', () => {
+    save('cm-ai-strength', strengthEl.value);
+    if (notStarted()) newGame();
+  });
+  colorEl.addEventListener('change', () => {
+    save('cm-ai-color', colorEl.value);
+    if (notStarted()) newGame();
+  });
 
   let session: Session | undefined;
   let player: Color = 'white';
