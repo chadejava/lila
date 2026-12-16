@@ -10,6 +10,7 @@ import reactivemongo.api.bson.*
 import lila.common.{ Bus, LilaFuture }
 import lila.core.chessmenAi
 import lila.core.round.{ RoundBus, Tell }
+import ChessmenCiContext.{ Eval, Previous, Recovery }
 
 /* chessmen: plays the moves of Chess Intelligence opponents in Quick Pairing games (TASK #011 phase 2).
  *
@@ -25,6 +26,11 @@ import lila.core.round.{ RoundBus, Tell }
  *
  * Castling: lila's move list writes it as king takes rook (e8h8, the fishnet form); Stockfish in standard mode
  * wants e8g8, and refuses the whole position otherwise. The game's SAN list tells which moves are castles.
+ *
+ * TASK #024 phase 2: each game's persona (ChessmenCiPersona) and compact context (ChessmenCiContext) go to tbase in
+ * the ci block, when tbase says it can play them. The context is kept in memory and rebuilt once per game after a
+ * restart. Anything that keeps the block from being sent or used is a logged fallback to the CI-1.3 baseline request;
+ * a refused block is never a reason for the AI to stop playing.
  */
 final class ChessmenAiPlayer(
     pool: ChessmenEnginePool,
@@ -36,7 +42,9 @@ final class ChessmenAiPlayer(
     searchMs: Map[String, Int],
     attempts: Int,
     diagnostics: Boolean, // one "cmai ev=move" line per AI move at info level (else debug)
-    ciLog: ChessmenCiLog // the decision log (TASK #022 phase 0), may be switched off
+    ciLog: ChessmenCiLog, // the decision log (TASK #022 phase 0), may be switched off
+    personas: ChessmenCiPersona, // TASK #024 phase 2
+    lilaEnv: String // chessmen.env: dev, stage or prod (compared with the channel tbase gives this server)
 )(using Executor, Scheduler):
 
   private val log = lila.log("chessmenAi")
@@ -46,8 +54,8 @@ final class ChessmenAiPlayer(
   private val sessions = ConcurrentHashMap[GameId, (String, String)]()
   // "gameId:ply" of the moves being worked on: a second request for the same move is ignored
   private val inFlight = ConcurrentHashMap[String, java.lang.Boolean]()
-  // per game: the kind of the AI's last move and the reply its line expected (for CI's thinking rhythm)
-  private val lastMoves = ConcurrentHashMap[GameId, ChessmenAiPlayer.Previous]()
+  // per game: persona and context (TASK #024 phase 2), loaded once per game (and once after a restart)
+  private val contexts = ConcurrentHashMap[GameId, Fu[ChessmenCiContext.Game]]()
   // per game: why the AI resigned, when it was a technical failure
   private val technical = ConcurrentHashMap[GameId, String]()
   @volatile private var failedUntil = 0L
@@ -75,7 +83,8 @@ final class ChessmenAiPlayer(
       active.remove(game.id)
       sessions.remove(game.id)
       inFlight.keySet.removeIf(_.startsWith(s"${game.id}:"))
-      lastMoves.remove(game.id)
+      contexts.remove(game.id)
+      personas.forget(game.id.value)
       val tech = Option(technical.remove(game.id))
       val aiColor = game.players.find(_.isAi).map(_.color)
       val result = game.winnerColor match
@@ -121,25 +130,26 @@ final class ChessmenAiPlayer(
     val speed = game.clock.fold("rapid")(c => chessmenAi.speedOf(c.config))
     val movetime = searchMs.getOrElse(speed, 300)
     val clockBefore = game.clock.map(_.remainingTime(aiColor).millis.toInt)
-    val previous = Option(lastMoves.get(game.id))
     (for
+      ctx <- context(game, level)
+      previous = ctx.previous
       moves <- uciMemo.get(game)
       sign <- uciMemo.sign(game)
       std = ChessmenAiPlayer.standardCastling(moves, game.sans)
       found <- pool.search(ChessmenAiPlayer.position(game, moves), multiPv, movetime)
       ciStart = nowMillis
-      answer <- choose(game, level, speed, found, ChessmenAiPlayer.Context(std.lastOption, game.sans, previous))
-    yield (sign, found, answer, nowMillis - ciStart))
-      .flatMap: (sign, found, answer, ciMs) =>
+      fromStart = game.variant.standard && !game.fromPosition && moves.size == game.sans.size
+      answer <- choose(game, level, speed, found, ChessmenAiPlayer.Context(std.lastOption, game.sans, previous), ctx, std, fromStart)
+    yield (sign, found, answer, nowMillis - ciStart, ctx, previous))
+      .flatMap: (sign, found, answer, ciMs, ctx, previous) =>
         val waitMs = (answer.thinkingMs - (nowMillis - turnStart)).atLeast(0).atMost(120000)
-        lastMoves.put(
-          game.id,
-          ChessmenAiPlayer.Previous(
-            answer.category,
-            found.lines.find(_.uci == answer.move).flatMap(_.reply),
-            (answer.countedLoss.toList ++ previous.fold(List.empty[Int])(_.losses)).take(6)
-          )
-        )
+        ctx.previous = Previous(
+          answer.category,
+          found.lines.find(_.uci == answer.move).flatMap(_.reply),
+          (answer.countedLoss.toList ++ previous.fold(List.empty[Int])(_.losses)).take(6)
+        ).some
+        val eval = ChessmenAiPlayer.evalOf(found, game.ply.value)
+        eval.foreach(ctx.addEval(_, chessmenAi.personaSettings.maxEvalHistory))
         LilaFuture.delay(waitMs.millis):
           fuccess:
             Bus.pub(Tell(game.id, RoundBus.FishnetPlay(chess.format.Uci(answer.move).get, sign)))
@@ -152,7 +162,7 @@ final class ChessmenAiPlayer(
                 s"thinkMs=${answer.thinkingMs} queueMs=${found.queueMs} searchMs=${found.searchMs} ciMs=$ciMs " +
                 s"waitMs=$waitMs elapsedMs=${nowMillis - turnStart} retries=${attempt - 1}" + answer.defenseLog
             if diagnostics then log.info(line) else log.debug(line)
-            logDecision(game, level, found, answer, movetime, clockBefore, ciMs, waitMs, nowMillis - turnStart, attempt)
+            logDecision(game, level, found, answer, movetime, clockBefore, ciMs, waitMs, nowMillis - turnStart, attempt, ctx, previous, eval)
       .recoverWith { case e: Exception =>
         val badInput = e.isInstanceOf[ChessmenEnginePool.BadInput]
         if !badInput then failedUntil = nowMillis + 60 * 1000
@@ -184,7 +194,10 @@ final class ChessmenAiPlayer(
       countedLoss: Option[Int], // CI-1.3: this move's loss as the next cooldown counts it
       defenseLog: String, // CI-1.3 diagnostics for the cmai line ("" when CI did not use the defence)
       diag: JsObject, // tbase's whole diagnostics answer, for the decision log
-      endpoint: String // "direct" (local network) or "public" (through Cloudflare)
+      endpoint: String, // "direct" (local network) or "public" (through Cloudflare)
+      algorithmVersion: Option[String], // top level of tbase's answer (TASK #022 logged it from the diagnostics: empty)
+      ciSent: Boolean, // TASK #024 phase 2: the request carried the ci block
+      fallbacks: List[String] // why the block was not sent or not used as asked (lila's and tbase's reasons)
   )
 
   private def choose(
@@ -192,8 +205,18 @@ final class ChessmenAiPlayer(
       level: Int,
       speed: String,
       found: ChessmenEnginePool.Result,
-      ctx: ChessmenAiPlayer.Context
+      ctx: ChessmenAiPlayer.Context,
+      gctx: ChessmenCiContext.Game,
+      stdMoves: Seq[String],
+      fromStart: Boolean
   ): Fu[Answer] =
+    val settings = chessmenAi.personaSettings
+    val decision = ChessmenCiContext.sendDecision(settings, chessmenAi.capabilities, gctx)
+    val ciBlock = decision.toOption.map(caps =>
+      ChessmenCiContext.block(gctx, caps, settings, game.ply.value, stdMoves, fromStart)
+    )
+    val lilaFallback = decision.left.toOption.filter(_ != "persona-off").toList
+    lilaFallback.foreach(r => fallbackLog(game, gctx, r))
     session(game.id).flatMap: (sid, token) =>
       val color = game.turnColor
       val clock = game.clock.map: c =>
@@ -238,7 +261,16 @@ final class ChessmenAiPlayer(
                 )
               )
             else Json.obj())
-      postAt("action=select", body).flatMap:
+      def send(withCi: Boolean, fallbacks: List[String]): Fu[Answer] =
+        postAt("action=select", ciBlock.filter(_ => withCi).fold(body)(b => body ++ Json.obj("ci" -> b))).flatMap:
+          case (status, js, _) if withCi && ChessmenCiContext.ciRefusal(status, js).isDefined =>
+            // tbase refused the block itself: the same move again as a CI-1.3 request, and no block for the rest
+            val code = ChessmenCiContext.ciRefusal(status, js) | "ci"
+            gctx.ciRefused = code.some
+            fallbackLog(game, gctx, s"ci-refused:$code", (js \ "error").asOpt[String])
+            send(withCi = false, fallbacks :+ s"ci-refused:$code")
+          case other => answer(other, withCi, fallbacks)
+      def answer(res: (Int, JsValue, String), withCi: Boolean, fallbacks: List[String]): Fu[Answer] = res match
         case (200, js, endpoint) =>
           (js \ "move").asOpt[String] match
             case Some(m) if (js \ "requestId").asOpt[String].contains(s"${game.id}-${game.ply.value}") =>
@@ -270,7 +302,10 @@ final class ChessmenAiPlayer(
                       s"countedLossCp=${text(df \ "countedLossCp")}"
                   else "",
                   d.asOpt[JsObject] | Json.obj(),
-                  endpoint
+                  endpoint,
+                  (js \ "algorithmVersion").asOpt[String],
+                  withCi,
+                  fallbacks ++ tbaseFallbacks(game, gctx, d)
                 )
               )
             case _ => fufail(Exception(s"bad CI answer $js"))
@@ -279,6 +314,79 @@ final class ChessmenAiPlayer(
           fufail(Exception("CI session expired"))
         case (400, js, _) => fufail(ChessmenEnginePool.BadInput(s"CI 400 ${(js \ "code").asOpt[String] | ""}"))
         case (status, js, _) => fufail(Exception(s"CI $status ${(js \ "code").asOpt[String] | ""}"))
+      send(withCi = ciBlock.isDefined, lilaFallback)
+
+  /* what tbase reports in diagnostics.ci (ci-disabled, config-not-pinned), plus lila's own check of the settings version
+   * (a phase 1 tbase does not take a pinned version); and a channel that does not match lila's environment */
+  private def tbaseFallbacks(game: Game, g: ChessmenCiContext.Game, d: JsLookupResult): List[String] =
+    val ci = (d \ "ci").asOpt[JsObject]
+    val reported = ci.flatMap(c => (c \ "fallbacks").asOpt[List[String]]).getOrElse(Nil)
+    val used = (d \ "configVersion").asOpt[String]
+    val changed =
+      if reported.contains("config-not-pinned") then Nil
+      else
+        (for
+          pinned <- g.persona.configVersion
+          now <- used
+          if pinned != now
+        yield "config-changed").toList
+    val channel = ci.flatMap(c => (c \ "channel").asOpt[String])
+    val mismatch = channel
+      .filter(c => (c == "dev" || c == "prod" || c == "stage") && c != lilaEnv)
+      .map(c => s"channel-mismatch:$c")
+      .toList
+    val all = reported ++ changed ++ mismatch
+    all.foreach(r => fallbackLog(game, g, r))
+    all
+
+  /* each fallback reason once per game in the log (lila.log chessmenAi), on every move in the decision log */
+  private def fallbackLog(game: Game, g: ChessmenCiContext.Game, reason: String, detail: Option[String] = None): Unit =
+    if g.logged.add(reason.takeWhile(_ != ':')) then
+      log.info:
+        s"cmai t=${java.time.Instant.now} ev=ci-fallback game=${game.id} ply=${game.ply.value} reason=$reason" +
+          detail.fold("")(d => s" detail=${d.take(160).replace(' ', '_')}")
+
+  /* TASK #024 phase 2: the persona and context of a game: in memory, or loaded once (persona record, and after a
+   * restart the decision log). Never fails: without a record the baseline is derived; without a log the context is
+   * empty and the recovery says so. */
+  private def context(game: Game, level: Int): Fu[ChessmenCiContext.Game] =
+    val p = Promise[ChessmenCiContext.Game]()
+    Option(contexts.putIfAbsent(game.id, p.future)) match
+      case Some(f) => f
+      case None =>
+        val aiWhite = game.turnColor.white
+        val gid = game.id.value
+        val loaded = for
+          stored <- personas.get(gid).recover { case _: Exception => none }
+          persona = stored | ChessmenCiContext.derived(gid, level, aiWhite, chessmenAi.continuationOf(gid), game.clock.map(_.config))
+          earlier = ChessmenCiContext.aiPliesBefore(persona.firstAiPly, game.ply.value)
+          docs <-
+            if earlier.isEmpty then fuccess(Nil)
+            else ciLog.recoveryDocs(gid).recover { case _: Exception => Nil }
+        yield
+          val startMs = nowMillis
+          val rec = ChessmenCiContext.recover(docs, persona.firstAiPly, game.ply.value, chessmenAi.personaSettings.maxEvalHistory)
+          val g = ChessmenCiContext.Game(persona, stored.isDefined, rec.recovery, rec.missing)
+          g.previous = rec.previous
+          g.evals = rec.evals
+          if rec.recovery != Recovery.Fresh || stored.isEmpty then
+            log.info:
+              s"cmai t=${java.time.Instant.now} ev=context game=$gid ply=${game.ply.value} " +
+                s"persona=${if stored.isDefined then "recorded" else "derived"} recovery=${rec.recovery.key} " +
+                s"aiMovesBefore=${earlier.size} logged=${earlier.size - rec.missing.size} evals=${rec.evals.size} " +
+                s"losses=${rec.previous.fold(0)(_.losses.size)} ms=${nowMillis - startMs}"
+            ciLog.gameContext(gid, rec.recovery.key, earlier.size, rec.missing, stored.isDefined)
+          g
+        p.completeWith(loaded.recover { case e: Exception =>
+          log.warn(s"cmai ev=context-failed game=$gid error=${e.getClass.getSimpleName}")
+          ChessmenCiContext.Game(
+            ChessmenCiContext.derived(gid, level, aiWhite, chessmenAi.continuationOf(gid), game.clock.map(_.config)),
+            personaRecorded = false,
+            Recovery.Unavailable,
+            Nil
+          )
+        })
+        p.future
 
   /* One CI session per game (the per-session rate limit then counts one game). */
   private def session(id: GameId): Fu[(String, String)] =
@@ -330,7 +438,10 @@ final class ChessmenAiPlayer(
       ciMs: Long,
       waitMs: Long,
       elapsedMs: Long,
-      attempt: Int
+      attempt: Int,
+      ctx: ChessmenCiContext.Game,
+      previous: Option[Previous], // the memory the decision was made with (ctx already holds this move)
+      eval: Option[Eval]
   ): Unit =
     if ciLog.enabled then
       try
@@ -357,11 +468,19 @@ final class ChessmenAiPlayer(
             "expectedReply" -> sf.flatMap(_.reply)
           )
         val chosen = (d \ "candidates").asOpt[List[JsObject]].getOrElse(Nil).find(c => (c \ "move").asOpt[String].contains(answer.move))
+        val p = ctx.persona
         val origin = chessmenAi.continuationOf(gid) match
           case Some((original, startPly)) =>
             BSONDocument("origin" -> "substitution", "originalGame" -> original, "startPly" -> startPly)
+          case None if ctx.personaRecorded && p.origin == "substitution" =>
+            // after a restart the in-memory link is gone; the persona record keeps it (TASK #024 phase 2)
+            BSONDocument("origin" -> "substitution", "originalGame" -> p.from, "startPly" -> p.firstAiPly)
+          case None if ctx.personaRecorded =>
+            BSONDocument("origin" -> p.origin, "startPly" -> p.firstAiPly) ++
+              p.from.fold(BSONDocument())(f => BSONDocument("previousGame" -> f))
           case None if game.ply.value <= 1 => BSONDocument("origin" -> "new-game", "startPly" -> game.ply.value)
           case None => BSONDocument("origin" -> "unknown", "firstLoggedPly" -> game.ply.value)
+        val algorithmVersion = answer.algorithmVersion.orElse((d \ "algorithmVersion").asOpt[String])
         ciLog.gameStart(
           gid,
           BSONDocument(
@@ -381,11 +500,12 @@ final class ChessmenAiPlayer(
               "searchMs" -> BSONDocument(searchMs.toList.map((k, v) => k -> BSONInteger(v)))
             ),
             "ci" -> BSONDocument(
-              "algorithmVersion" -> (d \ "algorithmVersion").asOpt[String],
+              "algorithmVersion" -> algorithmVersion,
               "selector" -> (d \ "selector").asOpt[String],
               "defenseAsked" -> chessmenAi.settings.defense,
               "configVersions" -> BSONArray(List(configVersion).filter(_.nonEmpty).map(BSONString(_)))
-            )
+            ),
+            "persona" -> ChessmenAiPlayer.personaDoc(ctx)
           ) ++ origin
         )
         if configVersion.nonEmpty then ciLog.gameConfig(gid, configVersion)
@@ -398,7 +518,7 @@ final class ChessmenAiPlayer(
             "phase" -> ChessmenCiLog.phase(fen, game.ply.value),
             "move" -> BSONDocument("uci" -> answer.move, "san" -> san),
             "ci" -> BSONDocument(
-              "algorithmVersion" -> (d \ "algorithmVersion").asOpt[String],
+              "algorithmVersion" -> algorithmVersion,
               "configVersion" -> configVersion,
               "selector" -> (d \ "selector").asOpt[String],
               "profile" -> chessmenAi.profileOf(level),
@@ -433,7 +553,8 @@ final class ChessmenAiPlayer(
               "elapsedMs" -> elapsedMs,
               "ciMs" -> ciMs
             )),
-            "attempts" -> BSONDocument("retries" -> (attempt - 1), "endpoint" -> answer.endpoint)
+            "attempts" -> BSONDocument("retries" -> (attempt - 1), "endpoint" -> answer.endpoint),
+            "persona" -> ChessmenAiPlayer.moveDoc(ctx, previous, answer.ciSent, (d \ "ci").asOpt[JsObject], answer.fallbacks, eval, game.ply.value)
           )
         )
         if ciLog.needsConfig(configVersion) then
@@ -447,10 +568,88 @@ final class ChessmenAiPlayer(
       catch
         case e: Exception => log.warn(s"cmci ev=build-failed game=${game.id} ply=${game.ply.value} ${e.getMessage}")
 
+  /* TASK #024 phase 2: what tbase can play (action=config, trusted servers only), every 10 minutes. Until the first
+   * answer, requests go without the ci block (fallback capabilities-unknown). A new settings version is also stored for
+   * the decision log. */
+  private def refreshCapabilities(): Unit =
+    call("action=config", _.get())
+      .map:
+        case (200, js: JsObject, _) =>
+          ChessmenCiContext.capabilities(js) match
+            case Some(c) =>
+              val before = chessmenAi.capabilities
+              chessmenAi.setCapabilities(c)
+              if before.forall(b => b.configVersion != c.configVersion || b.channel != c.channel || b.enabled != c.enabled) then
+                log.info:
+                  s"cmai t=${java.time.Instant.now} ev=ci-capabilities config=${c.configVersion} enabled=${c.enabled} " +
+                    s"channel=${c.channel | "-"} env=$lilaEnv ids=${c.ids.toList.sorted.mkString(",")} " +
+                    s"active=${c.active.fold("all")(_.toList.sorted.mkString(","))} accepts=${c.accepts.mkString(",")}"
+              ciLog.capabilities(js)
+              if ciLog.needsConfig(c.configVersion) then ciLog.config(c.configVersion, js)
+            case None => log.info(s"cmai ev=ci-capabilities-unreadable")
+        case (status, _, _) => log.info(s"cmai ev=ci-capabilities-unavailable status=$status")
+      .recover { case e: Exception => log.info(s"cmai ev=ci-capabilities-unavailable ${e.getMessage}") }
+
+  // the settings are read at each run (they are set after this class is built)
+  summon[Scheduler].scheduleWithFixedDelay(5.seconds, 10.minutes): () =>
+    if chessmenAi.personaSettings.enabled then refreshCapabilities()
+
 object ChessmenAiPlayer:
 
-  /* the AI's last move in a game: its kind (CI category) and the reply its line expected */
-  case class Previous(category: String, expectedReply: Option[String], losses: List[Int] = Nil)
+  /* the AI's evaluation when it decides: Stockfish's best line, from the AI's side (the side to move) */
+  def evalOf(found: ChessmenEnginePool.Result, ply: Int): Option[Eval] =
+    found.lines.headOption.flatMap: l =>
+      l.mate.filter(_ != 0) match
+        case Some(m) => Eval(ply, none, m.some).some
+        case None => l.cp.map(cp => Eval(ply, cp.some, none))
+
+  /* the persona in the decision log's game document (chessmen_ci_game) */
+  def personaDoc(ctx: ChessmenCiContext.Game): BSONDocument =
+    val p = ctx.persona
+    BSONDocument(
+      "status" -> (if ctx.personaRecorded then "recorded" else "derived"),
+      "playing" -> p.playing,
+      "strategy" -> p.strategy,
+      "algorithm" -> p.algorithm,
+      "configVersion" -> p.configVersion,
+      "origin" -> p.origin,
+      "from" -> p.from,
+      "firstAiPly" -> p.firstAiPly,
+      "rematchDepth" -> p.rematchDepth
+    )
+
+  /* the persona part of one move in the decision log (chessmen_ci_move): what was asked, what tbase applied, why not */
+  def moveDoc(
+      ctx: ChessmenCiContext.Game,
+      previous: Option[Previous],
+      sent: Boolean,
+      ci: Option[JsObject],
+      fallbacks: List[String],
+      eval: Option[Eval],
+      ply: Int
+  ): BSONDocument =
+    val p = ctx.persona
+    val evals = ctx.evals.filter(_.ply < ply)
+    BSONDocument(
+      "status" -> (if ctx.personaRecorded then "recorded" else "derived"),
+      "playing" -> p.playing,
+      "strategy" -> p.strategy,
+      "algorithm" -> p.algorithm,
+      "configVersion" -> p.configVersion,
+      "origin" -> p.origin,
+      "sent" -> sent,
+      "applied" -> ci.flatMap(c => (c \ "applied").asOpt[JsObject]).map(ChessmenCiLog.bson),
+      "channel" -> ci.flatMap(c => (c \ "channel").asOpt[String]),
+      "fallbacks" -> fallbacks.distinct,
+      "eval" -> eval.map(_.bson),
+      "context" -> BSONDocument(
+        "recovery" -> ctx.recovery.key,
+        "missingPlies" -> ctx.missingPlies.take(40),
+        "evalHistory" -> evals.size,
+        "recentLosses" -> previous.fold(0)(_.losses.size),
+        "opponentBand" -> p.opponentBand.fold[BSONValue](BSONString("unknown"))(BSONInteger(_))
+      )
+    )
 
   /* what CI needs to know about the game so far for the thinking rhythm */
   case class Context(lastMove: Option[String], sans: Seq[chess.format.pgn.SanStr], previous: Option[Previous]):

@@ -62,6 +62,17 @@ final private class GameStarter(
           metadata = lila.core.game.newMetadata(Source.Pool)
         ).start
         _ <- gameRepo.insertDenormalized(game)
+        // TASK #024 phase 2: the AI's persona, before its first move (opponent band: from the hidden rating, 1-5)
+        _ <- cai.newPersona(
+          game.id.value,
+          level,
+          aiWhite = !humanColor.white,
+          "new-game",
+          none,
+          0,
+          cai.strengthBand(perf.intRating.value).some,
+          game.clock.map(_.config)
+        )
       yield
         onStart(game.id)
         lila.log("chessmenAi").info:

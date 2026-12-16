@@ -1,0 +1,296 @@
+package lila.fishnet
+
+import play.api.libs.json.*
+import reactivemongo.api.bson.*
+import scala.concurrent.{ Await, Future }
+
+import lila.core.chessmenAi as cai
+import lila.core.chessmenAi.{ Capabilities, Persona, PersonaSettings }
+import ChessmenCiContext.*
+
+/* chessmen: TASK #024 phase 2. The per-game persona and game context: creation (new, rematch, substitution, idempotent),
+ * the ci block lila sends, when it is not sent (fallbacks), recovery after a restart from the decision log, and
+ * what the browser may not send. The real games are in chessmen/tests/ci_persona_test.py. */
+final class ChessmenCiContextTest extends munit.FunSuite:
+
+  given Executor = scala.concurrent.ExecutionContext.global
+
+  private def await[A](f: Future[A]): A = Await.result(f, scala.concurrent.duration.Duration(5, "s"))
+
+  /* an in-memory store with the same rule as ChessmenCiPersona: the first record of a game is kept */
+  private final class MemStore extends cai.PersonaStore:
+    val m = scala.collection.concurrent.TrieMap.empty[String, Persona]
+    var creates = 0
+    def create(p: Persona) =
+      creates += 1
+      Future.successful(m.putIfAbsent(p.gameId, p).getOrElse(p))
+    def get(id: String) = Future.successful(m.get(id))
+
+  private val caps = Capabilities(
+    configVersion = "cfg-649150d8c1a2",
+    enabled = true,
+    contracts = Set(1),
+    ids = Set("standard@1", "balanced@1", "weighted@1"),
+    active = None,
+    channel = Some("dev"),
+    accepts = Set("persona.configVersion"),
+    maxEvalHistory = 80,
+    maxOpeningPlies = 80
+  )
+  private val phase1Caps = caps.copy(channel = None, accepts = Set.empty)
+  private val on = PersonaSettings(enabled = true)
+  private val clock = chess.Clock(chess.Clock.LimitSeconds(300), chess.Clock.IncrementSeconds(3)).config
+
+  private def persona(id: String = "GAME0001", band: Option[Int] = Some(3)) = Persona(
+    gameId = id,
+    level = 125,
+    aiColor = "black",
+    playing = "balanced@1",
+    strategy = "standard@1",
+    algorithm = "weighted@1",
+    configVersion = Some("cfg-649150d8c1a2"),
+    origin = "new-game",
+    from = None,
+    firstAiPly = 1,
+    opponentBand = band,
+    startFen = None,
+    timeControl = Some("5+3"),
+    speed = "blitz"
+  )
+  private def game(p: Persona = persona()) = ChessmenCiContext.Game(p, personaRecorded = true, Recovery.Fresh, Nil)
+
+  private var store = MemStore()
+  override def beforeEach(context: BeforeEach): Unit =
+    store = MemStore()
+    cai.setPersonaStore(store)
+    cai.setPersonaSettings(on)
+    cai.setCapabilities(caps)
+  override def afterAll(): Unit = cai.setPersonaSettings(PersonaSettings())
+
+  // ---------------------------------------------------------------- creation
+  test("new game: baseline persona, settings version pinned, first AI ply by colour, band 1-5 only"):
+    await(cai.newPersona("NEWGAME1", 125, aiWhite = false, "new-game", None, 0, Some(3), Some(clock)))
+    await(cai.newPersona("NEWGAME2", 112, aiWhite = true, "new-game", None, 0, Some(9), Some(clock)))
+    val a = store.m("NEWGAME1")
+    val b = store.m("NEWGAME2")
+    assertEquals((a.playing, a.strategy, a.algorithm), ("balanced@1", "standard@1", "weighted@1"))
+    assertEquals(a.configVersion, Some("cfg-649150d8c1a2"))
+    assertEquals((a.firstAiPly, b.firstAiPly), (1, 0))
+    assertEquals((a.profile, a.thinking), ("expert", "normal"))
+    assertEquals(a.opponentBand, Some(3))
+    assertEquals(b.opponentBand, None) // out of range: unknown, never stored as given
+    assertEquals((a.speed, a.timeControl), ("blitz", Some("5+3")))
+
+  test("creation is idempotent: a second create keeps the first record"):
+    await(cai.newPersona("DUPGAME1", 125, aiWhite = false, "new-game", None, 0, Some(3), Some(clock)))
+    await(cai.newPersona("DUPGAME1", 141, aiWhite = true, "new-game", None, 0, Some(1), Some(clock)))
+    assertEquals(store.m("DUPGAME1").level, 125)
+    assertEquals(store.m.size, 1)
+
+  test("persona off, or not a Chess Intelligence level: nothing is written"):
+    cai.setPersonaSettings(PersonaSettings(enabled = false))
+    await(cai.newPersona("OFFGAME1", 125, aiWhite = false, "new-game", None, 0, None, Some(clock)))
+    cai.setPersonaSettings(on)
+    await(cai.newPersona("FISHNET1", 8, aiWhite = false, "new-game", None, 0, None, Some(clock)))
+    assertEquals(store.creates, 0)
+
+  test("rematch keeps the AI (personality, strategy, algorithm, version, band), counts the chain, starts fresh"):
+    store.m.put("FIRST001", persona("FIRST001").copy(playing = "balanced@1", configVersion = Some("cfg-111111111111")))
+    await(cai.rematchPersona("FIRST001", "SECOND01", 125, aiWhite = true, 0, Some(clock)))
+    await(cai.rematchPersona("SECOND01", "THIRD001", 125, aiWhite = false, 0, Some(clock)))
+    val r1 = store.m("SECOND01")
+    val r2 = store.m("THIRD001")
+    assertEquals((r1.origin, r1.from, r1.rematchDepth), ("rematch", Some("FIRST001"), 1))
+    assertEquals((r2.origin, r2.from, r2.rematchDepth), ("rematch", Some("SECOND01"), 2))
+    assertEquals(r2.configVersion, Some("cfg-111111111111")) // pinned through the chain
+    assertEquals((r1.firstAiPly, r2.firstAiPly), (0, 1)) // colours alternate: first AI ply follows
+    assertEquals(r2.opponentBand, Some(3))
+    // fresh game memory: a new game id has no context; a new Game starts empty
+    val g = game(r2)
+    assertEquals((g.previous, g.evals, g.ciRefused), (None, Vector.empty, None))
+
+  test("rematch of a game without a record (before phase 2): the baseline, origin rematch"):
+    await(cai.rematchPersona("OLDGAME1", "NEXTGAME", 131, aiWhite = true, 0, Some(clock)))
+    val r = store.m("NEXTGAME")
+    assertEquals((r.playing, r.strategy, r.algorithm, r.origin, r.rematchDepth), ("balanced@1", "standard@1", "weighted@1", "rematch", 1))
+    assertEquals(r.configVersion, Some("cfg-649150d8c1a2")) // tbase's current one
+
+  test("substitution: new persona, standard strategy, linked to the original game and first AI ply"):
+    await(cai.newPersona("CONT0001", 123, aiWhite = true, "substitution", Some("ORIGINAL"), 10, Some(2), Some(clock)))
+    await(cai.newPersona("CONT0002", 123, aiWhite = true, "substitution", Some("ORIGINAL"), 11, None, Some(clock)))
+    val c = store.m("CONT0001")
+    assertEquals((c.origin, c.from, c.strategy), ("substitution", Some("ORIGINAL"), "standard@1"))
+    assertEquals((c.firstAiPly, store.m("CONT0002").firstAiPly), (10, 12))
+
+  test("playing mix: drawn per strength profile; missing or invalid mix = balanced@1"):
+    val s = PersonaSettings(enabled = true, playingMix = Map(5 -> Vector("balanced@1" -> 1.0, "other@1" -> 3.0)))
+    assertEquals(s.drawPlaying(5, 0.1), "balanced@1")
+    assertEquals(s.drawPlaying(5, 0.9), "other@1")
+    assertEquals(s.drawPlaying(2, 0.9), "balanced@1")
+    assertEquals(PersonaSettings(playingMix = Map(1 -> Vector("x@1" -> 0.0))).drawPlaying(1, 0.5), "balanced@1")
+
+  test("derived persona for a game without a record: baseline, origin from the in-memory link if any"):
+    val d = derived("LEGACY01", 125, aiWhite = false, None, Some(clock))
+    assertEquals((d.playing, d.origin, d.firstAiPly), ("balanced@1", "unknown", 1))
+    val s = derived("LEGACY02", 125, aiWhite = true, Some("ORIGINAL" -> 11), Some(clock))
+    assertEquals((s.origin, s.from, s.firstAiPly), ("substitution", Some("ORIGINAL"), 12))
+
+  // ---------------------------------------------------------------- the block
+  test("ci block: contract 1, the persona ids, the pinned version (when tbase takes it), state; no channel"):
+    val g = game()
+    g.evals = Vector(Eval(1, Some(20), None), Eval(3, Some(-15), None), Eval(5, None, Some(4)))
+    val b = block(g, caps, on, 7, Seq("e2e4", "c7c5", "g1f3", "d7d6", "f1c4", "g8f6", "e1g1"), fromStart = true)
+    assertEquals((b \ "contract").as[Int], 1)
+    assertEquals((b \ "persona" \ "configVersion").as[String], "cfg-649150d8c1a2")
+    assertEquals((b \ "persona" \ "playing").as[String], "balanced@1")
+    assertEquals((b \ "state" \ "evalHistory").as[JsArray].value.size, 3)
+    assertEquals((b \ "state" \ "evalHistory" \ 2 \ "mate").as[Int], 4)
+    assertEquals((b \ "state" \ "openingMoves").as[List[String]].last, "e1g1")
+    assertEquals((b \ "state" \ "opponentBand").as[Int], 3)
+    assert((b \ "channel").isEmpty && (b \ "state" \ "startFen").isEmpty)
+    assert(!b.toString.contains("user") && !b.toString.contains("rating"))
+
+  test("ci block for a phase 1 tbase: no configVersion; a guest: band unknown; not from the start: no opening"):
+    val b = block(game(persona(band = None)), phase1Caps, on, 7, Seq("e2e4"), fromStart = false)
+    assert((b \ "persona" \ "configVersion").isEmpty)
+    assertEquals((b \ "state" \ "opponentBand").as[String], "unknown")
+    assertEquals((b \ "state" \ "openingMoves").as[List[String]], Nil)
+
+  test("history limits: the first evaluation and the latest ones, plies before the request only, up to 80 moves"):
+    val g = game()
+    (0 until 200).foreach(i => g.addEval(Eval(1 + 2 * i, Some(i), None), 80))
+    assertEquals(g.evals.size, 80)
+    assertEquals(g.evals.head.ply, 1) // the start evaluation stays
+    assertEquals(g.evals.last.ply, 399)
+    val b = block(g, caps.copy(maxEvalHistory = 40, maxOpeningPlies = 20), on, 401, Seq.fill(120)("e2e4"), fromStart = true)
+    val plies = (b \ "state" \ "evalHistory").as[List[JsObject]].map(e => (e \ "ply").as[Int])
+    assertEquals(plies.size, 40) // tbase's limit is lower than lila's: tbase's
+    assert(plies.forall(_ < 401) && plies == plies.sorted && plies.head == 1 && plies.last == 399)
+    // never a ply at or after the request's (tbase refuses them)
+    val earlier = block(g, caps, on, 301, Nil, fromStart = true)
+    assert((earlier \ "state" \ "evalHistory").as[List[JsObject]].forall(e => (e \ "ply").as[Int] < 301))
+    assertEquals((b \ "state" \ "openingMoves").as[List[String]].size, 20)
+
+  // ---------------------------------------------------------------- when the block is not sent
+  test("fallbacks: the block goes only to a tbase that can play the persona; every other case is named"):
+    val g = game()
+    assertEquals(sendDecision(on, Some(caps), g), Right(caps))
+    assertEquals(sendDecision(on.copy(sendCi = false), Some(caps), g), Left("send-ci-off"))
+    assertEquals(sendDecision(on.copy(enabled = false), Some(caps), g), Left("persona-off"))
+    assertEquals(sendDecision(on, None, g), Left("capabilities-unknown"))
+    assertEquals(sendDecision(on, Some(caps.copy(enabled = false)), g), Left("ci-switched-off-at-tbase"))
+    assertEquals(sendDecision(on, Some(caps.copy(contracts = Set(2))), g), Left("contract-unsupported"))
+    val odd = game(persona().copy(playing = "attacker@1"))
+    assertEquals(sendDecision(on, Some(caps), odd), Left("persona-unsupported:attacker@1"))
+    // known to tbase but not switched on for this channel (dev/prod isolation): not sent either
+    val devOnly = caps.copy(ids = caps.ids + "attacker@1", active = Some(Set.empty), channel = Some("prod"))
+    assertEquals(sendDecision(on, Some(devOnly), odd), Left("persona-unsupported:attacker@1"))
+    assertEquals(sendDecision(on, Some(devOnly), g), Right(devOnly)) // the baseline is always allowed
+    g.ciRefused = Some("ci-persona")
+    assertEquals(sendDecision(on, Some(caps), g), Left("ci-refused:ci-persona"))
+
+  test("a refused block is recognised (and only a refused block): the move is asked again without it"):
+    assertEquals(ciRefusal(400, Json.obj("code" -> "ci-persona")), Some("ci-persona"))
+    assertEquals(ciRefusal(400, Json.obj("code" -> "ci")), Some("ci"))
+    assertEquals(ciRefusal(400, Json.obj("code" -> "candidates")), None)
+    assertEquals(ciRefusal(401, Json.obj("code" -> "ci-state")), None)
+
+  test("capabilities from tbase: phase 1 (no channel) and phase 2 answers"):
+    val p1 = Json.obj(
+      "configVersion" -> "cfg-649150d8c1a2",
+      "ci" -> Json.obj(
+        "contracts" -> Json.arr(1),
+        "strategies" -> Json.arr("standard@1"),
+        "personalities" -> Json.arr("balanced@1"),
+        "algorithms" -> Json.arr("weighted@1"),
+        "enabled" -> true,
+        "maxEvalHistory" -> 80,
+        "maxOpeningPlies" -> 80
+      )
+    )
+    val c1 = capabilities(p1).get
+    assertEquals((c1.channel, c1.active, c1.accepts), (None, None, Set.empty[String]))
+    assert(c1.allows("balanced@1") && !c1.allows("attacker@1"))
+    val p2 = p1 ++ Json.obj("ci" -> ((p1 \ "ci").as[JsObject] ++ Json.obj(
+      "channel" -> "prod",
+      "active" -> Json.arr(),
+      "accepts" -> Json.arr("persona.configVersion")
+    )))
+    val c2 = capabilities(p2).get
+    assertEquals((c2.channel, c2.active, c2.accepts), (Some("prod"), Some(Set.empty[String]), Set("persona.configVersion")))
+    assert(c2.allows("weighted@1"))
+    assertEquals(capabilities(Json.obj("ok" -> true)), None)
+
+  // ---------------------------------------------------------------- recovery after a restart
+  private def logged(ply: Int, cp: Int, loss: Option[Int], move: String = "e7e5", reply: String = "g1f3") =
+    BSONDocument(
+      "ply" -> ply,
+      "move" -> BSONDocument("uci" -> move),
+      "candidates" -> BSONArray(
+        BSONDocument("uci" -> move, "rank" -> 1, "cp" -> cp, "expectedReply" -> reply),
+        BSONDocument("uci" -> "a7a6", "rank" -> 2, "cp" -> (cp - 50))
+      ),
+      "timing" -> BSONDocument("category" -> "middlegame"),
+      "decision" -> BSONDocument("defense" -> loss.fold(BSONDocument())(l => BSONDocument("countedLossCp" -> l)))
+    )
+
+  test("restored: every earlier AI move logged; previous decision, losses (newest first) and evaluations rebuilt"):
+    val docs = List(logged(1, 10, Some(0)), logged(3, 30, Some(120)), logged(5, -40, Some(35), "d7d5", "e4d5"))
+    val r = recover(docs, firstAiPly = 1, currentPly = 7, maxEvals = 80)
+    assertEquals(r.recovery, Recovery.Restored)
+    assertEquals(r.missing, Nil)
+    assertEquals(r.previous, Some(Previous("middlegame", Some("e4d5"), List(35, 120, 0))))
+    assertEquals(r.evals.map(e => e.ply -> e.cp), Vector(1 -> Some(10), 3 -> Some(30), 5 -> Some(-40)))
+
+  test("partial: some earlier AI moves have no record; the game goes on with what is there"):
+    val r = recover(List(logged(1, 10, Some(0)), logged(5, -40, None)), 1, 9, 80)
+    assertEquals(r.recovery, Recovery.Partial)
+    assertEquals(r.missing, List(3, 7))
+    assertEquals(r.previous.map(_.losses), Some(List(0)))
+
+  test("unavailable: earlier AI moves, none logged (log off or expired); fresh: no earlier AI move"):
+    assertEquals(recover(Nil, 1, 9, 80).recovery, Recovery.Unavailable)
+    assertEquals(recover(Nil, 1, 9, 80).previous, None)
+    assertEquals(recover(Nil, 1, 1, 80).recovery, Recovery.Fresh)
+    assertEquals(recover(Nil, 10, 10, 80).recovery, Recovery.Fresh) // a substitution's first AI move
+
+  test("recovery uses the recorded evaluation when there is one, and ignores records at or after the current ply"):
+    val withEval = logged(3, 30, None) ++ BSONDocument("persona" -> BSONDocument("eval" -> BSONDocument("mate" -> 3)))
+    val r = recover(List(logged(1, 10, None), withEval, logged(9, 99, None)), 1, 5, 80)
+    assertEquals(r.evals.map(e => (e.ply, e.cp, e.mate)), Vector((1, Some(10), None), (3, None, Some(3))))
+    assertEquals(r.recovery, Recovery.Restored)
+
+  test("substitution after a restart: expected AI plies start at the first AI ply of the continuation"):
+    assertEquals(aiPliesBefore(12, 18), List(12, 14, 16))
+    val r = recover(List(logged(12, 0, None), logged(14, 0, None), logged(16, 0, None)), 12, 18, 80)
+    assertEquals(r.recovery, Recovery.Restored)
+
+  // ---------------------------------------------------------------- engine evaluation and logging
+  test("the AI's evaluation comes from Stockfish's best line; mate 0 is not an evaluation"):
+    val res = ChessmenEnginePool.Result(List(ChessmenEnginePool.Line("e2e4", Some(35), None)), 14, 100, 0)
+    assertEquals(ChessmenAiPlayer.evalOf(res, 6), Some(Eval(6, Some(35), None)))
+    val mate = ChessmenEnginePool.Result(List(ChessmenEnginePool.Line("h5f7", None, Some(-2))), 14, 100, 0)
+    assertEquals(ChessmenAiPlayer.evalOf(mate, 6), Some(Eval(6, None, Some(-2))))
+    val zero = ChessmenEnginePool.Result(List(ChessmenEnginePool.Line("h5f7", None, Some(0))), 14, 100, 0)
+    assertEquals(ChessmenAiPlayer.evalOf(zero, 6), None)
+
+  test("the decision log's persona part: status, what was sent and applied, fallbacks, context; no identity"):
+    val g = game()
+    g.evals = Vector(Eval(1, Some(5), None), Eval(3, Some(9), None))
+    g.previous = Some(Previous("middlegame", None, List(40, 10))) // already holds this move's loss
+    val d = ChessmenAiPlayer.moveDoc(
+      g,
+      Some(Previous("middlegame", None, List(10))), // the memory the decision was made with
+      sent = true,
+      Some(Json.obj("applied" -> Json.obj("playing" -> "balanced@1"), "channel" -> "dev")),
+      List("config-changed", "config-changed"),
+      Some(Eval(5, Some(12), None)),
+      5
+    )
+    assertEquals(d.string("status"), Some("recorded"))
+    assertEquals(d.getAsOpt[Boolean]("sent"), Some(true))
+    assertEquals(d.string("channel"), Some("dev"))
+    assertEquals(d.getAsOpt[List[String]]("fallbacks"), Some(List("config-changed")))
+    assertEquals(d.child("context").flatMap(_.int("evalHistory")), Some(2))
+    assertEquals(d.child("context").flatMap(_.int("recentLosses")), Some(1))
+    assertEquals(d.child("context").flatMap(_.string("recovery")), Some("fresh"))

@@ -140,6 +140,9 @@ final class Env(
     retentionDays = (ciLogConf.getOptional[Int]("retention-days") | 180).atLeast(1),
     maxPending = (ciLogConf.getOptional[Int]("max-pending") | 256).atLeast(1)
   )
+  // the per-game AI persona (TASK #024 phase 2, lila-fork/docs/CHESS_INTELLIGENCE.md): off unless persona.enabled
+  private val personaConf = aiConf.getOptional[Configuration]("persona") | Configuration.empty
+  private lazy val chessmenCiPersona = ChessmenCiPersona(db(CollName("chessmen_ci_persona")))
   val chessmenAi: Option[ChessmenAiPlayer] =
     for
       binary <- aiConf.getOptional[String]("stockfish").filter(_.nonEmpty)
@@ -172,7 +175,9 @@ final class Env(
         ),
         attempts = aiInt("attempts", 4),
         diagnostics = aiConf.getOptional[Boolean]("diagnostics") | false,
-        ciLog = chessmenCiLog
+        ciLog = chessmenCiLog,
+        personas = chessmenCiPersona,
+        lilaEnv = appConfig.getOptional[String]("chessmen.env").map(_.trim.toLowerCase).filter(_.nonEmpty) | "prod"
       )
 
   locally:
@@ -197,6 +202,31 @@ final class Env(
           .fold(defaults.personalityWeights)(_.toVector)
       )
     )
+    // TASK #024 phase 2: persona records and the ci block. playing-mix: per strength profile (1-5) a list of
+    // "key@version:weight"; a profile without one plays balanced@1 (the only playing personality in phase 2)
+    val idRx = "^[a-z][A-Za-z0-9]{0,31}@[1-9][0-9]{0,3}$".r
+    val mix: Map[Int, Vector[(String, Double)]] =
+      (1 to 5).toList.flatMap { prof =>
+        personaConf
+          .getOptional[Seq[String]](s"playing-mix.$prof")
+          .map(_.toVector.flatMap { e =>
+            e.split(':') match
+              case Array(id, w) if idRx.matches(id) => w.toDoubleOption.filter(_ >= 0).map(id -> _)
+              case _ => None
+          })
+          .filter(_.nonEmpty)
+          .map(prof -> _)
+      }.toMap
+    cai.setPersonaSettings(
+      cai.PersonaSettings(
+        enabled = chessmenAi.isDefined && (personaConf.getOptional[Boolean]("enabled") | false),
+        sendCi = personaConf.getOptional[Boolean]("send-ci") | true,
+        maxEvalHistory = (personaConf.getOptional[Int]("max-eval-history") | 80).atLeast(0).atMost(400),
+        openingPlies = (personaConf.getOptional[Int]("opening-plies") | 80).atLeast(0).atMost(400),
+        playingMix = mix
+      )
+    )
+    if cai.personaSettings.enabled then cai.setPersonaStore(chessmenCiPersona)
     chessmenAi.foreach(p => cai.setCapacity(() => p.capacity()))
     // AI Player substitution for abandoned Quick Pairing games (TASK #020 phase 1); off unless configured
     val subConf = appConfig.getOptional[Configuration]("chessmen.ai-substitution") | Configuration.empty

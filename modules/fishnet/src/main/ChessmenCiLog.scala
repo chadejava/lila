@@ -5,7 +5,8 @@ import java.util.concurrent.atomic.{ AtomicInteger, AtomicLong }
 import play.api.libs.json.*
 import reactivemongo.api.bson.*
 
-import lila.db.dsl.Coll
+import lila.db.dsl.{ Coll, given }
+import lila.db.dsl.*
 
 /* chessmen: the Chess Intelligence decision log (TASK #022 phase 0, lila-fork/docs/CI_OBSERVABILITY.md).
  *
@@ -101,6 +102,62 @@ final class ChessmenCiLog(
         BSONDocument(
           "$set" -> BSONDocument("end" -> (end ++ BSONDocument("at" -> now))),
           "$setOnInsert" -> BSONDocument("at" -> now)
+        ),
+        upsert = true
+      )
+
+  /* TASK #024 phase 2: the logged decisions of one game, for rebuilding its context once after a restart (only the
+   * fields the context needs; by _id range, so the _id index serves it) */
+  def recoveryDocs(gameId: String): Fu[List[BSONDocument]] =
+    moveColl
+      .find(
+        BSONDocument("_id" -> BSONDocument("$gte" -> s"$gameId:", "$lt" -> s"$gameId;")),
+        BSONDocument(
+          "ply" -> 1,
+          "move.uci" -> 1,
+          "candidates.uci" -> 1,
+          "candidates.rank" -> 1,
+          "candidates.cp" -> 1,
+          "candidates.mate" -> 1,
+          "candidates.expectedReply" -> 1,
+          "timing.category" -> 1,
+          "decision.defense.countedLossCp" -> 1,
+          "persona.eval" -> 1
+        ).some
+      )
+      .cursor[BSONDocument]()
+      .list(400)
+
+  /* TASK #024 phase 2: how a game's context was rebuilt after a restart (on the game document, if it exists) */
+  def gameContext(gameId: String, recovery: String, aiMovesBefore: Int, missing: List[Int], personaRecorded: Boolean): Unit =
+    write("game-context"):
+      gameColl.update.one(
+        BSONDocument("_id" -> gameId),
+        BSONDocument(
+          "$push" -> BSONDocument(
+            "contextRecoveries" -> BSONDocument(
+              "at" -> now,
+              "recovery" -> recovery,
+              "aiMovesBefore" -> aiMovesBefore,
+              "missingPlies" -> missing.take(40),
+              "persona" -> (if personaRecorded then "recorded" else "derived")
+            )
+          )
+        )
+      )
+
+  /* TASK #024 phase 2: what tbase said it can play, as lila last read it (for the MCP configuration tool) */
+  def capabilities(answer: JsObject): Unit =
+    write("capabilities"):
+      metaColl.update.one(
+        BSONDocument("_id" -> "capabilities"),
+        BSONDocument(
+          "$set" -> BSONDocument(
+            "at" -> now,
+            "configVersion" -> (answer \ "configVersion").asOpt[String].getOrElse(""),
+            "algorithmVersion" -> (answer \ "algorithmVersion").asOpt[String].getOrElse(""),
+            "ci" -> ChessmenCiLog.bson((answer \ "ci").asOpt[JsObject].getOrElse(Json.obj()))
+          )
         ),
         upsert = true
       )

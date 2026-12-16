@@ -1,0 +1,109 @@
+package lila.fishnet
+
+import java.util.concurrent.ConcurrentHashMap
+import reactivemongo.api.bson.*
+
+import lila.core.chessmenAi.Persona
+import lila.db.dsl.{ *, given }
+
+/* chessmen: the per-game AI persona (TASK #024 phase 2, lila-fork/docs/CHESS_INTELLIGENCE.md "Persona").
+ *
+ * One document per AI game in chessmen_ci_persona (_id = game id), written once when the game is created and never
+ * changed: strength and thinking personality (aiLevel), playing personality, strategy, algorithm, tbase's settings
+ * version, origin (new game, rematch, substitution) with the game it came from, the first AI ply, the opponent's
+ * strength band (1-5 or unknown: no identity, no rating number). No retention cleanup: about 300 bytes per game.
+ *
+ * create is idempotent: the first record of a game is kept ($setOnInsert, a duplicate key counts as success), and the
+ * cache answers with the kept one. get reads the database once per game after a restart, then the cache. */
+final class ChessmenCiPersona(coll: Coll)(using Executor) extends lila.core.chessmenAi.PersonaStore:
+
+  private val log = lila.log("chessmenAi")
+  private val cache = ConcurrentHashMap[String, (Persona, Long)]()
+
+  private def nowMillis = System.currentTimeMillis
+
+  private def remember(p: Persona): Persona =
+    if cache.size > 5000 then cache.entrySet.removeIf(_.getValue._2 < nowMillis - 12 * 3600 * 1000L)
+    Option(cache.putIfAbsent(p.gameId, p -> nowMillis)).fold(p)(_._1)
+
+  def create(p: Persona): Fu[Persona] =
+    val kept = remember(p)
+    coll.update
+      .one(bid(p.gameId), bdoc("$setOnInsert" -> ChessmenCiPersona.write(kept)), upsert = true)
+      .map(_ => kept)
+      .recoverWith:
+        // two creations at once (a repeated rematch accept): the other one won; read what is stored
+        case e: Exception if Option(e.getMessage).exists(_.contains("E11000")) => get(p.gameId).map(_ | kept)
+      .map: stored =>
+        log.info:
+          s"cmai t=${java.time.Instant.now} ev=persona game=${stored.gameId} origin=${stored.origin} " +
+            s"from=${stored.from | "-"} playing=${stored.playing} strategy=${stored.strategy} " +
+            s"algorithm=${stored.algorithm} config=${stored.configVersion | "-"} firstAiPly=${stored.firstAiPly}" +
+            (if stored != p then " existing=true" else "")
+        stored
+      .recover { case e: Exception =>
+        log.warn(s"cmai ev=persona-unsaved game=${p.gameId} error=${e.getClass.getSimpleName}")
+        kept
+      }
+
+  def get(gameId: String): Fu[Option[Persona]] =
+    Option(cache.get(gameId)) match
+      case Some((p, _)) => fuccess(p.some)
+      case None =>
+        coll
+          .one[Bdoc](bid(gameId))
+          .map(_.flatMap(ChessmenCiPersona.read).map(remember))
+
+  def forget(gameId: String): Unit = cache.remove(gameId)
+
+object ChessmenCiPersona:
+
+  def write(p: Persona): Bdoc =
+    bdoc(
+      "v" -> Persona.schema,
+      "at" -> BSONDateTime(System.currentTimeMillis),
+      "level" -> p.level,
+      "strength" -> p.profile,
+      "thinking" -> p.thinking,
+      "aiColor" -> p.aiColor,
+      "playing" -> p.playing,
+      "strategy" -> p.strategy,
+      "algorithm" -> p.algorithm,
+      "configVersion" -> p.configVersion,
+      "artifacts" -> bdoc(), // none before phase 4
+      "origin" -> p.origin,
+      "from" -> p.from,
+      "firstAiPly" -> p.firstAiPly,
+      "opponentBand" -> p.opponentBand,
+      "start" -> bdoc("fen" -> p.startFen, "handicap" -> BSONNull),
+      "timeControl" -> p.timeControl,
+      "speed" -> p.speed,
+      "rematchDepth" -> p.rematchDepth
+    )
+
+  def read(d: Bdoc): Option[Persona] =
+    for
+      id <- d.string("_id")
+      level <- d.int("level")
+      color <- d.string("aiColor")
+      playing <- d.string("playing")
+      strategy <- d.string("strategy")
+      algorithm <- d.string("algorithm")
+      origin <- d.string("origin")
+    yield Persona(
+      gameId = id,
+      level = level,
+      aiColor = color,
+      playing = playing,
+      strategy = strategy,
+      algorithm = algorithm,
+      configVersion = d.string("configVersion"),
+      origin = origin,
+      from = d.string("from"),
+      firstAiPly = d.int("firstAiPly") | 0,
+      opponentBand = d.int("opponentBand"),
+      startFen = d.child("start").flatMap(_.string("fen")),
+      timeControl = d.string("timeControl"),
+      speed = d.string("speed") | "rapid",
+      rematchDepth = d.int("rematchDepth") | 0
+    )

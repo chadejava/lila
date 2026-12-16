@@ -71,6 +71,8 @@ final private class Biter(
           )
           .start
       _ <- gameRepo.insertDenormalized(game)
+      // TASK #024 phase 2: the AI's persona, before its first move (a guest: opponent band unknown)
+      _ <- cai.newPersona(game.id.value, level, aiWhite = !humanColor.white, "new-game", none, 0, none, game.clock.map(_.config))
     yield
       lila.log("chessmenAi").info:
         s"cmai t=${java.time.Instant.now} ev=start game=${game.id} who=guest tc=${hook.clock.show} " +

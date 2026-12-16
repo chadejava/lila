@@ -93,6 +93,18 @@ final private class Rematcher(
       _ = rematches.accept(pov.gameId, nextGame.id)
       _ = if pov.game.variant == Chess960 && !chess960.get(pov.gameId) then chess960.put(nextGame.id)
       _ <- gameRepo.insertDenormalized(nextGame)
+      // chessmen: TASK #024 phase 2: a rematch against the AI Player keeps its persona (fresh game memory)
+      _ <- nextGame.players
+        .find(p => lila.core.chessmenAi.isCi(p.aiLevel))
+        .fold(funit): ai =>
+          lila.core.chessmenAi.rematchPersona(
+            pov.gameId.value,
+            nextGame.id.value,
+            ai.aiLevel | 0,
+            aiWhite = ai.color.white,
+            nextGame.ply.value,
+            nextGame.clock.map(_.config)
+          )
     yield
       messenger.volatile(pov.game, trans.site.rematchOfferAccepted.txt())
       onStart.exec(nextGame.id)

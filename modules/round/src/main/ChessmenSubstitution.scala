@@ -88,6 +88,18 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
         createdAt = created
       )
       _ <- gameRepo.insertDenormalized(next)
+      // TASK #024 phase 2: a new persona (new playing personality, standard strategy), stored with the original game
+      // and the first AI ply, so the link survives a restart; opponent band from the remaining player's hidden rating
+      _ <- cai.newPersona(
+        next.id.value,
+        level,
+        aiWhite = gone.white,
+        "substitution",
+        game.id.value.some,
+        game.ply.value,
+        game.player(!gone).rating.map(r => cai.strengthBand(r.value)),
+        clock.map(_.config)
+      )
     yield
       // TASK #022 phase 0: the decision log names the original game and the first AI ply
       cai.markContinuation(next.id.value, game.id.value, game.ply.value)

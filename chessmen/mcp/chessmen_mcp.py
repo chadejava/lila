@@ -671,6 +671,25 @@ CI_CONVENTIONS = {
              "engine.searchMs/queueMs = Stockfish search and queue time; clockBeforeMs = the AI's clock when it began.",
     "ply": "half-move number of the position the AI decided in, from 0 (White's first move = ply 0).",
     "phase": "lila's rule: endgame when <= 6 queens/rooks/bishops/knights remain in all; opening before ply 20; else middlegame.",
+    "persona": "TASK #024 phase 2: the AI's identity for the whole game, chosen once when the game was created: strength "
+               "(profile) and thinking personality (from aiLevel), playing personality, strategy and decision algorithm "
+               "(key@version), tbase's settings version pinned at creation, origin (new-game, rematch, substitution) with "
+               "the game it came from. status recorded = from chessmen_ci_persona; derived = no record (a game created "
+               "before phase 2): the CI-1.3 baseline, nothing stored. Internal: never shown to players.",
+    "persona.sent": "true = the request to Chess Intelligence carried the ci block (persona and game context); false = a "
+                    "CI-1.3 request, and fallbacks says why. applied = what tbase actually used; channel = the environment "
+                    "tbase gives lila's server (dev / prod, from its address, never from the request).",
+    "persona.fallbacks": "persona-off / send-ci-off (lila switches), capabilities-unknown (tbase's capabilities not read "
+                         "yet), ci-switched-off-at-tbase, persona-unsupported:<id> (tbase cannot play it, or not on this "
+                         "channel), ci-refused:<code> (tbase refused the block: the move was asked again without it), "
+                         "ci-disabled (tbase's emergency switch), config-not-pinned / config-changed (tbase's settings "
+                         "version is not the one pinned for the game: the current one played), channel-mismatch:<channel>.",
+    "persona.context": "the game context lila kept: recovery fresh (in memory since the first AI move), restored (rebuilt "
+                       "from the decision log after a lila restart, nothing missing), partial (rebuilt, missingPlies had no "
+                       "record), unavailable (earlier AI moves, none recorded). evalHistory = evaluations sent; recentLosses "
+                       "= losses the mistake cooldown counted; opponentBand = the opponent's strength band 1-5 (from the "
+                       "hidden rating, never the rating) or unknown (guests).",
+    "persona.eval": "the AI's evaluation when it decided: Stockfish's best line, from the AI's side (cp or mate n).",
 }
 
 
@@ -741,12 +760,49 @@ def _move_doc(d: dict) -> dict:
     return d
 
 
+PERSONA_FIELDS = ("strength", "thinking", "level", "aiColor", "playing", "strategy", "algorithm", "configVersion",
+                  "artifacts", "origin", "from", "firstAiPly", "opponentBand", "start", "timeControl", "speed",
+                  "rematchDepth", "v", "at")
+
+
+def _persona(gid: str) -> dict:
+    """TASK #024 phase 2: the game's persona record, its relationships, never an identity"""
+    rec = DB.chessmen_ci_persona.find_one({"_id": gid})
+    if not rec:
+        return {"status": "none", "note": "No persona record: the game was created before TASK #024 phase 2 or with "
+                                          "persona records off; it played the CI-1.3 baseline (balanced@1, standard@1, "
+                                          "weighted@1)."}
+    out = {"status": "recorded", **{k: rec.get(k) for k in PERSONA_FIELDS if k in rec}}
+    origin, frm = rec.get("origin"), rec.get("from")
+    if origin == "rematch":
+        out["rematchOf"] = frm
+    elif origin == "substitution":
+        out["substitutionOf"] = frm
+    out.pop("from", None)
+    out["rematches"] = [d["_id"] for d in DB.chessmen_ci_persona.find({"from": gid, "origin": "rematch"}, {"_id": 1}).limit(20)]
+    return out
+
+
+def _fallback_counts(gid: str) -> dict:
+    out: dict = {}
+    for d in DB.chessmen_ci_move.find({"_id": {"$gte": f"{gid}:", "$lt": f"{gid};"}}, {"persona.fallbacks": 1, "persona.sent": 1}):
+        p = d.get("persona") or {}
+        key = "ciBlockSent" if p.get("sent") else ("ciBlockNotSent" if "sent" in p else "beforePhase2")
+        out[key] = out.get(key, 0) + 1
+        for f in p.get("fallbacks") or []:
+            out[f] = out.get(f, 0) + 1
+    return out
+
+
 @tool()
 def get_game(game_id: str) -> str:
     """JSON: one finished game by id or URL: PGN with clocks (players named only by role), clock after each move,
     metadata (time control, speed, rated, times), result and termination, whether the AI Player (Chess Intelligence)
     took part, from which ply and how (new game or substitution), its profile, personality, CI and settings
-    versions, engine; and whether decision logs exist (available / partial / unavailable). Never identities."""
+    versions, engine; and whether decision logs exist (available / partial / unavailable). Since TASK #024 phase 2
+    also the AI's persona (playing personality, thinking personality, strategy, algorithm, pinned settings version,
+    origin, rematch and substitution links), context recoveries after restarts and the fallback counts of its
+    requests. Never identities."""
     gid, g, err = _finished_game(game_id)
     if err:
         return _json({"error": err})
@@ -771,6 +827,9 @@ def get_game(game_id: str) -> str:
     color = _ci_color(g)
     if not color:
         out["ci"] = {"participated": False}
+        cont = DB.chessmen_ci_persona.find_one({"from": gid, "origin": "substitution"}, {"_id": 1, "firstAiPly": 1})
+        if cont:  # TASK #024 phase 2: the AI Player continued this game for the remaining player
+            out["ci"]["continuedAs"] = {"gameId": cont["_id"], "firstAiPly": cont.get("firstAiPly")}
         return _json(out)
     level = _ci_level(g)
     cg = DB.chessmen_ci_game.find_one({"_id": gid}) or {}
@@ -787,6 +846,13 @@ def get_game(game_id: str) -> str:
     else:
         ci["fromPly"] = expected[0] if expected else None
         ci["notRecorded"] = ["origin", "algorithmVersion", "configVersions", "engine"]
+    # TASK #024 phase 2: persona, relationships, context recovery, fallbacks
+    ci["persona"] = _persona(gid)
+    cont = DB.chessmen_ci_persona.find_one({"from": gid, "origin": "substitution"}, {"_id": 1, "firstAiPly": 1})
+    if cont:
+        ci["persona"]["continuedAs"] = {"gameId": cont["_id"], "firstAiPly": cont.get("firstAiPly")}
+    ci["contextRecoveries"] = cg.get("contextRecoveries", []) if cg else []
+    ci["ciRequests"] = _fallback_counts(gid)
     missing = [p for p in expected if p not in set(logged)]
     ci["decisionLogging"] = {
         "status": "available" if logged and not missing else ("partial" if logged else "unavailable"),
@@ -901,6 +967,8 @@ def get_recent_games(player_number: str, limit: int = 20, ci_only: bool = False,
             "rated": bool(g.get("ra")), "you": mine, "opponent": black if mine == "white" else white, "result": res,
             "termination": _status(g), "plies": g.get("t", 0), "aiPlayer": bool(color),
             "decisionLogs": (DB.chessmen_ci_move.count_documents({"_id": {"$regex": f"^{g['_id']}:"}}) > 0) if color else None,
+            "aiOrigin": ((DB.chessmen_ci_persona.find_one({"_id": g["_id"]}, {"origin": 1}) or {}).get("origin", "no-record")
+                         if color else None),
         })
         if len(games) >= limit:
             break
@@ -928,6 +996,12 @@ def get_ci_configuration(version: str = "") -> str:
         "version": v, "algorithmVersion": d.get("algorithmVersion"), "selector": d.get("selector"),
         "fetchedAt": d.get("fetchedAt"), "settings": d.get("settings"),
         "lilaEngine": {"fromLatestLoggedGame": latest.get("engine"), "defenseAsked": (latest.get("ci") or {}).get("defenseAsked")},
+        # TASK #024 phase 2: what tbase said it can play for this server (ids, channel, active ids, limits), as lila last
+        # read it; and the persona mix actually recorded in the last 30 days
+        "ciCapabilities": {k: v for k, v in (DB.chessmen_ci_meta.find_one({"_id": "capabilities"}) or {}).items() if k != "_id"} or None,
+        "personaRecordedLast30Days": _dist([f"{d.get('playing')}/{d.get('strategy')}/{d.get('algorithm')}"
+                                            for d in DB.chessmen_ci_persona.find({"at": {"$gte": _since(30)}},
+                                                                                 {"playing": 1, "strategy": 1, "algorithm": 1})]),
         "versions": versions, "conventions": CI_CONVENTIONS,
     })
 
@@ -983,7 +1057,13 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
     moves = list(DB.chessmen_ci_move.find(
         {"at": {"$gte": start, "$lt": end + dt.timedelta(hours=6)}, "g": {"$in": list(ids)}},
         {"decision.rank": 1, "decision.reason": 1, "timing.intendedMs": 1, "timing.elapsedMs": 1, "timing.category": 1,
-         "attempts": 1, "g": 1, "ply": 1})) if ids else []
+         "attempts": 1, "g": 1, "ply": 1, "persona.sent": 1, "persona.fallbacks": 1, "persona.context.recovery": 1})) if ids else []
+    personas = list(DB.chessmen_ci_persona.find({"_id": {"$in": list(ids)}},
+                                                {"playing": 1, "strategy": 1, "algorithm": 1, "origin": 1})) if ids else []
+    fallbacks: dict = {}
+    for m in moves:
+        for f in ((m.get("persona") or {}).get("fallbacks") or []):
+            fallbacks[f] = fallbacks.get(f, 0) + 1
     speed_of = {g["_id"]: g.get("speed") for g in games}
     timing: dict = {}
     for m in moves:
@@ -1026,6 +1106,16 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
             "movesViaPublicAddress": sum(1 for m in moves if (m.get("attempts") or {}).get("endpoint") == "public"),
         },
         "notLoggedAiGames": max(0, ai_games_all - len(games)) if not (profile or speed) else None,
+        "persona": {  # TASK #024 phase 2
+            "gamesWithRecord": len(personas), "gamesWithoutRecord": len(games) - len(personas),
+            "playing": _dist([p.get("playing") for p in personas]), "strategy": _dist([p.get("strategy") for p in personas]),
+            "algorithm": _dist([p.get("algorithm") for p in personas]), "origin": _dist([p.get("origin") for p in personas]),
+            "movesWithCiBlock": sum(1 for m in moves if (m.get("persona") or {}).get("sent")),
+            "movesWithoutCiBlock": sum(1 for m in moves if (m.get("persona") or {}).get("sent") is False),
+            "movesBeforePhase2": sum(1 for m in moves if "persona" not in m),
+            "fallbacks": dict(sorted(fallbacks.items(), key=lambda kv: -kv[1])),
+            "contextRecovery": _dist([((m.get("persona") or {}).get("context") or {}).get("recovery") for m in moves if m.get("persona")]),
+        },
         "logWriter": {"written": counters.get("written"), "dropped": counters.get("dropped"), "failed": counters.get("failed"),
                       "since": counters.get("since"), "updatedAt": counters.get("updatedAt"),
                       "retentionDays": counters.get("retentionDays")},

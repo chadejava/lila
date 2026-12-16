@@ -111,6 +111,168 @@ object chessmenAi:
     continuations.put(gameId, (original, startPly, now))
   def continuationOf(gameId: String): Option[(String, Int)] = continuations.get(gameId).map(c => c._1 -> c._2)
 
+  /* TASK #024 phase 2 (lila-fork/docs/reports/TASK_024_PHASE0_CI_ARCHITECTURE.md 5.6 and 13a): the AI's persona for one
+   * game, chosen once when the game is created and kept in its own collection (chessmen_ci_persona, one record per AI
+   * game, never changed afterwards). aiLevel stays as it was (strength and thinking personality), so old games,
+   * rematches and every existing reader keep working; a game without a record plays the CI-1.3 baseline.
+   * No player identity, account number or rating is stored: the opponent's strength is a band 1-5 or unknown. */
+  case class Persona(
+      gameId: String,
+      level: Int, // aiLevel: strength profile and thinking personality
+      aiColor: String, // "white" or "black"
+      playing: String, // playing personality, key@version
+      strategy: String,
+      algorithm: String,
+      configVersion: Option[String], // tbase's settings version when the game was created (None = not known then)
+      origin: String, // "new-game", "rematch" or "substitution"
+      from: Option[String], // rematch: the previous game; substitution: the original game of the two people
+      firstAiPly: Int, // the first ply at which the AI is to move
+      opponentBand: Option[Int], // the opponent's strength band 1-5; None = unknown (guests)
+      startFen: Option[String], // None = the standard start position
+      timeControl: Option[String],
+      speed: String,
+      rematchDepth: Int = 0 // 1 = first rematch, 2 = rematch of a rematch, ...
+  ):
+    def profile: String = profileOf(level)
+    def thinking: String = personalityOf(level)
+
+  object Persona:
+    val baselinePlaying = "balanced@1"
+    val baselineStrategy = "standard@1"
+    val baselineAlgorithm = "weighted@1"
+    val schema = 1
+
+  /* the persona store (lila.fishnet.ChessmenCiPersona): idempotent create, cached get */
+  trait PersonaStore:
+    def create(p: Persona): Fu[Persona] // the record that is kept (the first one, when it already existed)
+    def get(gameId: String): Fu[Option[Persona]]
+
+  /* what tbase's ci.ashx?action=config says it can play (TASK #024 phase 1/2), fetched by lila.fishnet.ChessmenAiPlayer */
+  case class Capabilities(
+      configVersion: String,
+      enabled: Boolean, // tbase reads ci blocks at all (its emergency switch)
+      contracts: Set[Int],
+      ids: Set[String], // strategies, personalities and algorithms the tbase build knows
+      active: Option[Set[String]], // switched on for lila's channel (None = every known id: no channels configured)
+      channel: Option[String], // lila's channel as tbase sees it (None = tbase before phase 2)
+      accepts: Set[String], // optional request fields ("persona.configVersion")
+      maxEvalHistory: Int,
+      maxOpeningPlies: Int
+  ):
+    def allows(id: String): Boolean =
+      ids(id) && active.forall(a => a(id) || Set(Persona.baselinePlaying, Persona.baselineStrategy, Persona.baselineAlgorithm)(id))
+
+  case class PersonaSettings(
+      enabled: Boolean = false, // write persona records and send the ci block (config chessmen.ai-fallback.persona)
+      sendCi: Boolean = true, // false = emergency switch: records are kept, requests go out without the ci block
+      maxEvalHistory: Int = 80,
+      openingPlies: Int = 80,
+      // the playing personality mix per strength profile (1-5): (key@version, weight); missing = balanced@1 only
+      playingMix: Map[Int, Vector[(String, Double)]] = Map.empty
+  ):
+    def drawPlaying(profile: Int, roll: Double): String =
+      playingMix.get(profile).filter(m => m.nonEmpty && m.forall(_._2 >= 0) && m.map(_._2).sum > 0) match
+        case None => Persona.baselinePlaying
+        case Some(mix) =>
+          var x = roll * mix.map(_._2).sum
+          mix.find { (_, w) =>
+            x -= w
+            x < 0
+          }.fold(mix.last._1)(_._1)
+
+  @volatile private var personaSettingsV = PersonaSettings()
+  def personaSettings: PersonaSettings = personaSettingsV
+  def setPersonaSettings(s: PersonaSettings): Unit = personaSettingsV = s
+
+  @volatile private var personaStore: Option[PersonaStore] = None
+  def setPersonaStore(s: PersonaStore): Unit = personaStore = s.some
+
+  @volatile private var capabilitiesV: Option[Capabilities] = None
+  def capabilities: Option[Capabilities] = capabilitiesV
+  def setCapabilities(c: Capabilities): Unit = capabilitiesV = c.some
+
+  def strengthBand(rating: Int): Int = current.profileForRating(rating)
+
+  /* the first ply at which the AI is to move, from the ply the game (or continuation) starts at */
+  def firstAiPly(startPly: Int, aiWhite: Boolean): Int =
+    if (startPly % 2 == 0) == aiWhite then startPly else startPly + 1
+
+  /* A new persona for a new AI game or an AI substitution: the strength and thinking personality are in `level`
+   * (drawn by the caller as before), the playing personality is drawn here from the mix of the strength profile, the
+   * strategy is standard, the algorithm the weighted selector, the settings version tbase's current one. Never fails
+   * the game: a store error is logged and the game plays the baseline. */
+  def newPersona(
+      gameId: String,
+      level: Int,
+      aiWhite: Boolean,
+      origin: String,
+      from: Option[String],
+      startPly: Int,
+      opponentBand: Option[Int],
+      clock: Option[_root_.chess.Clock.Config]
+  )(using Executor): Funit =
+    val s = personaSettings
+    if !s.enabled || !is(level) then Future.unit
+    else
+      val roll = java.util.concurrent.ThreadLocalRandom.current().nextDouble()
+      save:
+        Persona(
+          gameId = gameId,
+          level = level,
+          aiColor = if aiWhite then "white" else "black",
+          playing = s.drawPlaying(level % 10, roll),
+          strategy = Persona.baselineStrategy,
+          algorithm = Persona.baselineAlgorithm,
+          configVersion = capabilities.map(_.configVersion).filter(_.nonEmpty),
+          origin = origin,
+          from = from,
+          firstAiPly = firstAiPly(startPly, aiWhite),
+          opponentBand = opponentBand.filter(b => b >= 1 && b <= 5),
+          startFen = none,
+          timeControl = clock.map(_.show),
+          speed = clock.fold("rapid")(speedOf)
+        )
+
+  /* A rematch keeps the previous AI: same strength and thinking personality (aiLevel, copied by the rematch as
+   * before), same playing personality, strategy, algorithm and settings version, same opponent band. Its game memory
+   * starts empty (a new game id). A previous game without a record (before phase 2) gives the baseline. */
+  def rematchPersona(
+      previous: String,
+      gameId: String,
+      level: Int,
+      aiWhite: Boolean,
+      startPly: Int,
+      clock: Option[_root_.chess.Clock.Config]
+  )(using Executor): Funit =
+    if !personaSettings.enabled || !is(level) then Future.unit
+    else
+      personaStore
+        .fold(Future.successful(none[Persona]))(_.get(previous))
+        .recover { case _: Exception => none }
+        .flatMap: prev =>
+          save:
+            Persona(
+              gameId = gameId,
+              level = level,
+              aiColor = if aiWhite then "white" else "black",
+              playing = prev.fold(Persona.baselinePlaying)(_.playing),
+              strategy = prev.fold(Persona.baselineStrategy)(_.strategy),
+              algorithm = prev.fold(Persona.baselineAlgorithm)(_.algorithm),
+              configVersion = prev.flatMap(_.configVersion).orElse(capabilities.map(_.configVersion).filter(_.nonEmpty)),
+              origin = "rematch",
+              from = previous.some,
+              firstAiPly = firstAiPly(startPly, aiWhite),
+              opponentBand = prev.flatMap(_.opponentBand),
+              startFen = prev.flatMap(_.startFen),
+              timeControl = clock.map(_.show),
+              speed = clock.fold("rapid")(speedOf),
+              rematchDepth = prev.fold(1)(_.rematchDepth + 1)
+            )
+
+  /* the store logs what it kept and any failure (lila.log is not available in core) */
+  private def save(p: Persona)(using Executor): Funit =
+    personaStore.fold(Future.unit)(_.create(p).map(_ => ()).recover { case _: Exception => () })
+
   @volatile private var capacity: () => Boolean = () => false
   def setCapacity(f: () => Boolean): Unit = capacity = f
   def canStartGame: Boolean = current.enabled && capacity()

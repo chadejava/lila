@@ -67,7 +67,7 @@ final class ChessmenPracticeApi(
     scala.util.Try(Json.parse(body)).toOption.flatMap(_.asOpt[JsObject]) match
       case None => fuccess(400 -> Json.obj("ok" -> false, "code" -> "body", "error" -> "Bad request.").toString)
       case Some(js) =>
-        postJson("action=select", (js ++ Json.obj("diagnostics" -> false, "mode" -> "practice")).toString, ci = true)
+        postJson("action=select", ChessmenPracticeApi.browserAiBody(js).toString, ci = true)
 
   private def postJson(query: String, body: String, ci: Boolean = false): Fu[(Int, String)] =
     def post(reqs: List[StandaloneWSRequest]): Fu[(Int, String)] = reqs match
@@ -134,3 +134,12 @@ final class ChessmenPracticeApi(
     get(requests(query))
 
   private val unavailable = """{"ok":false,"error":"Practice is resting. Please come back later.","maintenance":true}"""
+
+object ChessmenPracticeApi:
+
+  /* TASK #024 phase 2: what the browser's /ai page may send to Chess Intelligence. A "ci" block (persona, strategy,
+   * algorithm, settings version, game context) is never taken from a browser: it is removed, and the page plays the
+   * baseline as before (tbase derives nothing from it). The player's own choices (difficulty, clocks, timing) stay.
+   * Diagnostics are never asked for here; the mode is always practice. */
+  def browserAiBody(js: JsObject): JsObject =
+    (js - "ci") ++ Json.obj("diagnostics" -> false, "mode" -> "practice")

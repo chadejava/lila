@@ -647,6 +647,8 @@ def negative_ai_opponent():
     board = chess.Board()
     ok = True
     while board.ply() < 10 and ok:
+        if board.is_game_over():  # random moves can be mated early: the AI-opponent rule is still checked below
+            break
         if board.turn == me_white:
             mv = legal_move(board)
             t0 = time.time()
@@ -658,7 +660,7 @@ def negative_ai_opponent():
             ok = bool(r)
             if r:
                 board.push_uci(r[1]["uci"])
-    check(rec, "10 plies played against the AI", ok, f"ply {board.ply()}")
+    check(rec, "10 plies played against the AI (or the game ended sooner)", ok, f"ply {board.ply()}, over {board.is_game_over()}")
     t_leave = time.time()
     s.close()
     time.sleep(BULLET["grace"] + 15)
