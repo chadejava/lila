@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 import play.api.libs.json.*
 import play.api.libs.ws.JsonBodyWritables.*
 import play.api.libs.ws.JsonBodyReadables.*
-import play.api.libs.ws.{ StandaloneWSClient, StandaloneWSRequest }
+import play.api.libs.ws.{ StandaloneWSClient, StandaloneWSRequest, StandaloneWSResponse }
 import reactivemongo.api.bson.*
 
 import lila.common.{ Bus, LilaFuture }
@@ -306,7 +306,7 @@ final class ChessmenAiPlayer(
 
   private def call(
       query: String,
-      send: StandaloneWSRequest => Future[play.api.libs.ws.StandaloneWSResponse]
+      send: StandaloneWSRequest => Future[StandaloneWSResponse]
   ): Fu[(Int, JsValue, String)] =
     def go(eps: List[(String, Option[String])]): Fu[(Int, JsValue, String)] = eps match
       case Nil => fufail(Exception("CI unreachable"))
@@ -340,7 +340,7 @@ final class ChessmenAiPlayer(
         val df = (d \ "defense").asOpt[JsObject] | Json.obj()
         val configVersion = (d \ "configVersion").asOpt[String] | ""
         val fen = chess.format.Fen.write(game.chess).value
-        val san = chess.format.Uci.Move(answer.move).flatMap(u => game.chess(u).toOption).map(_._2.san.value)
+        val san = chess.format.Uci.Move(answer.move).flatMap(u => game.chess(u).toOption).map(_._2.toSanStr.value)
         val raw = found.lines.map(l => l.uci -> l).toMap
         val candidates = (d \ "candidates").asOpt[List[JsObject]].getOrElse(Nil).map: c =>
           val uci = (c \ "move").asOpt[String] | ""
