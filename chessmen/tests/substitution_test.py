@@ -49,6 +49,8 @@ import chess
 import chess.pgn
 import requests
 import websocket
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 ap = argparse.ArgumentParser()
 ap.add_argument("base")
@@ -147,10 +149,21 @@ def new_sri():
     return "".join(random.choice(string.ascii_letters + string.digits) for _ in range(12))
 
 
+# Bima resolves names through its home router, which sometimes fails for a few seconds (2026-12-16 smoke run:
+# "Failed to resolve dev.chess.men"). Connection errors are retried; a request that reached lila is never sent
+# twice (read=0, status=0), so no search or move is duplicated.
+RETRY = Retry(total=8, connect=8, read=0, status=0, other=0, backoff_factor=1.0, allowed_methods=None)
+
+
 def session():
     s = requests.Session()
+    s.mount("https://", HTTPAdapter(max_retries=RETRY))
+    s.mount("http://", HTTPAdapter(max_retries=RETRY))
     s.headers.update({"User-Agent": UA, "Origin": BASE})
     return s
+
+
+HTTP = None  # plain requests (no Origin header), with the retries; set below
 
 
 def guest():
@@ -167,7 +180,7 @@ def login(user):
     return s
 
 
-def ws_connect(url, hdr, tries=3):
+def ws_connect(url, hdr, tries=6):
     # reaching dev through Cloudflare can take up to 8 s for one handshake (see waiting_test.py)
     for n in range(tries):
         try:
@@ -175,7 +188,7 @@ def ws_connect(url, hdr, tries=3):
         except (TimeoutError, OSError, websocket.WebSocketException):
             if n == tries - 1:
                 raise
-            time.sleep(2)
+            time.sleep(2 + 2 * n)
 
 
 class Sock:
@@ -338,7 +351,7 @@ def privacy_problems(text):
 
 
 def export_ucis(gid):
-    r = requests.get(f"{BASE}/game/export/{gid}?clocks=false&evals=false&opening=false",
+    r = HTTP.get(f"{BASE}/game/export/{gid}?clocks=false&evals=false&opening=false",
                      headers={"User-Agent": UA})
     g = chess.pgn.read_game(io.StringIO(r.text)) if r.ok else None
     if g is None:
@@ -578,7 +591,7 @@ def negative_reconnect():
 
 def negative_friend():
     rec = new_rec("N3 friend challenge (open challenge link)", "guest", BULLET)
-    r = requests.post(f"{BASE}/api/challenge/open", headers={"User-Agent": UA},
+    r = HTTP.post(f"{BASE}/api/challenge/open", headers={"User-Agent": UA},
                       data={"clock.limit": 120, "clock.increment": 1}).json()
     gid = r.get("id")
     ga, gb = guest(), guest()
@@ -665,6 +678,9 @@ def negative_ended():
 
 
 # ---------------------------------------------------------------- run
+HTTP = requests.Session()
+HTTP.mount("https://", HTTPAdapter(max_retries=RETRY))
+HTTP.mount("http://", HTTPAdapter(max_retries=RETRY))
 members = None
 if args.only in ("all", "members"):
     members = (login(args.user_a), login(args.user_b))
