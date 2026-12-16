@@ -305,3 +305,11 @@ coords.squares {
     transform: translateX(700%);
   }
 }
+
+// chessmen: rank and file labels stay readable on the gold last-move squares (TASK #021): a dark green halo
+// around the light labels, invisible on the board's own dark squares, outlines them on dark gold
+body[data-board='chessmen'] .is2d coords .coord-dark {
+  text-shadow:
+    0 0 2px #1f5c4a,
+    0 0 1px #1f5c4a;
+}
