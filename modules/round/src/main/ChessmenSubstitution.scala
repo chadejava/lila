@@ -20,15 +20,34 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
 ):
 
   /* can the remaining player (opposite of gone) be given an AI continuation? */
-  def eligible(game: Game, gone: Color): Boolean =
+  def eligible(game: Game, gone: Color): Boolean = rejection(game, gone).isEmpty
+
+  /* why not: the first rule that fails, for the diagnostic log (TASK #020 QA 2026-12-16) */
+  def rejection(game: Game, gone: Color): Option[String] =
     val s = cai.substitution
-    s.enabled && game.playable && game.hasClock && !game.isCorrespondence &&
-    game.variant.standard && !game.fromPosition && game.nonAi &&
-    (game.sourceIs(_.Pool) || game.sourceIs(_.Lobby)) &&
-    game.playedPlies.value >= s.minPlies &&
-    game.clock.exists(_.remainingTime(gone).centis > 0) &&
-    cai.allowsAi(game.id.value, (!gone).white) &&
-    cai.canStartGame
+    if !s.enabled then "disabled".some
+    else if !game.playable then "not-playable".some
+    else if !game.hasClock || game.isCorrespondence then "no-clock".some
+    else if !game.variant.standard || game.fromPosition then "variant-or-position".some
+    else if !game.nonAi then "ai-game".some
+    else if !(game.sourceIs(_.Pool) || game.sourceIs(_.Lobby)) then
+      s"source-${game.source.fold("none")(_.name)}".some
+    else if game.playedPlies.value < s.minPlies then s"plies-${game.playedPlies.value}-below-${s.minPlies}".some
+    else if !game.clock.exists(_.remainingTime(gone).centis > 0) then "no-time-left".some
+    else if !cai.allowsAi(game.id.value, (!gone).white) then
+      (if cai.isMixedKnown(game.id.value) then "remaining-player-people-only" else "not-in-mixed-registry").some
+    else if !cai.canStartGame then "no-ai-capacity".some
+    else none
+
+  def logRejection(game: Game, gone: Color, reason: String): Unit =
+    lila.log("chessmenAi").info:
+      s"cmai t=${java.time.Instant.now} ev=substitute-refused game=${game.id} " +
+        s"tc=${game.clock.so(_.config.show)} plies=${game.playedPlies} gone=${gone.name} reason=$reason"
+
+  def logPending(game: Game, gone: Color): Unit =
+    lila.log("chessmenAi").info:
+      s"cmai t=${java.time.Instant.now} ev=substitute-pending game=${game.id} " +
+        s"tc=${game.clock.so(_.config.show)} plies=${game.playedPlies} gone=${gone.name} grace=${graceMillis(game) / 1000}s"
 
   def graceMillis(game: Game): Long =
     game.clock.fold(Long.MaxValue)(c => cai.substitution.graceMillis(cai.speedOf(c.config)))

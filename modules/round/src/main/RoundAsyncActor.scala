@@ -48,6 +48,9 @@ final private class RoundAsyncActor(
 
     // chessmen: how long the player has been offline (TASK #020)
     def offlineMillis: Option[Long] = (!botConnected).so(offlineSince.map(nowMillis - _))
+    // chessmen: the disconnect already given a diagnostic log line (TASK #020): one line per disconnect
+    var substitutionLoggedFor: Option[Long] = None
+    def offlineSinceMillis: Option[Long] = offlineSince
 
     def setOnline(on: Boolean): Unit =
       proxy.withGameOptionSync: g =>
@@ -376,7 +379,15 @@ final private class RoundAsyncActor(
             if !players(c).isOnline && players(!c).isOnline then
               // chessmen: AI Player substitution (TASK #020): while it is possible, no "opponent left"
               // countdown; after the grace period the game ends and the remaining player continues vs an AI
-              if substitution.eligible(g, c) then
+              val refused = substitution.rejection(g, c)
+              // one diagnostic line per disconnect, after 5 s offline (TASK #020 QA 2026-12-16)
+              val since = players(c).offlineSinceMillis
+              if since.isDefined && players(c).substitutionLoggedFor != since &&
+                players(c).offlineMillis.exists(_ >= 5000)
+              then
+                players(c).substitutionLoggedFor = since
+                refused.fold(substitution.logPending(g, c))(substitution.logRejection(g, c, _))
+              if refused.isEmpty then
                 if !substituting && players(c).offlineMillis.exists(_ >= substitution.graceMillis(g)) then
                   substituting = true
                   this ! ChessmenSubstitute(c)
@@ -401,6 +412,9 @@ final private class RoundAsyncActor(
             players(gone).offlineMillis.exists(_ >= substitution.graceMillis(game))
         if !still then
           substituting = false
+          substitution
+            .rejection(game, gone)
+            .foreach(r => substitution.logRejection(game, gone, s"at-takeover-$r"))
           fuccess(Nil)
         else
           // the end of the original game is saved as usual, but its events are not sent: the remaining player

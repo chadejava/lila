@@ -62,7 +62,8 @@ final private class LobbySyncActor(
           if hook.user.isEmpty then
             waitLog("start", hook.id, tc(hook))
             waitLog("paired", hook.id, tc(hook), s" wait=0.0 pair=$pairId")
-          biteHook(h.id, hook.sri, hook.user, pairId)
+          // chessmen: the joining search is never saved, so its own mixed choice is passed on (TASK #020 QA)
+          biteHook(h.id, hook.sri, hook.user, pairId, hook.aiFallback.some)
           publishRemoveHook(hook)
         case None =>
           hookRepo.save(msg.hook)
@@ -233,11 +234,14 @@ final private class LobbySyncActor(
       hookId: String,
       sri: Sri,
       user: Option[LobbyUser],
-      pairId: String = ThreadLocalRandom.nextString(8)
+      pairId: String = ThreadLocalRandom.nextString(8),
+      joinerAi: Option[Boolean] = None
   ) =
     hookRepo.byId(hookId).foreach { hook =>
-      // chessmen: whether the joining player's own search allowed an AI Player (TASK #020)
-      val joinerMixed = hookRepo.bySri(sri).exists(_.aiFallback)
+      // chessmen: whether the joining player's own search allowed an AI Player (TASK #020); a search that
+      // found a waiting one at once was never saved, so it comes as joinerAi (QA 2026-12-16: every
+      // substitution for the second player was refused as People only)
+      val joinerMixed = joinerAi | hookRepo.bySri(sri).exists(_.aiFallback)
       remove(hook)
       hookRepo.bySri(sri).foreach(remove)
       // chessmen: from here on, a cancel by either player is answered "paired"

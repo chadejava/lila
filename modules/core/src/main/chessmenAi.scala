@@ -98,6 +98,7 @@ object chessmenAi:
     if mixedGames.size > 20000 then
       mixedGames.filterInPlace((_, v) => now - v._3 < 6 * 3600 * 1000L)
     if white || black then mixedGames.put(gameId, (white, black, now))
+  def isMixedKnown(gameId: String): Boolean = mixedGames.contains(gameId)
   def allowsAi(gameId: String, white: Boolean): Boolean =
     mixedGames.get(gameId).exists(m => if white then m._1 else m._2)
 
