@@ -480,7 +480,13 @@ def substitution(kind, tc, leaver_role, leave_on, label, members):
         after_takeover = perf_snapshot()
     # the game goes on: the AI moves; the departed player tries to move for the AI side with its own player id
     s_cont = Sock(f"/play/{cont_fid}/v6?sri={new_sri()}", stayer.sess)
-    s_att = Sock(f"/play/{cont}{leaver.pid}/v6?sri={new_sri()}", leaver.sess)
+    try:
+        s_att = Sock(f"/play/{cont}{leaver.pid}/v6?sri={new_sri()}", leaver.sess)
+    except websocket.WebSocketBadStatusException as e:
+        # members: lila-ws refuses the AI side to the departed account (it is no longer that side's player)
+        s_att = None
+        check(rec, "departed player cannot open the AI side of the continuation", True,
+              f"refused: {str(e).split(' -+-+-')[0]}")
     time.sleep(1.5)
     board = chess.Board()
     for u in (export_ucis(cont) or MOVES[:plies]):
@@ -494,13 +500,16 @@ def substitution(kind, tc, leaver_role, leave_on, label, members):
         check(rec, "remaining player can move in the continuation", ok, mv)
         board.push_uci(mv)
     target = board.ply() + 1
-    s_att.send("move", {"u": legal_move(board)})
+    if s_att:
+        s_att.send("move", {"u": legal_move(board)})
     ai = s_cont.wait("move", AI_TIMEOUT, lambda d, p=target: d.get("ply") == p) or \
-        s_att.wait("move", 1, lambda d, p=target: d.get("ply") == p)
+        (s_att and s_att.wait("move", 1, lambda d, p=target: d.get("ply") == p))
     check(rec, "AI Player moved", ai, f"ply {target}" + (f" after {ai[0] - t_red:.1f} s" if ai else ""))
     s_cont.send("resign")
     time.sleep(2.5)
-    s_cont.close(), s_att.close(), s_stay.close()
+    s_cont.close(), s_stay.close()
+    if s_att:
+        s_att.close()
     cd = game_doc(cont)
     check(rec, "continuation ended normally (remaining player resigned)", cd and cd.get("s") == STATUS_RESIGN,
           f"status {cd and cd.get('s')}")
