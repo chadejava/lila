@@ -20,7 +20,7 @@ final class PoolApi(
     .map: config =>
       config.id -> system
         .actorOf(
-          Props(PoolActor(config, hookThieve, gameStarter)),
+          Props(PoolActor(config, hookThieve, gameStarter, leaveOthers)),
           name = s"pool-${config.id}"
         )
     .toMap
@@ -37,8 +37,14 @@ final class PoolApi(
           if id == poolId then
             rageSitOf(member.userId).foreach: rageSit =>
               actor ! Join(member.copy(rageSitCounter = rageSit.counterView))
-          else actor ! Leave(member.userId, "switch")
+          else if !member.multi then actor ! Leave(member.userId, "switch")
       case _ =>
+
+  // chessmen: players just paired in one pool leave all the other pools (multi-time-control Quick Pairing)
+  private def leaveOthers(from: PoolConfigId, userIds: Iterable[UserId]): Unit =
+    if userIds.nonEmpty then
+      actors.foreach: (id, actor) =>
+        if id != from then userIds.foreach(u => actor ! Leave(u, "elsewhere"))
 
   def leave(poolId: PoolConfigId, userId: UserId) = sendTo(poolId, Leave(userId))
 

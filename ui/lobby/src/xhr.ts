@@ -14,8 +14,9 @@ type NowPlayingRes = {
 export const nowPlaying = () => xhrJson<NowPlayingRes>('/account/now-playing');
 
 // chessmen: ai = an AI Player may take over after the fallback window (TASK #011 phase 2)
-export const anonPoolSeek = (pool: Pool, ai = false) =>
-  xhrJson('/setup/hook/' + site.sri + (ai ? '?ai=1' : ''), {
+// chessmen: multi = one of several time controls searched at once; aiWait = false for all but the first picked
+export const anonPoolSeek = (pool: Pool, ai = false, multi = false, aiWait = true) =>
+  xhrJson('/setup/hook/' + site.sri + '?' + (ai ? 'ai=1&' : '') + (multi ? 'multi=1&' : '') + (aiWait ? '' : 'aiw=0'), {
     method: 'POST',
     body: form({
       variant: 1,

@@ -173,10 +173,12 @@ final class LobbySocket(
     case ("cancel", o) if o.obj("d").exists(_.keys.contains("cm")) =>
       HookPoolLimit(member, cost = 1, msg = "cancel"):
         val reason = cmReason(o)
+        // chessmen: tc = drop one of several time controls; the page waits for no answer then
+        val tc = o.obj("d").flatMap(_.str("tc"))
         lobby
-          .ask[CancelResult](CancelHookAck(member.sri, reason, _))
+          .ask[CancelResult](CancelHookAck(member.sri, reason, _, tc))
           .foreach: r =>
-            send.exec(P.Out.tellSri(member.sri, cmWaitAck(r.paired, r.url)))
+            if tc.isEmpty then send.exec(P.Out.tellSri(member.sri, cmWaitAck(r.paired, r.url)))
     case ("cancel", _) =>
       HookPoolLimit(member, cost = 1, msg = "cancel"):
         lobby ! CancelHook(member.sri)
@@ -224,7 +226,10 @@ final class LobbySocket(
                 marks = user.marks,
                 blocking = user.blocking.map(_ ++ blocking),
                 // chessmen: "ai": false when the player chose People only (TASK #011 phase 2)
-                aiFallback = d.boolean("ai") | false
+                aiFallback = d.boolean("ai") | false,
+                // chessmen: several pools at once; the AI fallback timer only on the first picked
+                multi = d.boolean("multi") | false,
+                aiWait = d.boolean("aiWait") | true
               )
             )
     // leaving a pool

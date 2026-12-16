@@ -92,16 +92,17 @@ export const cmText = (ctrl: LobbyController, key: string, fallback: string): st
   ctrl.opts.cmText?.[key] ?? fallback;
 
 // the preset the player is waiting on: pool membership (signed in) or own seek (guest)
-const waitingOn = (ctrl: LobbyController): string | undefined =>
-  ctrl.poolMember?.id ?? ctrl.ownHook()?.clock ?? ctrl.pendingPool?.id;
+// chessmen: the main one of the time controls searched (multi-time-control Quick Pairing)
+const waitingOn = (ctrl: LobbyController): string | undefined => ctrl.mainTc();
 
 function renderPresets(ctrl: LobbyController) {
   const waiting = waitingOn(ctrl);
+  const searched = ctrl.searchTcs();
   return div(
     '.cm-presets',
     { attrs: { role: 'group', 'aria-label': cmText(ctrl, 'play.timeControls', 'Time controls') } },
     presets.map(p => {
-      const active = waiting === p.id;
+      const active = searched.includes(p.id);
       return h(
         'button.cm-preset',
         {
@@ -111,14 +112,18 @@ function renderPresets(ctrl: LobbyController) {
             'aria-pressed': active ? 'true' : 'false',
             disabled: !!ctrl.redirecting || !!ctrl.cancelling,
           },
-          class: { active, dim: !!waiting && !active },
+          class: { active, addable: !!waiting && !active },
           hook: bind('click', () => ctrl.clickPreset(p.id), ctrl.redraw),
         },
         [
           icon(p.icon),
           h('span.cm-preset__name', i18n.site[p.speed]),
           h('span.cm-preset__clock', p.id),
-          active ? h('span.cm-preset__wait', [spinner(), h('span', cmText(ctrl, 'play.cancel', 'Cancel'))]) : null,
+          active
+            ? h('span.cm-preset__wait', [spinner(), h('span', cmText(ctrl, 'play.cancel', 'Cancel'))])
+            : waiting
+              ? h('span.cm-preset__wait.cm-preset__add', '+ ' + cmText(ctrl, 'play.add', 'Add'))
+              : null,
         ],
       );
     }),
@@ -138,6 +143,17 @@ const tcLine = (id: string) => {
   const preset = presets.find(p => p.id === id);
   return preset ? `${i18n.site[preset.speed]} · ${id}` : id;
 };
+
+// chessmen: all time controls searched at once (multi-time-control Quick Pairing)
+const tcsLine = (ids: string[]) =>
+  ids.length < 2
+    ? tcLine(ids[0] ?? '')
+    : ids
+        .map(id => {
+          const preset = presets.find(p => p.id === id);
+          return preset ? `${i18n.site[preset.speed]} ${id}` : id;
+        })
+        .join('  ·  ');
 
 function renderSearching(ctrl: LobbyController) {
   const waiting = waitingOn(ctrl);
@@ -177,13 +193,23 @@ function renderSearching(ctrl: LobbyController) {
   return div('.cm-wait', { class: { long: stage >= 2 }, hook: { insert: reveal } }, [
     // the title is announced only when it changes (aria-live), not every second
     h('p.cm-wait__title', { attrs: { role: 'status', 'aria-live': 'polite' } }, title),
-    h('p.cm-wait__tc', tcLine(waiting)),
+    h('p.cm-wait__tc', tcsLine(ctrl.searchTcs())),
     h(
       'p.cm-wait__time',
       { attrs: { 'aria-hidden': 'true' } },
       t('play.wait.waiting', 'Waiting {0}').replace('{0}', mmss(sec)),
     ),
     stage >= 2 && ctrl.waitKept < stage ? renderWaitOptions(ctrl, stage) : null,
+    // chessmen: most players don't know they may search several time controls at once
+    ctrl.searchTcs().length < presets.length
+      ? h(
+          'p.cm-wait__hint.cm-wait__add-hint',
+          t(
+            'play.wait.addMore',
+            'Tip: add another time control above to find a game sooner. You play the first game found; the other searches stop.',
+          ),
+        )
+      : null,
     h(
       'button.button.button-empty.cm-wait__cancel',
       { attrs: { type: 'button' }, hook: bind('click', () => ctrl.stopSearch('cancel'), ctrl.redraw) },
@@ -201,9 +227,9 @@ function renderWaitOptions(ctrl: LobbyController, stage: number) {
       label,
     );
   const keep = btn(t('play.wait.keep', 'Keep waiting'), () => (ctrl.waitKept = stage), true);
-  const other = btn(t('play.wait.other', 'Try another time control'), () =>
-    ctrl.stopSearch('other', () => (ctrl.waitNote = 'pickOther')),
-  );
+  // chessmen: with several time controls searched at once, "another time control" adds one instead of
+  // stopping the search: the tip below the options says how
+  const other = btn(t('play.wait.other', 'Try another time control'), () => (ctrl.waitKept = stage));
   const practice = btn(t('play.wait.practice', 'Practice an endgame'), () =>
     ctrl.stopSearch('practice', () => (location.href = '/position/next?goal=win')),
   );

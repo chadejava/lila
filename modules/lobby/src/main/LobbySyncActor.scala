@@ -50,35 +50,23 @@ final private class LobbySyncActor(
 
     case msg @ SetupBus.AddHook(hook) =>
       lila.mon.lobby.hook.create.increment()
-      justPaired = justPaired - hook.sri // a new search: an earlier pairing no longer answers its cancel
-      hookRepo.bySri(hook.sri).foreach: h =>
-        logEnd(h, "switch")
-        remove(h)
-      hook.sid.so: sid =>
-        hookRepo.bySid(sid).foreach(remove)
-      (!hook.compatibleWithPools).so(findCompatible(hook)) match
-        case Some(h) =>
-          val pairId = ThreadLocalRandom.nextString(8)
-          if hook.user.isEmpty then
-            waitLog("start", hook.id, tc(hook))
-            waitLog("paired", hook.id, tc(hook), s" wait=0.0 pair=$pairId")
-          // chessmen: the joining search is never saved, so its own mixed choice is passed on (TASK #020 QA)
-          biteHook(h.id, hook.sri, hook.user, pairId, hook.aiFallback.some)
-          publishRemoveHook(hook)
-        case None =>
-          hookRepo.save(msg.hook)
-          if hook.user.isEmpty then
-            // chessmen: the AI deadline is drawn once and logged with the start (checked every 2 s by Tick)
-            val deadline = hook.aiFallback.so:
-              lila.core.chessmenAi.settings.drawDeadlineSeconds(lila.core.chessmenAi.speedOf(hook.clock))
-            deadline.foreach(s => aiDeadlines = aiDeadlines + (hook.id -> nowInstant.plusSeconds(s)))
-            waitLog(
-              "start",
-              hook.id,
-              tc(hook),
-              (if hook.aiFallback then " mode=mixed" else " mode=people") + deadline.so(s => s" deadline=$s")
-            )
-          socket ! msg
+      // chessmen: a guest's further time control arriving after one of their searches was already paired:
+      // dropped, never a second game (multi-time-control Quick Pairing)
+      if hook.multi && justPaired.contains(hook.sri) then
+        if hook.user.isEmpty then waitLog("late", hook.id, tc(hook), " ev=after-paired")
+      else
+        justPaired = justPaired - hook.sri // a new search: an earlier pairing no longer answers its cancel
+        // chessmen: searches for several clocks live side by side; one for the same clock is replaced
+        def replaced(h: Hook) = !(hook.multi && h.multi) || h.clock == hook.clock
+        hookRepo
+          .bySriAll(hook.sri)
+          .filter(replaced)
+          .foreach: h =>
+            logEnd(h, "switch")
+            remove(h)
+        hook.sid.so: sid =>
+          hookRepo.bySidAll(sid).filter(replaced).foreach(remove)
+        addHook(msg)
 
     case msg @ SetupBus.AddSeek(seek) =>
       lila.mon.lobby.seek.create.increment()
@@ -91,15 +79,19 @@ final private class LobbySyncActor(
       socket ! msg
 
     case CancelHook(sri) =>
-      hookRepo.bySri(sri).foreach(remove)
+      hookRepo.bySriAll(sri).foreach(remove) // chessmen: all searches of the socket (multi-time-control)
 
-    case CancelHookAck(sri, reason, promise) =>
-      hookRepo.bySri(sri) match
-        case Some(hook) =>
-          logEnd(hook, if reason == "switch" then "switch" else "cancel", s" reason=$reason")
-          remove(hook)
+    // chessmen: tc = only the search for that clock, the others go on (multi-time-control Quick Pairing)
+    case CancelHookAck(sri, reason, promise, tc) =>
+      val all = hookRepo.bySriAll(sri)
+      all.filter(h => tc.forall(_ == h.clock.show)) match
+        case hooks if hooks.nonEmpty =>
+          hooks.foreach: hook =>
+            logEnd(hook, if reason == "switch" then "switch" else "cancel", s" reason=$reason")
+            remove(hook)
           promise.success(CancelResult(paired = false, url = None))
-        case None =>
+        case _ if all.nonEmpty => promise.success(CancelResult(paired = false, url = None))
+        case _ =>
           promise.success:
             justPaired.get(sri) match
               case Some((_, url)) => CancelResult(paired = true, url = url)
@@ -149,7 +141,7 @@ final private class LobbySyncActor(
     // the AI game could not be created: the search goes on, without a second AI attempt
     case AiJoinFailed(hook) =>
       justPaired = justPaired - hook.sri
-      if hookRepo.bySri(hook.sri).isEmpty then
+      if hookRepo.bySriAll(hook.sri).isEmpty then
         hookRepo.save(hook.copy(aiFallback = false))
         socket ! SetupBus.AddHook(hook)
 
@@ -201,6 +193,33 @@ final private class LobbySyncActor(
     case HookThieve.HookBus.StolenHookIds(ids) =>
       hookRepo.byIds(ids.toSet).foreach(remove)
 
+  private def addHook(msg: SetupBus.AddHook): Unit =
+    val hook = msg.hook
+    (!hook.compatibleWithPools).so(findCompatible(hook)) match
+      case Some(h) =>
+        val pairId = ThreadLocalRandom.nextString(8)
+        if hook.user.isEmpty then
+          waitLog("start", hook.id, tc(hook))
+          waitLog("paired", hook.id, tc(hook), s" wait=0.0 pair=$pairId")
+        // chessmen: the joining search is never saved, so its own mixed choice is passed on (TASK #020 QA)
+        biteHook(h.id, hook.sri, hook.user, pairId, hook.aiFallback.some)
+        publishRemoveHook(hook)
+      case None =>
+        hookRepo.save(msg.hook)
+        if hook.user.isEmpty then
+          // chessmen: the AI deadline is drawn once and logged with the start (checked every 2 s by Tick)
+          val deadline = (hook.aiFallback && hook.aiWait).so:
+            lila.core.chessmenAi.settings.drawDeadlineSeconds(lila.core.chessmenAi.speedOf(hook.clock))
+          deadline.foreach(s => aiDeadlines = aiDeadlines + (hook.id -> nowInstant.plusSeconds(s)))
+          waitLog(
+            "start",
+            hook.id,
+            tc(hook),
+            (if hook.aiFallback then " mode=mixed" else " mode=people") + deadline.so(s => s" deadline=$s") +
+              hook.multi.so(" multi=1")
+          )
+        socket ! msg
+
   /* chessmen: guest searches past their fallback deadline get an AI Player while there is engine capacity
    * (TASK #011 phase 2). Runs inside the actor: the hook is removed here, so a human pairing, an AI pairing and
    * a confirmed cancel can never all happen for one search. */
@@ -216,6 +235,7 @@ final private class LobbySyncActor(
         if lila.core.chessmenAi.canStartGame then
           aiDeadlines = aiDeadlines - hook.id
           remove(hook)
+          removeOthers(hook.sri) // chessmen: the guest's other time controls (multi-time-control)
           markPaired(hook.sri, None)
           logEnd(hook, "ai", s" pair=ai-${ThreadLocalRandom.nextString(6)}")
           val joined = biter.ai(hook)
@@ -243,7 +263,9 @@ final private class LobbySyncActor(
       // substitution for the second player was refused as People only)
       val joinerMixed = joinerAi | hookRepo.bySri(sri).exists(_.aiFallback)
       remove(hook)
-      hookRepo.bySri(sri).foreach(remove)
+      // chessmen: every other search of both players ends (multi-time-control Quick Pairing)
+      removeOthers(hook.sri)
+      removeOthers(sri)
       // chessmen: from here on, a cancel by either player is answered "paired"
       markPaired(hook.sri, None)
       markPaired(sri, None)
@@ -259,6 +281,14 @@ final private class LobbySyncActor(
       joined.foreach(this.!)
       joined.failed.foreach(_ => this ! JoinFailed(List(hook.sri, sri)))
     }
+
+  // chessmen: a player who just got a game stops all their other searches (multi-time-control Quick Pairing)
+  private def removeOthers(sri: Sri): Unit =
+    hookRepo
+      .bySriAll(sri)
+      .foreach: h =>
+        logEnd(h, "elsewhere")
+        remove(h)
 
   private def findCompatible(hook: Hook): Option[Hook] =
     hookRepo.filter(_.compatibleWith(hook)).find { existing =>

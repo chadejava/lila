@@ -36,7 +36,11 @@ case class PoolMember(
     blocking: Blocking,
     rageSitCounter: Int = 0,
     misses: Int = 0, // how many waves they missed
-    aiFallback: Boolean = false // chessmen: an AI Player may take over after the fallback window (TASK #011)
+    aiFallback: Boolean = false, // chessmen: an AI Player may take over after the fallback window (TASK #011)
+    // chessmen: multi-time-control Quick Pairing: the player searches several pools at once (joining one does
+    // not leave the others), and only one of those searches (the first picked) runs the AI fallback timer
+    multi: Boolean = false,
+    aiWait: Boolean = true
 )
 
 case class Pairing(players: ByColor[(Sri, GameFullId)])

@@ -263,9 +263,79 @@ export default class LobbyController {
 
   // a guest's own seek, shown as the active preset
   // chessmen: a seek the player has just cancelled counts as gone at once, before the server confirms
-  private cancelledHook?: string;
+  private cancelledHooks = new Set<string>();
   ownHook = (): Hook | undefined =>
-    this.hooks.hooks.find(h => h.action === 'cancel' && h.id !== this.cancelledHook);
+    this.hooks.hooks.find(
+      h => h.action === 'cancel' && !this.cancelledHooks.has(h.id) && !this.extra.includes(h.clock),
+    );
+
+  /* chessmen: multi-time-control Quick Pairing. The first time control picked is the main search (the one
+   * above: pool membership, own seek or pending seek); it alone runs the AI fallback timer. Further picks are
+   * added searches, kept here in order. The server ends all of them as soon as one is paired (pools: a claim
+   * across pools; guests: in the lobby actor), so there is never more than one game. */
+  extra: string[] = [];
+  private redirected = false;
+  mainTc = (): string | undefined => this.poolMember?.id ?? this.ownHook()?.clock ?? this.pendingPool?.id;
+  searchTcs = (): string[] => {
+    const main = this.mainTc();
+    return main ? [main, ...this.extra.filter(t => t !== main)] : [];
+  };
+
+  private addSearch = (id: string) => {
+    this.extra.push(id);
+    if (this.me) this.socket.poolIn({ id, ai: this.aiAllowed(), multi: true, aiWait: false });
+    else
+      xhr
+        .anonPoolSeek(this.pools.find(p => p.id === id)!, this.aiAllowed(), true, false)
+        .then(data => {
+          this.onHookCreate(data);
+          // dropped (or all stopped) while the request was on its way: stop this one too
+          if (!this.extra.includes(id)) this.socket.send('cancel', { cm: 'switch', tc: id });
+          this.redraw();
+        })
+        .catch(() => {
+          this.extra = this.extra.filter(t => t !== id);
+          this.redraw();
+        });
+  };
+
+  private dropSearch = (id: string) => {
+    this.extra = this.extra.filter(t => t !== id);
+    if (this.me) this.socket.send('poolOut', id);
+    else this.socket.send('cancel', { cm: 'switch', tc: id });
+  };
+
+  // the main search is dropped while others go on: the next one becomes the main search and takes the timer
+  private promoteSearch = () => {
+    const next = this.extra.shift()!;
+    if (this.me && this.poolMember) {
+      this.socket.send('poolOut', this.poolMember.id);
+      this.poolMember = { id: next, ai: this.aiAllowed(), multi: true, aiWait: true };
+      this.socket.poolIn(this.poolMember);
+    } else {
+      const own = this.ownHook();
+      if (own) {
+        this.cancelledHooks.add(own.id);
+        this.socket.send('cancel', { cm: 'switch', tc: own.clock });
+      }
+      // sent again with the timer: it replaces the search for the same clock
+      xhr
+        .anonPoolSeek(this.pools.find(p => p.id === next)!, this.aiAllowed(), true, true)
+        .then(data => {
+          this.onHookCreate(data);
+          this.redraw();
+        })
+        .catch(() => this.redraw());
+    }
+  };
+
+  // stops the added searches; the main one is stopped by stopSearch with its acknowledgement
+  private dropAllAdded = () => {
+    const added = this.extra;
+    this.extra = [];
+    if (this.me) added.forEach(id => this.socket.send('poolOut', id));
+    return added.length > 0;
+  };
 
   // chessmen: the waiting panel on the home page (view/main.ts renderWaiting). Only time and the player's own
   // choices: no player counts, no ratings, no claims about the search that the client cannot know.
@@ -327,7 +397,10 @@ export default class LobbyController {
     if (this.cancelling) return;
     const own = this.ownHook();
     const member = this.poolMember;
+    // chessmen: the added time controls stop too (guests: the cancel below stops all of the socket's seeks)
+    const hadAdded = this.dropAllAdded();
     if (!own && !member) {
+      if (hadAdded && !this.me) this.socket.send('cancel', { cm: reason });
       if (this.pendingPool?.sent) {
         this.cancelling = { tc: this.pendingPool.id, then };
         this.stopOnCreate = { reason, then };
@@ -348,7 +421,7 @@ export default class LobbyController {
   // a guest's seek, known by its id; it may not have reached the page yet (the socket brings it a moment
   // after the server's reply), so it is cancelled by id, not looked up
   private cancelHook = (hookId: string, tc: string, reason: string, then?: () => void) => {
-    this.cancelledHook = hookId;
+    this.cancelledHooks.add(hookId);
     this.sendStop(tc, () => this.socket.send('cancel', { cm: reason }), then);
   };
 
@@ -398,13 +471,16 @@ export default class LobbyController {
     this.lastPresetClick = now;
     this.waitNote = undefined;
     cmTrack('time_control_selected', { time_control: id, entry_point: 'play_home' });
-    const current = this.poolMember?.id ?? this.ownHook()?.clock ?? this.pendingPool?.id;
-    if (current === id) this.stopSearch('cancel');
-    else if (current) this.stopSearch('switch', () => this.clickPool(id));
-    else {
+    // chessmen: multi-time-control Quick Pairing: while searching, another time control is added to the
+    // search, and a time control already searched is dropped (the last one dropped stops the search)
+    const current = this.mainTc();
+    if (!current) {
       this.waitSince = undefined;
       this.clickPool(id);
-    }
+    } else if (this.extra.includes(id)) this.dropSearch(id);
+    else if (current !== id) this.addSearch(id);
+    else if (!this.extra.length) this.stopSearch('cancel');
+    else if (!this.pendingPool) this.promoteSearch(); // not while its seek is still on its way
   };
 
   clickPool = (id: string) => {
@@ -442,7 +518,7 @@ export default class LobbyController {
     poolRangeStorage.set(this.me?.username, member.id, member.range);
     this.setTab('pools');
     this.cmStart(member.id);
-    this.poolMember = { ...member, ai: this.aiAllowed() };
+    this.poolMember = { ...member, ai: this.aiAllowed(), multi: true, aiWait: true };
     this.poolIn();
     site.mousetrap.bind(
       'esc',
@@ -458,15 +534,18 @@ export default class LobbyController {
 
   leavePool = () => {
     if (!this.poolMember) return;
+    this.dropAllAdded();
     this.socket.poolOut(this.poolMember);
     this.poolMember = undefined;
     this.cmEnd('matchmaking_cancelled'); // nothing when the search just ended in a game (already completed)
   };
 
   poolIn = () => {
-    if (!this.poolMember) return;
+    if (!this.poolMember || this.redirected) return;
     this.poolInStorage.fire();
     this.socket.poolIn(this.poolMember);
+    const ai = this.poolMember.ai;
+    this.extra.forEach(id => this.socket.poolIn({ id, ai, multi: true, aiWait: false }));
   };
 
   hasOngoingRealTimeGame = (requireTurn: boolean) =>
@@ -498,6 +577,7 @@ export default class LobbyController {
   setRedirecting = () => {
     this.cmEnd('matchmaking_completed');
     this.redirecting = true;
+    this.redirected = true; // chessmen: a game was found: no search is sent again from this page
     setTimeout(() => {
       this.redirecting = false;
       this.redraw();

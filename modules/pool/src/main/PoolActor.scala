@@ -10,7 +10,8 @@ import lila.core.socket.Sris
 final private class PoolActor(
     config: PoolConfig,
     hookThieve: HookThieve,
-    gameStarter: GameStarter
+    gameStarter: GameStarter,
+    leaveOthers: (lila.core.pool.PoolConfigId, Iterable[UserId]) => Unit // chessmen
 ) extends Actor:
 
   import PoolActor.*
@@ -46,8 +47,9 @@ final private class PoolActor(
 
   def receive =
 
-    case Join(joiner) if lastPairedUserIds(joiner.userId) =>
+    case Join(joiner) if lastPairedUserIds(joiner.userId) || PoolClaims.recent(joiner.userId) =>
     // don't pair someone twice in a row, it's probably a client error
+    // chessmen: nor someone who just got a game in another pool (multi-time-control Quick Pairing)
 
     case Join(joiner) =>
       members.find(m => joiner.userId.is(m.userId)) match
@@ -58,24 +60,26 @@ final private class PoolActor(
             searches = searches + (joiner.userId -> (sid, nowInstant))
             // chessmen: one fallback deadline per search, drawn once
             val ai = lila.core.chessmenAi.settings
-            val deadline = joiner.aiFallback
-              .so(ai.drawDeadlineSeconds(lila.core.chessmenAi.speedOf(config.clock)))
-            deadline.foreach: s =>
-              aiDeadlines = aiDeadlines + (joiner.userId -> nowInstant.plusSeconds(s))
-              // a wave of its own at the deadline: waves come only every 18-40 s, so waiting for the next one
-              // made the AI Player up to a whole wave late. The wave still tries people first.
-              context.system.scheduler.scheduleOnce(s.seconds + 100.millis, self, DeadlineWave)
+            val deadline = drawDeadline(joiner)
             waitLog(
               "start",
               sid,
               config.id.value,
-              (if joiner.aiFallback then " mode=mixed" else " mode=people") + deadline.so(s => s" deadline=$s")
+              (if joiner.aiFallback then " mode=mixed" else " mode=people") + deadline.so(s => s" deadline=$s") +
+                joiner.multi.so(" multi=1")
             )
           // #TODO #FIXME race condition. several full waves can be sent here.
           if members.sizeIs >= config.wave.players.value then self ! FullWave
-        case Some(existing) if existing.ratingRange != joiner.ratingRange =>
+        case Some(existing)
+            if existing.ratingRange != joiner.ratingRange || (joiner.aiWait && !existing.aiWait) =>
+          // chessmen: the AI fallback timer moves here when the player drops the search that had it
+          val timerMoves = joiner.aiWait && !existing.aiWait
+          if timerMoves then
+            drawDeadline(joiner).foreach: s =>
+              waitLog("ai-wait", searches.get(joiner.userId).so(_._1), config.id.value, s" deadline=$s")
           members = members.map: m =>
-            if m == existing then m.withRange(joiner.ratingRange) else m
+            if m == existing then m.withRange(joiner.ratingRange).copy(aiWait = existing.aiWait || timerMoves)
+            else m
         case _ => // no change
       members
 
@@ -94,7 +98,7 @@ final private class PoolActor(
           members = members.filterNot(_ == member)
           endSearch(userId, if reason == "switch" then "switch" else "cancel", s" reason=$reason")
           promise.success(false)
-        case None => promise.success(lastPairedUserIds(userId))
+        case None => promise.success(lastPairedUserIds(userId) || PoolClaims.recent(userId))
 
     case ScheduledWave =>
       monitor.scheduled(monId).increment()
@@ -119,7 +123,9 @@ final private class PoolActor(
 
       val candidates = members ++ hooks.map(_.member)
 
-      val pairings = MatchMaking(candidates, config.id)
+      // chessmen: a player searching several pools gets one game: both players are claimed across all pools
+      // before their game is made; a couple that cannot be claimed stays in the pool (multi-time-control)
+      val pairings = MatchMaking(candidates, config.id).filter(c => PoolClaims.tryClaim(c.userIds.toList))
 
       val pairedMembers = pairings.flatMap(_.members)
 
@@ -145,6 +151,7 @@ final private class PoolActor(
         .filter(m => aiDeadlines.get(m.userId).exists(!_.isAfter(now)))
         .filter(_ => lila.core.chessmenAi.canStartGame)
         .take(2)
+        .filter(m => PoolClaims.tryClaim(List(m.userId)))
       aiPaired.foreach: m =>
         members = members.filterNot(_.userId == m.userId)
         aiDeadlines = aiDeadlines - m.userId
@@ -158,6 +165,7 @@ final private class PoolActor(
         monitor.ratingDiff(monId).record(p.ratingDiff.value)
 
       lastPairedUserIds = pairedMembers.view.map(_.userId).toSet ++ aiPaired.map(_.userId)
+      leaveOthers(config.id, lastPairedUserIds)
 
       scheduleWave()
 
@@ -168,6 +176,17 @@ final private class PoolActor(
         member.from != PoolFrom.Socket || sris.contains(member.sri)
       members = kept
       gone.foreach(m => endSearch(m.userId, "gone"))
+
+  // chessmen: one AI fallback deadline per search that allows an AI Player and runs the timer, drawn once
+  private def drawDeadline(joiner: PoolMember): Option[Int] =
+    val deadline = (joiner.aiFallback && joiner.aiWait)
+      .so(lila.core.chessmenAi.settings.drawDeadlineSeconds(lila.core.chessmenAi.speedOf(config.clock)))
+    deadline.foreach: s =>
+      aiDeadlines = aiDeadlines + (joiner.userId -> nowInstant.plusSeconds(s))
+      // a wave of its own at the deadline: waves come only every 18-40 s, so waiting for the next one
+      // made the AI Player up to a whole wave late. The wave still tries people first.
+      context.system.scheduler.scheduleOnce(s.seconds + 100.millis, self, DeadlineWave)
+    deadline
 
   val monitor = lila.mon.lobby.pool.wave
   val monId = config.id.value.replace('+', '_')

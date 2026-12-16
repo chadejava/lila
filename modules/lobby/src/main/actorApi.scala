@@ -8,7 +8,13 @@ private case class RemoveSeek(seekId: String)
 private case class RemoveHooks(hooks: Set[Hook])
 private case class CancelHook(sri: Sri)
 // chessmen: a guest's cancel the page waits for; answered in order with the joins (TASK #005 phase 2b)
-private case class CancelHookAck(sri: Sri, reason: String, promise: Promise[CancelResult])
+// chessmen: tc = stop only the search for that clock (multi-time-control Quick Pairing), else all of them
+private case class CancelHookAck(
+    sri: Sri,
+    reason: String,
+    promise: Promise[CancelResult],
+    tc: Option[String] = None
+)
 case class CancelResult(paired: Boolean, url: Option[String])
 private case class JoinFailed(sris: List[Sri])
 private case class CancelSeek(seekId: String, user: LobbyUser)

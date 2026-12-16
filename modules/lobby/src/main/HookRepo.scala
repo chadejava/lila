@@ -37,11 +37,17 @@ final private class HookRepo:
 
   def byIds(ids: Set[ID]) = ids.flatten(using hooks.get1)
 
-  def bySri(sri: Sri) = hooks.get2(sri)
+  // chessmen: by scan, not by the sri index, which keeps one hook per sri: a guest may now have several
+  // searches (multi-time-control Quick Pairing). O(n), n <= 200
+  def bySri(sri: Sri): Option[Hook] = hooks.values.find(_.sri == sri)
+
+  // chessmen: all searches of one socket (multi-time-control Quick Pairing)
+  def bySriAll(sri: Sri): List[Hook] = hooks.values.filter(_.sri == sri).toList
 
   // O(n)
   // invoked when a hook is added
   def bySid(sid: SessionId) = hooks.values.find(_.sid.has(sid))
+  def bySidAll(sid: SessionId): List[Hook] = hooks.values.filter(_.sid.has(sid)).toList // chessmen
 
   // O(n)
   // invoked regularly when cleaning up socket sris

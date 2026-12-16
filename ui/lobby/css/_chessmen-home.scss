@@ -149,9 +149,14 @@
     background: var(--cm-accent-surface);
   }
 
-  // other presets while waiting: only the icon fades, text keeps AA contrast
-  &.dim .cm-icon-wrap {
-    opacity: 0.45;
+  // chessmen: other presets while waiting can be added to the search (multi-time-control Quick Pairing)
+  &.addable {
+    border-style: dashed;
+  }
+
+  &__add {
+    font-weight: 600;
+    color: var(--cm-highlight);
   }
 
   &:disabled {

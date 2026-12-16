@@ -106,6 +106,10 @@ export interface PoolMember {
   range?: PoolRange;
   blocking?: string;
   ai?: boolean; // chessmen: an AI Player may take over after the fallback window (TASK #011 phase 2)
+  // chessmen: multi-time-control Quick Pairing: one of several pools searched at once; aiWait = this search
+  // runs the AI fallback timer (only the first picked)
+  multi?: boolean;
+  aiWait?: boolean;
 }
 
 export type PoolId = string;

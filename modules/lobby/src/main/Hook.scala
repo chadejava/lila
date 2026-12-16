@@ -25,7 +25,11 @@ case class Hook(
     ratingRange: RatingRange,
     createdAt: Instant,
     boardApi: Boolean,
-    aiFallback: Boolean = false // chessmen: an AI Player may take over after the fallback window (TASK #011)
+    aiFallback: Boolean = false, // chessmen: an AI Player may take over after the fallback window (TASK #011)
+    // chessmen: multi-time-control Quick Pairing: a guest's searches for several clocks live side by side, and
+    // only one of them (the first picked) runs the AI fallback timer
+    multi: Boolean = false,
+    aiWait: Boolean = true
 ):
 
   val realVariant = Variant.orDefault(variant)

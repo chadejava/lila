@@ -124,7 +124,11 @@ final class Setup(
                     req.sid,
                     lila.core.pool.Blocking(blocking),
                     // chessmen: quick pairing for guests: ai=1 unless the player chose People only (TASK #011)
-                    aiFallback = get("ai").contains("1")
+                    aiFallback = get("ai").contains("1"),
+                    // chessmen: multi=1: one of several time controls searched at once; aiw=0: this one does
+                    // not run the AI fallback timer (only the first picked does)
+                    multi = get("multi").contains("1"),
+                    aiWait = !get("aiw").contains("0")
                   )(using me)
                 yield hookResponse(res)
         )
