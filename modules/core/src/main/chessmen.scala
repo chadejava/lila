@@ -49,32 +49,59 @@ object chessmen:
     m.init(javax.crypto.spec.SecretKeySpec(secret.getBytes("UTF-8"), "HmacSHA256"))
     m
 
+  // chessmen: 200 adjectives x 100 nouns = 20,000 names per colour (Chacha, 2026-12-16)
   private val adjectives = Vector(
     "Quiet", "Blue", "Bold", "Brave", "Calm", "Clever", "Swift", "Silent", "Bright", "Gentle", "Lucky",
     "Noble", "Proud", "Rapid", "Sharp", "Steady", "Wise", "Witty", "Golden", "Silver", "Crimson", "Amber",
     "Jade", "Ivory", "Scarlet", "Violet", "Azure", "Misty", "Sunny", "Stormy", "Frosty", "Wild", "Happy",
-    "Jolly", "Daring", "Eager", "Fearless", "Humble", "Keen", "Lively", "Merry", "Nimble", "Patient",
-    "Royal", "Shy", "Sly", "Smooth", "Sturdy", "Tidy", "Vivid", "Warm", "Zesty", "Cosmic", "Lunar", "Solar",
-    "Arctic", "Coral", "Copper", "Velvet", "Hidden", "Secret", "Mellow", "Polar", "Rustic"
+    "Jolly", "Daring", "Eager", "Fearless", "Humble", "Keen", "Lively", "Merry", "Nimble", "Patient", "Royal",
+    "Shy", "Sly", "Smooth", "Sturdy", "Tidy", "Vivid", "Warm", "Zesty", "Cosmic", "Lunar", "Solar", "Arctic",
+    "Coral", "Copper", "Velvet", "Hidden", "Secret", "Mellow", "Polar", "Rustic", "Agile", "Airy", "Alert",
+    "Ancient", "Atomic", "Autumn", "Balmy", "Blazing", "Blissful", "Bouncy", "Breezy", "Brisk", "Bubbly",
+    "Candid", "Carefree", "Cheerful", "Chilly", "Cozy", "Crafty", "Crisp", "Curious", "Dapper", "Dazzling",
+    "Dreamy", "Dusky", "Earnest", "Electric", "Elegant", "Emerald", "Epic", "Fancy", "Festive", "Fiery",
+    "Fluffy", "Frank", "Fresh", "Friendly", "Frisky", "Gallant", "Giant", "Gleaming", "Glowing", "Graceful",
+    "Grand", "Hardy", "Hearty", "Honest", "Hopeful", "Icy", "Jovial", "Joyful", "Kind", "Lofty", "Loyal",
+    "Magic", "Majestic", "Marble", "Mighty", "Modest", "Mystic", "Neat", "Nifty", "Nordic", "Oaken", "Olive",
+    "Opal", "Peaceful", "Pearly", "Peppy", "Plucky", "Plush", "Polished", "Prime", "Quick", "Quirky",
+    "Radiant", "Rainy", "Regal", "Rosy", "Ruby", "Rugged", "Sandy", "Sapphire", "Serene", "Shiny", "Silky",
+    "Sleek", "Snowy", "Snug", "Sparkling", "Speedy", "Spirited", "Spry", "Starry", "Stellar", "Sublime",
+    "Sunlit", "Sweet", "Teal", "Tender", "Tranquil", "Trusty", "Upbeat", "Valiant", "Vibrant", "Vigilant",
+    "Wandering", "Windy", "Wintry", "Wondrous", "Woolly", "Young", "Zany", "Mossy", "Hazy", "Cobalt",
+    "Indigo", "Topaz", "Onyx", "Granite", "Glacial", "Tropical", "Brilliant", "Cheery", "Clear", "Fair",
+    "Fleet", "Glad", "Jaunty", "Lucid", "Nautical", "Sage", "Scenic", "Sincere", "Tawny", "Verdant"
   )
 
-  // separate nouns for white and black: the two aliases of a game can never be equal
+  // separate nouns for white (animals) and black (nature and chess): the two aliases of a game can never be equal
   private val whiteNouns = Vector(
     "Falcon", "Fox", "Owl", "Wolf", "Bear", "Hawk", "Lynx", "Otter", "Panda", "Tiger", "Eagle", "Raven",
     "Heron", "Badger", "Beaver", "Bison", "Crane", "Dolphin", "Gecko", "Hare", "Ibex", "Jaguar", "Koala",
-    "Lemur", "Lion", "Llama", "Moose", "Orca", "Panther", "Pelican", "Puma", "Robin"
+    "Lemur", "Lion", "Llama", "Moose", "Orca", "Panther", "Pelican", "Puma", "Robin", "Alpaca", "Antelope",
+    "Armadillo", "Bobcat", "Buffalo", "Camel", "Caribou", "Cheetah", "Chipmunk", "Condor", "Cougar", "Coyote",
+    "Deer", "Dingo", "Dove", "Duck", "Elk", "Elephant", "Emu", "Ferret", "Finch", "Flamingo", "Gazelle",
+    "Giraffe", "Goose", "Gorilla", "Hamster", "Hedgehog", "Hippo", "Hummingbird", "Iguana", "Impala",
+    "Kangaroo", "Kestrel", "Kingfisher", "Kiwi", "Lark", "Leopard", "Magpie", "Mallard", "Marmot", "Meerkat",
+    "Mongoose", "Narwhal", "Ocelot", "Osprey", "Ostrich", "Parrot", "Peacock", "Penguin", "Puffin", "Quail",
+    "Rabbit", "Raccoon", "Reindeer", "Rhino", "Salmon", "Seal", "Sparrow", "Squirrel", "Stork", "Swan",
+    "Toucan", "Turtle", "Walrus", "Wombat", "Zebra", "Yak"
   )
   private val blackNouns = Vector(
-    "Comet", "Meteor", "Glacier", "River", "Canyon", "Maple", "Cedar", "Willow", "Thunder", "Breeze",
-    "Ember", "Harbor", "Summit", "Rook", "Knight", "Bishop", "Castle", "Lantern", "Anchor", "Compass",
-    "Beacon", "Boulder", "Cascade", "Cloud", "Crystal", "Desert", "Forest", "Island", "Meadow", "Ocean",
-    "Prairie", "Valley"
+    "Comet", "Meteor", "Glacier", "River", "Canyon", "Maple", "Cedar", "Willow", "Thunder", "Breeze", "Ember",
+    "Harbor", "Summit", "Rook", "Knight", "Bishop", "Castle", "Lantern", "Anchor", "Compass", "Beacon",
+    "Boulder", "Cascade", "Cloud", "Crystal", "Desert", "Forest", "Island", "Meadow", "Ocean", "Prairie",
+    "Valley", "Aurora", "Avalanche", "Bamboo", "Birch", "Blossom", "Brook", "Cliff", "Clover", "Coast",
+    "Cove", "Crater", "Creek", "Dawn", "Delta", "Dune", "Eclipse", "Fjord", "Flame", "Fountain", "Galaxy",
+    "Garden", "Geyser", "Grove", "Horizon", "Lagoon", "Lake", "Lightning", "Marsh", "Mesa", "Mist", "Monsoon",
+    "Moon", "Mountain", "Nebula", "Oasis", "Orchard", "Pebble", "Pine", "Planet", "Pond", "Quasar", "Rainbow",
+    "Reef", "Ridge", "Sequoia", "Shore", "Sky", "Snowflake", "Spring", "Star", "Stone", "Storm", "Stream",
+    "Sunrise", "Sunset", "Tempest", "Thicket", "Tide", "Tornado", "Tundra", "Twilight", "Volcano",
+    "Waterfall", "Wave", "Pawn", "Queen", "King", "Gambit"
   )
 
   /* Alias of a player in a game. `playerId` is the per-game player id (GamePlayerId). */
   def alias(playerId: String, white: Boolean): String =
     val h = synchronized(mac.doFinal(playerId.getBytes("UTF-8")))
-    val a = ((h(0) & 0xff) << 8 | (h(1) & 0xff)) % adjectives.size
+    val a = ((h(0) & 0xff) << 16 | (h(1) & 0xff) << 8 | (h(2) & 0xff)) % adjectives.size
     val nouns = if white then whiteNouns else blackNouns
-    val n = ((h(2) & 0xff) << 8 | (h(3) & 0xff)) % nouns.size
+    val n = ((h(3) & 0xff) << 16 | (h(4) & 0xff) << 8 | (h(5) & 0xff)) % nouns.size
     s"${adjectives(a)} ${nouns(n)}"
