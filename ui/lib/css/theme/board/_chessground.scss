@@ -66,7 +66,11 @@ square {
     background: radial-gradient(transparent 0%, transparent 79%, rgb(20 30 85 / 0.2) 80%);
   }
 
-  body[data-board='chessmen'] .is2d &.last-move, // chessmen
+  // chessmen: warm yellow on the chess.men board, easy to see on both green and light squares
+  body[data-board='chessmen'] .is2d &.last-move {
+    background-color: rgb(255 214 0 / 0.55);
+  }
+
   body[data-board='green'] .is2d &.last-move,
   body[data-board='green-plastic'] .is2d &.last-move,
   body[data-board='marble'] .is2d &.last-move {
