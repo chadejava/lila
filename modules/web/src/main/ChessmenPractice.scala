@@ -140,6 +140,19 @@ object ChessmenPractice:
           )
     )
 
+  /* chessmen: queen odds on the home card (TASK #027 phase 1.2), a virtual position: the normal start without the
+   * computer's queen, the visitor's colour picked at random and the board seen from that side. Play opens the queen
+   * odds page with that colour chosen; nothing starts until the visitor picks a clock there. */
+  case class QueenOddsHero(visitorWhite: Boolean):
+    def color: chess.Color = chess.Color.fromWhite(visitorWhite)
+    def fen: String = lila.core.chessmenAi.queenOdds.fenFor(aiWhite = !visitorWhite)
+    def board: Fen.Board = Fen.Board(fen.takeWhile(_ != ' '))
+    def colorKey: String = if visitorWhite then "white" else "black"
+    def playUrl: String = s"/queen-odds?color=$colorKey&from=hero"
+
+  object QueenOddsHero:
+    def random: QueenOddsHero = QueenOddsHero(scala.util.Random.nextBoolean())
+
   private def goalOf(key: Option[String]): Goal = key match
     case Some("draw") => Goal.Draw
     case Some("save") => Goal.Save

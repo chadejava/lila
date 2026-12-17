@@ -4,6 +4,7 @@
 # rebuilds the index. Read-only on Bima (MongoDB is only read, through the statistics MCP's functions).
 #
 #   powershell -ExecutionPolicy Bypass -File C:\Users\Administrator\source\lila-fork\lila\chessmen\tools\export-queen-odds.ps1
+#   add -All to export every game again (e.g. after a fix in the export, TASK #027 phase 1.2: FEN in the PGN)
 #
 # Research folder (outside every website folder): C:\Users\Administrator\source\lila-fork\docs\research\queen-odds
 #   INDEX.md / index.json       one line per game
@@ -11,7 +12,8 @@
 #   configs\<version>.json      the CI settings versions the games used
 param(
     [string]$Out = 'C:\Users\Administrator\source\lila-fork\docs\research\queen-odds',
-    [int]$Days = 365
+    [int]$Days = 365,
+    [switch]$All
 )
 $ErrorActionPreference = 'Stop'
 $key = 'C:\Users\Administrator\.ssh\id_ed25519_bima'
@@ -21,7 +23,8 @@ New-Item -ItemType Directory -Force $Out, "$Out\games", $tmp | Out-Null
 
 # 1. the games already here
 $known = Join-Path $tmp 'known.txt'
-(Get-ChildItem "$Out\games" -Directory -ErrorAction SilentlyContinue | ForEach-Object Name) -join "`n" |
+$names = if ($All) { @() } else { Get-ChildItem "$Out\games" -Directory -ErrorAction SilentlyContinue | ForEach-Object Name }
+@($names) -join "`n" |
     Set-Content -Path $known -Encoding ascii -NoNewline
 & scp -q -i $key $known "${bima}:lila-fork/qo-known.txt"
 if ($LASTEXITCODE -ne 0) { throw 'copy to Bima failed' }

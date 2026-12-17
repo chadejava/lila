@@ -28,7 +28,13 @@ import { storage, once, storedBooleanProp, type LichessBooleanStorage } from 'li
 import type { NodeCrazy } from 'lib/tree/types';
 import type { QuestionOpts } from 'lib/types';
 import { toggleZenMode } from 'lib/view/zen';
-import { cmTrack, cmMovesBucket, cmOnceKey } from 'lib/chessmenAnalytics';
+import {
+  cmTrack,
+  cmMovesBucket,
+  cmOnceKey,
+  cmQueenOddsOrigin,
+  cmQueenOddsRematchAsked,
+} from 'lib/chessmenAnalytics';
 import * as wakeLock from 'lib/wakeLock';
 
 import * as atomic from './atomic';
@@ -168,7 +174,12 @@ export default class RoundController implements MoveRootCtrl {
   cmParams = (): Record<string, string> => {
     const c = this.data.clock;
     const tc = c && c.initial % 60 === 0 ? `${c.initial / 60}+${c.increment}` : undefined;
-    return tc ? { time_control: tc, entry_point: 'game_page' } : { entry_point: 'game_page' };
+    const params: Record<string, string> = tc
+      ? { time_control: tc, entry_point: 'game_page' }
+      : { entry_point: 'game_page' };
+    // TASK #027 phase 1.2: queen odds games carry their mode and origin (hero, menu, rematch, other)
+    const qo = cmQueenOddsOrigin(this.data.game.id, this.data.game.initialFen);
+    return qo ? { ...params, game_mode: 'queen_odds', origin: qo } : params;
   };
 
   private readonly showExpiration = () => {
@@ -862,6 +873,7 @@ export default class RoundController implements MoveRootCtrl {
       if (!game.rematchable(this.data)) return false;
       if (!this.data.opponent.offeringRematch) this.data.player.offeringRematch = true;
       cmTrack('rematch_requested', this.cmParams());
+      if (this.cmParams().game_mode === 'queen_odds') cmQueenOddsRematchAsked();
       this.socket.send('rematch-yes');
     } else {
       if (!this.data.opponent.offeringRematch) return false;

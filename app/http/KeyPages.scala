@@ -38,7 +38,11 @@ final class KeyPages(val env: Env)(using Executor)
         env.web.chessmenPractice.homePosition.flatMap: practice =>
           renderPage:
             lila.mon.chronoSync(lila.mon.lobby.segment("renderSync")):
-              views.home(h, practice)
+              // chessmen: now and then queen odds instead (TASK #027 phase 1.2; members only until guest tracking)
+              val queenOdds = Option.when(lila.web.Chessmen.pickQueenOddsHero(member = ctx.isAuth))(
+                lila.web.ChessmenPractice.QueenOddsHero.random
+              )
+              views.home(h, practice, queenOdds)
 
   def notFound(msg: Option[String])(using Context): Fu[Result] =
     NotFound.page(views.base.notFound(msg))

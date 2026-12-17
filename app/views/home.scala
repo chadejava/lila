@@ -6,7 +6,11 @@ import lila.app.UiEnv.{ *, given }
 import lila.app.mashup.Preload.Homepage
 import lila.web.ui.lobby
 
-def home(homepage: Homepage, practice: lila.web.ChessmenPractice.Position)(using ctx: Context) =
+def home(
+    homepage: Homepage,
+    practice: lila.web.ChessmenPractice.Position,
+    queenOdds: Option[lila.web.ChessmenPractice.QueenOddsHero] = None
+)(using ctx: Context) =
   import homepage.*
   lobby
     .page(siteName)
@@ -62,7 +66,7 @@ def home(homepage: Homepage, practice: lila.web.ChessmenPractice.Position)(using
         cm.homeTabs,
         // tiles: practice and challenge a friend on the left, play on the right (phones: stacked, friend under either tab)
         div(cls := "cm-primary")(
-          cm.practiceFlagship(practice),
+          queenOdds.fold(cm.practiceFlagship(practice))(cm.queenOddsFlagship),
           cm.playCard(playContent, cm.secondaryPlaceholder(lila.web.Chessmen.aiOpponent)),
           cm.friendCard
         ),

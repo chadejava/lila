@@ -146,6 +146,11 @@ object Chessmen:
     aiPlayOn = config.getOptional[Boolean]("chessmen.ai-play").getOrElse(false)
     // queen odds against the AI Player (TASK #027): development only, never in production
     queenOddsOn = config.getOptional[Boolean]("chessmen.queen-odds").getOrElse(false) && !isProd
+    // the home card's share of queen odds (TASK #027 phase 1.2): guests, returning guests (not used until guest
+    // session tracking, TASK #026 phase 2B), signed-in members; each 0 to 1
+    def share(k: String, d: Double) =
+      math.min(1d, math.max(0d, config.getOptional[Double](s"chessmen.queen-odds-hero.$k").getOrElse(d)))
+    queenOddsHero = QueenOddsHero(share("guest", 0), share("returning-guest", 0.10), share("member", 0.15))
     // "under development" placeholders on the home page (position difficulty, AI strength, play with AI):
     // hidden by default since TASK #005 phase 2b.1, set true to show them again
     homeWipOn = config.getOptional[Boolean]("chessmen.home-wip").getOrElse(false)
@@ -238,6 +243,17 @@ object Chessmen:
    * chessmen.queen-odds; always off when chessmen.env is prod. */
   @volatile private var queenOddsOn = false
   def queenOdds: Boolean = queenOddsOn
+
+  /* Queen odds on the home card ("Can you win with an extra queen?", TASK #027 phase 1.2): a virtual position, picked
+   * with these shares instead of a winning position. Config chessmen.queen-odds-hero { guest, returning-guest, member }.
+   * Guests stay at 0 until guest session tracking exists (TASK #026 phase 2B): returningGuest is kept for it. */
+  case class QueenOddsHero(guest: Double, returningGuest: Double, member: Double)
+  @volatile private var queenOddsHero = QueenOddsHero(0, 0.10, 0.15)
+  def queenOddsHeroShare(member: Boolean): Double =
+    if !queenOddsOn then 0d else if member then queenOddsHero.member else queenOddsHero.guest
+  def pickQueenOddsHero(member: Boolean): Boolean =
+    val share = queenOddsHeroShare(member)
+    share > 0 && scala.util.Random.nextDouble() < share
 
   /* Sign-in with Google, Lichess or Chess.com through Raynoe (docs/LOGIN_DESIGN.md in the lila-fork notes).
    * chessmen.login.providers = true shows the chess.men sign-in page instead of the password form;

@@ -42,14 +42,20 @@ final class Setup(
       limit.setupPost.use(rateLimited):
         bindForm(queenOddsForm)(
           _ => Redirect("/queen-odds"),
-          (colorField, tcField) => queenOddsStart(colorField, tcField)
+          (colorField, tcField, from) => queenOddsStart(colorField, tcField, from)
         )
 
   private val queenOddsForm = play.api.data.Form(
-    play.api.data.Forms.tuple("color" -> play.api.data.Forms.text, "tc" -> play.api.data.Forms.text)
+    play.api.data.Forms.tuple(
+      "color" -> play.api.data.Forms.text,
+      "tc" -> play.api.data.Forms.text,
+      "from" -> play.api.data.Forms.optional(play.api.data.Forms.text) // TASK #027 phase 1.2: hero or menu
+    )
   )
 
-  private def queenOddsStart(colorField: String, tcField: String)(using ctx: BodyContext[?]): Fu[Result] =
+  private def queenOddsStart(colorField: String, tcField: String, from: Option[String])(using
+      ctx: BodyContext[?]
+  ): Fu[Result] =
     import lila.core.chessmenAi as cai
     val clock = cai.queenOdds.clocks.find((t, i) => tcField.trim == s"$t+$i")
     val playerWhite = colorField.trim match
@@ -69,7 +75,14 @@ final class Setup(
           color = if white then lila.lobby.TriColor.White else lila.lobby.TriColor.Black,
           fen = Fen.Full.from(cai.queenOdds.fenFor(aiWhite = !white).some)
         )
-        processor.queenOdds(config).flatMap(redirectPov)
+        // the game page reads ?cm=hero|menu once for analytics (where the game came from), then drops it
+        val origin = from.filter(Set("hero", "menu")) | "menu"
+        processor
+          .queenOdds(config)
+          .map: pov =>
+            redirectPov(pov).withHeaders(
+              "Location" -> s"${routes.Round.watcher(pov.gameId, Color.white).url}?cm=$origin"
+            )
       case (Some(_), Some(_)) => Redirect("/queen-odds?busy=1")
       case _ => Redirect("/queen-odds")
 

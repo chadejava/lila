@@ -319,8 +319,10 @@ def waiting(days: int = 1) -> str:
 # docs/MCP_PRODUCT_INTELLIGENCE.md in the fork folder lists each field and where it comes from.
 
 _KV = re.compile(r"(\w+)=(\S+)")
+# FEN and SetUp (TASK #027 phase 1.2): a game from a position (queen odds, practice, "Surprise me") cannot be replayed
+# in other chess software without its start; lila's export has them, we kept them out by mistake
 _PGN_HEADERS = ("Event", "Site", "Date", "Result", "UTCDate", "UTCTime", "Variant", "TimeControl", "ECO", "Opening",
-                "Termination")
+                "Termination", "FEN", "SetUp")
 _SAN_CLK = re.compile(r"([A-Za-z][^\s{}()]*) \{ \[%clk (\d+):(\d\d):(\d\d)\] \}")
 MISTAKE_CP, BLUNDER_CP = 100, 300  # our own thresholds for the summary (documented), applied to recorded lossCp
 

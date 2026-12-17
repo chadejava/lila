@@ -49,6 +49,7 @@
     home_tab_selected: 1,
     time_control_selected: 1,
     featured_position_selected: 1,
+    featured_position_shown: 1,
     chess_tool_selected: 1,
     practice_started: 1,
     practice_completed: 1,
@@ -77,7 +78,10 @@
     time_control: function (v) {
       return /^\d{1,3}\+\d{1,3}$/.test(v) || v === 'correspondence' || v === 'unlimited';
     },
-    practice_type: oneOf(['win', 'draw', 'save', 'survival', 'puzzle']),
+    practice_type: oneOf(['win', 'draw', 'save', 'survival', 'puzzle', 'queen_odds']),
+    // TASK #027 phase 1.2: queen odds games, and where they came from (home card, menu, rematch)
+    game_mode: oneOf(['standard', 'queen_odds']),
+    origin: oneOf(['hero', 'menu', 'rematch', 'other']),
     practice_topic: function (v) {
       return /^[a-z0-9_-]{1,32}$/.test(v);
     },
@@ -100,6 +104,7 @@
     [/^\/position(\/|$)/, '/position', 'practice'],
     [/^\/my-games(\/|$)/, '/my-games', 'account'],
     [/^\/ai(\/|$)/, '/ai', 'ai'],
+    [/^\/queen-odds(\/|$)/, '/queen-odds', 'play'],
     [/^\/lesson(s)?(\/|$)/, '/lesson', 'lesson'],
     [/^\/study(\/|$)/, '/study', 'lesson'],
     [/^\/(login|signup)(\/|$)/, '/login', 'account'],

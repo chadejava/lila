@@ -359,6 +359,64 @@ object ChessmenUi:
       )
     )
 
+  /* Home card with queen odds instead of a winning position (TASK #027 phase 1.2, dev only): the same card, the
+   * normal start without the computer's queen, seen from the visitor's (random) colour. Play opens /queen-odds with
+   * that colour chosen; the game starts only when the visitor picks a clock there. The countdown stays: the next
+   * card is a winning position again (practiceRefresh.ts, which also sends "featured_position_shown": data-qo). */
+  def queenOddsFlagship(hero: lila.web.ChessmenPractice.QueenOddsHero)(using Translate) =
+    val params = """{"practice_type":"queen_odds","entry_point":"home"}"""
+    st.section(
+      id := "practice",
+      cls := "cm-card cm-flagship cm-panel cm-flagship--qo",
+      role := "tabpanel",
+      aria("labelledby") := "cm-flagship-title"
+    )(
+      div(cls := "cm-flagship__head")(
+        h2(id := "cm-flagship-title")(t("practice.qo.title")),
+        button(
+          tpe := "button",
+          cls := "cm-refresh",
+          attr("data-id") := "0",
+          attr("data-qo") := "1",
+          attr("data-now") := t("practice.refreshNow"),
+          title := t("practice.refreshTitle"),
+          aria("label") := t("practice.refreshAria")
+        )("60s")
+      ),
+      div(cls := "cm-flagship__main")(
+        a(
+          cls := "cm-flagship__board",
+          href := hero.playUrl,
+          aria.label := t("practice.qo.title"),
+          attr("data-cm-event") := "featured_position_selected",
+          attr("data-cm-params") := params
+        )(
+          chessgroundMini(hero.board, hero.color)(div)
+        ),
+        div(cls := "cm-flagship__body")(
+          p(cls := "cm-flagship__collection", attr("hidden") := "hidden")(span(cls := "cm-collection-label")),
+          p(cls := "cm-flagship__objective")(
+            strong(cls := "cm-flagship__goal")(t("practice.qo.objective")),
+            br,
+            span(cls := "cm-flagship__name")(t("practice.qo.name"))
+          ),
+          a(
+            cls := "button cm-button-lg cm-flagship__play",
+            href := hero.playUrl,
+            attr("data-cm-event") := "featured_position_selected",
+            attr("data-cm-params") := params
+          )(
+            icon("play"),
+            span(cls := "cm-flagship__play-text")(t("practice.play"))
+          ),
+          ul(cls := "cm-flagship__more")(
+            li(a(href := "/position/next?goal=save")(icon("life-buoy"), t("practice.surviveShort"))),
+            li(a(href := "/position/next?goal=draw")(icon("scale"), t("practice.holdShort")))
+          )
+        )
+      )
+    )
+
   /* Home page, phones and tablets: two tabs under the headline (app/views/home.scala). ui/lobby/src/lobby.inline.ts
    * (inline at the end of the page) picks the tab: a link to play (#pool/…, #play, #more, #friend) or
    * #practice wins, else the tab the visitor last chose (localStorage), else Practice. Clicks:
@@ -579,7 +637,9 @@ object ChessmenUi:
 
   /* ---------- Queen odds (/queen-odds, TASK #027, dev only): a real lila game against the AI Player ----------
    * lila-fork/docs/QUEEN_ODDS.md. The form posts to /queen-odds; the game page is lila's normal round page. */
-  def queenOddsPage(busy: Boolean)(using Translate) =
+  // color: preselected colour (white, random, black; the home card sends the colour its board shows);
+  // from: where the visitor came from (hero = the home card, menu otherwise), carried to the game for analytics
+  def queenOddsPage(busy: Boolean, color: String = "white", from: String = "menu")(using Translate) =
     def choice(group: String, v: String, label: String, checked: Boolean) =
       st.label(cls := "cm-qo__choice")(
         input(tpe := "radio", name := group, value := v, checked.option(st.checked)),
@@ -593,11 +653,12 @@ object ChessmenUi:
         p(t("qo.detail")),
         busy.option(p(cls := "cm-qo__busy", role := "alert")(t("qo.busy"))),
         form(cls := "cm-qo__form", action := "/queen-odds", method := "post")(
+          input(tpe := "hidden", name := "from", value := from),
           st.fieldset(
             st.legend(t("qo.color")),
-            choice("color", "white", t("qo.color.white"), checked = true),
-            choice("color", "random", t("qo.color.random"), checked = false),
-            choice("color", "black", t("qo.color.black"), checked = false)
+            choice("color", "white", t("qo.color.white"), checked = color == "white"),
+            choice("color", "random", t("qo.color.random"), checked = color == "random"),
+            choice("color", "black", t("qo.color.black"), checked = color == "black")
           ),
           st.fieldset(
             st.legend(t("qo.time")),

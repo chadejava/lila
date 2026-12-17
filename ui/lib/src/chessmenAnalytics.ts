@@ -31,3 +31,35 @@ export const cmOnceKey = (id: string): string => {
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
 };
+
+/* TASK #027 phase 1.2: a queen odds game (either start without a queen) and where it came from: "hero" (home card) or
+ * "menu" (?cm= on the first game page, kept for this game in this tab and taken out of the address), "rematch"
+ * (a rematch asked from a queen odds game in this tab), else "other". undefined: not a queen odds game. */
+const qoBoards = ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR', 'rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'];
+
+export function cmQueenOddsOrigin(gameId: string, initialFen?: string): string | undefined {
+  if (!initialFen || !qoBoards.includes(initialFen.split(' ')[0])) return undefined;
+  try {
+    const key = `cm-qo-origin:${gameId}`;
+    const url = new URL(location.href);
+    const cm = url.searchParams.get('cm');
+    if (cm === 'hero' || cm === 'menu') {
+      sessionStorage.setItem(key, cm);
+      url.searchParams.delete('cm');
+      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    } else if (!sessionStorage.getItem(key)) {
+      const asked = Number(sessionStorage.getItem('cm-qo-rematch') || 0);
+      sessionStorage.setItem(key, Date.now() - asked < 5 * 60 * 1000 ? 'rematch' : 'other');
+      sessionStorage.removeItem('cm-qo-rematch');
+    }
+    return sessionStorage.getItem(key) || 'other';
+  } catch {
+    return 'other';
+  }
+}
+
+export function cmQueenOddsRematchAsked(): void {
+  try {
+    sessionStorage.setItem('cm-qo-rematch', String(Date.now()));
+  } catch {}
+}

@@ -54,24 +54,40 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
         _.flatMap(js => (js \ "id").asOpt[Int]).fold(Redirect("/#practice"))(id => Redirect(s"/position/$id"))
 
   // home card refresh: another random position as JSON (the browser never calls the API itself)
-  def practiceRandom(exclude: Int, goal: String) = Anon:
-    env.web.chessmenPractice
-      .random(exclude, goal, hero = true)
-      .map:
-        _.fold(NotFound(jsonError("No position."))): js =>
-          // chessmen: the card's texts in the visitor's language (the API's own texts are English);
-          // a collection puzzle (TASK #018) also gets its label and the "Try this puzzle" button text
-          val text = lila.web.ChessmenPractice
-            .fromApi(js)
-            .fold(Json.obj()): p =>
-              Json
-                .obj(
-                  "objective" -> p.objective,
-                  "name" -> p.name,
-                  "button" -> lila.web.ChessmenText(if p.isPuzzle then "practice.tryPuzzle" else "practice.play")
-                )
-                .add("collection" -> p.collectionLabel.filter(_ => p.isPuzzle))
-          Ok(Json.obj("position" -> js, "text" -> text))
+  def practiceRandom(exclude: Int, goal: String) = Open:
+    // chessmen: queen odds instead of a winning position (TASK #027 phase 1.2, dev only), never twice in a row
+    if goal == "win" && !get("qo").contains("1") && lila.web.Chessmen.pickQueenOddsHero(member = ctx.isAuth) then
+      val hero = lila.web.ChessmenPractice.QueenOddsHero.random
+      fuccess(Ok(
+        Json.obj(
+          "queenOdds" -> Json.obj("fen" -> hero.fen, "color" -> hero.colorKey, "url" -> hero.playUrl),
+          "text" -> Json.obj(
+            "title" -> lila.web.ChessmenText("practice.qo.title"),
+            "objective" -> lila.web.ChessmenText("practice.qo.objective"),
+            "name" -> lila.web.ChessmenText("practice.qo.name"),
+            "button" -> lila.web.ChessmenText("practice.play")
+          )
+        )
+      ).noCache)
+    else
+      env.web.chessmenPractice
+        .random(exclude, goal, hero = true)
+        .map:
+          _.fold(NotFound(jsonError("No position."))): js =>
+            // chessmen: the card's texts in the visitor's language (the API's own texts are English);
+            // a collection puzzle (TASK #018) also gets its label and the "Try this puzzle" button text
+            val text = lila.web.ChessmenPractice
+              .fromApi(js)
+              .fold(Json.obj()): p =>
+                Json
+                  .obj(
+                    "objective" -> p.objective,
+                    "name" -> p.name,
+                    "button" -> lila.web.ChessmenText(if p.isPuzzle then "practice.tryPuzzle" else "practice.play"),
+                    "title" -> lila.web.ChessmenText("practice.canYouWin")
+                  )
+                  .add("collection" -> p.collectionLabel.filter(_ => p.isPuzzle))
+            Ok(Json.obj("position" -> js, "text" -> text))
 
   def practiceMove = AnonBodyOf(parse.tolerantText): body =>
     if body.length > 8000 then BadRequest(jsonError("Too many moves."))
@@ -90,7 +106,11 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
   /* chessmen: queen odds against the AI Player (TASK #027, dev only); the form posts to Setup.queenOdds */
   def queenOddsPage = Open:
     if !lila.web.Chessmen.queenOdds then Redirect("/")
-    else Ok.page(lila.web.ui.ChessmenUi.queenOddsPage(busy = get("busy").contains("1")))
+    else
+      // TASK #027 phase 1.2: the home card preselects the colour its board shows, and marks the origin
+      val color = get("color").filter(Set("white", "random", "black")) | "white"
+      val from = get("from").filter(Set("hero", "menu")) | "menu"
+      Ok.page(lila.web.ui.ChessmenUi.queenOddsPage(busy = get("busy").contains("1"), color, from))
 
   /* chessmen: the signed-in player's own games, newest first (Chacha 2026-12-15). Only the player sees the
    * list: profiles and other players' game lists stay hidden. Opponents are shown by their per-game alias,
