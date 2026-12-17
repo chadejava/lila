@@ -44,14 +44,39 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
       .position(id)
       .map(_.flatMap(js => lila.web.ChessmenPractice.fromApi(js).map(_ -> js)))
       .flatMap:
-        case Some((pos, js)) => Ok.page(lila.web.ui.ChessmenUi.practicePage(pos, js))
+        case Some((pos, js)) =>
+          guestOpened(js).flatMap: cookie =>
+            Ok.page(lila.web.ui.ChessmenUi.practicePage(pos, lila.web.ChessmenGuest.publicJs(js)))
+              .map(r => cookie.fold(r)(r.withCookies(_)))
         case None => Redirect("/#practice") // unknown id, or the API is resting
 
+  /* chessmen: guests (TASK #026 phase 2B, docs/GUEST_PERSONALIZATION.md). A visitor without an account who opens a
+   * puzzle gets the guest cookie, and the puzzle becomes their current attempt. */
+  private def guestOpened(js: JsObject)(using ctx: Context): Fu[Option[Cookie]] =
+    val guest = env.web.chessmenGuest
+    if !guest.enabled || ctx.isAuth || lila.web.ChessmenGuest.puzzleOf(js).isEmpty then fuccess(none)
+    else guest.getOrCreate(ctx.req).flatMap((p, cookie) => guest.opened(p, js).inject(cookie))
+
+  private def guestAdaptive(using ctx: Context) = env.web.chessmenGuest.enabled && ctx.isAnon
+
   def practiceNext(exclude: Int, goal: String, collection: Option[String]) = Open:
-    env.web.chessmenPractice
-      .random(exclude, goal, collection = collection.filter(_.matches("[a-z0-9-]{1,50}")))
-      .map:
-        _.flatMap(js => (js \ "id").asOpt[Int]).fold(Redirect("/#practice"))(id => Redirect(s"/position/$id"))
+    val c = collection.filter(_.matches("[a-z0-9-]{1,50}"))
+    val guest = env.web.chessmenGuest
+    def toPosition(js: Option[JsObject]) =
+      js.flatMap(js => (js \ "id").asOpt[Int]).fold(Redirect("/#practice"))(id => Redirect(s"/position/$id"))
+    // a guest's "Another puzzle" among the calibrated puzzles: by their band, starters first, no recent repeat
+    if guestAdaptive && goal == "mate" && c.forall(guest.config.ratedCollections.contains) then
+      guest
+        .getOrCreate(ctx.req)
+        .flatMap: (p, cookie) =>
+          (if get("easier").contains("1") then guest.easier(p) else fuccess(p)).flatMap: p2 =>
+            env.web.chessmenPractice
+              .guestPick(exclude, guest.pickFor(p2.some), guest.config.ratedCollections)
+              .flatMap:
+                case None => env.web.chessmenPractice.random(exclude, goal, collection = c)
+                case found => fuccess(found)
+              .map(js => cookie.fold(toPosition(js))(toPosition(js).withCookies(_)))
+    else env.web.chessmenPractice.random(exclude, goal, collection = c).map(toPosition)
 
   // home card refresh: another random position as JSON (the browser never calls the API itself)
   def practiceRandom(exclude: Int, goal: String) = Open:
@@ -69,33 +94,87 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
           )
         )
       ).noCache)
+    else if guestAdaptive && goal == "win" then
+      // chessmen: a guest's card (TASK #026 phase 2B): a calibrated puzzle of their band (no profile yet: a starter)
+      val guest = env.web.chessmenGuest
+      guest
+        .get(ctx.req)
+        .flatMap: p =>
+          val pick = p.fold(lila.web.ChessmenGuest.Pick(1, "yes".some, Nil))(pp => guest.pickFor(pp.some))
+          env.web.chessmenPractice.guestPick(exclude, pick, guest.config.ratedCollections)
+        .flatMap:
+          case None => env.web.chessmenPractice.random(exclude, goal, hero = true)
+          case found => fuccess(found)
+        .map(_.fold(NotFound(jsonError("No position.")))(js => Ok(practiceCard(js)).noCache))
     else
       env.web.chessmenPractice
         .random(exclude, goal, hero = true)
         .map:
-          _.fold(NotFound(jsonError("No position."))): js =>
-            // chessmen: the card's texts in the visitor's language (the API's own texts are English);
-            // a collection puzzle (TASK #018) also gets its label and the "Try this puzzle" button text
-            val text = lila.web.ChessmenPractice
-              .fromApi(js)
-              .fold(Json.obj()): p =>
-                Json
-                  .obj(
-                    "objective" -> p.objective,
-                    "name" -> p.name,
-                    "button" -> lila.web.ChessmenText(if p.isPuzzle then "practice.tryPuzzle" else "practice.play"),
-                    "title" -> lila.web.ChessmenText("practice.canYouWin")
-                  )
-                  .add("collection" -> p.collectionLabel.filter(_ => p.isPuzzle))
-            Ok(Json.obj("position" -> js, "text" -> text))
+          _.fold(NotFound(jsonError("No position.")))(js => Ok(practiceCard(js)))
 
-  def practiceMove = AnonBodyOf(parse.tolerantText): body =>
+  // chessmen: the card's texts in the visitor's language (the API's own texts are English);
+  // a collection puzzle (TASK #018) also gets its label and the "Try this puzzle" button text
+  private def practiceCard(js: JsObject)(using Context): JsObject =
+    val text = lila.web.ChessmenPractice
+      .fromApi(js)
+      .fold(Json.obj()): p =>
+        Json
+          .obj(
+            "objective" -> p.objective,
+            "name" -> p.name,
+            "button" -> lila.web.ChessmenText(if p.isPuzzle then "practice.tryPuzzle" else "practice.play"),
+            "title" -> lila.web.ChessmenText("practice.canYouWin")
+          )
+          .add("collection" -> p.collectionLabel.filter(_ => p.isPuzzle))
+    Json.obj("position" -> lila.web.ChessmenGuest.publicJs(js), "text" -> text)
+
+  def practiceMove = OpenBodyOf(parse.tolerantText):
+    val body = ctx.body.body
     if body.length > 8000 then BadRequest(jsonError("Too many moves."))
     else
       env.web.chessmenPractice
         .move(body)
-        .map: (status, json) =>
-          Status(status)(json).as(JSON)
+        .flatMap: (status, text) =>
+          guestMoved(body, status, text).map: out =>
+            Status(status)(out).as(JSON)
+
+  /* chessmen: the first attempt of a guest's current puzzle is recorded (TASK #026 phase 2B). The browser never
+   * gets the first-move flag; it may get {"guest":{"ask":true}} (offer "remember my progress") and a milestone. */
+  private def guestMoved(body: String, status: Int, text: String)(using ctx: Context): Fu[String] =
+    val guest = env.web.chessmenGuest
+    scala.util.Try(Json.parse(text)).toOption.flatMap(_.asOpt[JsObject]) match
+      case None => fuccess(text)
+      case Some(answer) =>
+        val positionId = scala.util.Try(Json.parse(body)).toOption.flatMap(js => (js \ "positionId").asOpt[Int])
+        val public = lila.web.ChessmenGuest.publicJs(answer)
+        if status != 200 || !guest.has(ctx.req) || ctx.isAuth || positionId.isEmpty then fuccess(public.toString)
+        else
+          val gpc = ctx.req.headers.get("Sec-GPC").exists(_.trim == "1")
+          guest
+            .get(ctx.req)
+            .flatMap:
+              case None => fuccess(public)
+              case Some(p) => guest.moved(p, positionId.get, answer, gpc).map((_, extra) => public ++ Json.obj("guest" -> extra))
+            .map(_.toString)
+
+  /* chessmen: "Remember my progress on this device" (TASK #026 phase 2B): yes = the guest cookie and profile live
+   * 90 days after the last visit, no = this browser session only (and the question is not asked again). */
+  def guestRemember = OpenBodyOf(parse.tolerantText):
+    val yes = ctx.body.body.trim == "yes"
+    if ctx.isAuth then NoContent
+    else
+      env.web.chessmenGuest
+        .remember(ctx.req, yes)
+        .map: cookie =>
+          cookie.fold(NoContent)(NoContent.withCookies(_))
+
+  /* chessmen: arriving from web.chess.men with a one-time token (TASK #026 phase 2B): this browser's guest profile is
+   * linked to the web.chess.men visitor, then the page asked for. The token is the only thing read from the link;
+   * the destination must be a path of this site. */
+  def guestHandoff(t: String, next: String) = Open:
+    val safe = Option(next).filter(n => n.startsWith("/") && !n.startsWith("//") && n.matches("[A-Za-z0-9/_?=&%.+#-]{1,300}")) | "/"
+    if ctx.isAuth || !t.matches("[A-Za-z0-9_-]{32}") then Redirect(safe)
+    else env.web.chessmenGuest.handoffFinish(ctx.req, t).map(c => c.fold(Redirect(safe))(Redirect(safe).withCookies(_)))
 
   /* chessmen: Play with Artificial Intelligence (/ai, TASK #011). Stockfish runs in the browser; lila forwards
    * the session request and the candidates to Chess Intelligence in tbase and holds nothing itself. */

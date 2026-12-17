@@ -5,6 +5,7 @@ import play.api.Configuration
 import play.api.libs.ws.StandaloneWSClient
 
 import lila.common.config.given
+import lila.core.config.CollName
 import lila.core.data.Strings
 import lila.memo.SettingStore.Strings.given
 
@@ -15,7 +16,8 @@ final class Env(
     settingStore: lila.memo.SettingStore.Builder,
     ws: StandaloneWSClient,
     net: lila.core.config.NetConfig,
-    getFile: lila.common.config.GetRelativeFile
+    getFile: lila.common.config.GetRelativeFile,
+    db: lila.db.Db // chessmen: guest memory (TASK #026 phase 2B)
 )(using mode: play.api.Mode, scheduler: Scheduler)(using Executor):
 
   val config = WebConfig.loadFrom(appConfig)
@@ -48,6 +50,26 @@ final class Env(
       .getOptional[String]("chessmen.practice-collections")
       .toList
       .flatMap(_.split(',').toList.map(_.trim.toLowerCase).filter(_.matches("[a-z0-9-]{1,50}")))
+  )
+
+  // chessmen: anonymous visitor memory and the hidden guest estimate (TASK #026 phase 2B, dev only:
+  // chessmen.guest.enabled; docs/GUEST_PERSONALIZATION.md)
+  val chessmenGuest = ChessmenGuest(
+    db(CollName("chessmen_guest")),
+    db(CollName("chessmen_puzzle_attempt")),
+    ChessmenGuest.Config(
+      enabled = appConfig.getOptional[Boolean]("chessmen.guest.enabled").getOrElse(false),
+      ratedCollections = appConfig
+        .getOptional[String]("chessmen.guest.rated-collections")
+        .getOrElse("first-mates")
+        .split(',')
+        .map(_.trim.toLowerCase)
+        .filter(_.nonEmpty)
+        .toSet,
+      maxBand = appConfig.getOptional[Int]("chessmen.guest.max-band").getOrElse(3).atLeast(1).atMost(5),
+      askConsent = appConfig.getOptional[Boolean]("chessmen.guest.ask-consent").getOrElse(true),
+      secure = net.baseUrl.value.startsWith("https:")
+    )
   )
 
   lazy val emailError = wire[EmailError]

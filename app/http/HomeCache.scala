@@ -33,4 +33,5 @@ final class HomeCache(cacheApi: lila.memo.CacheApi, relayHome: lila.relay.RelayH
     lila.pref.RequestPref.fromRequest == lila.pref.Pref.default
 
   private def hasCookies(req: Req) =
-    lila.security.EmailConfirm.cookie.has(req)
+    lila.security.EmailConfirm.cookie.has(req) ||
+      req.cookies.get(lila.web.ChessmenGuest.cookieName).isDefined // chessmen: a guest's own card (TASK #026)

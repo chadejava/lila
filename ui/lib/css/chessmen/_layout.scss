@@ -1848,3 +1848,19 @@ main.page-menu .page-menu__content h2 {
     font-size: 0.9em;
   }
 }
+
+// chessmen: "remember my progress" after a solved puzzle (TASK #026 phase 2B); quiet, inline, never a pop-up
+.cm-remember {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0.75em 0;
+  padding: 0.6em 0.8em;
+  border-radius: 6px;
+  background: $c-bg-zebra;
+  p {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+}

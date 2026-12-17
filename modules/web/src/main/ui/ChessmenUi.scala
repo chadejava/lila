@@ -502,6 +502,7 @@ object ChessmenUi:
               "practice.outcome.",
               "practice.puzzleReset",
               "practice.solvedCheer",
+              "practice.remember.",
               "practice.engineFailed"
             )
           )

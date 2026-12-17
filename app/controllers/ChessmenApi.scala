@@ -35,6 +35,40 @@ final class ChessmenApi(env: Env) extends LilaController(env):
       )
     )
 
+  /* ---- Guests (TASK #026 phase 2B, docs/GUEST_PERSONALIZATION.md §5) ----
+   * web.chess.men keeps its own host-only visitor cookie; it only ever sends that cookie's SHA-256 here. */
+
+  /* A one-time token (60 s) for the visitor's way to this site: /guest/handoff?t=... links the two profiles. */
+  def guestHandoff = Signed: body =>
+    jsonBody(body).flatMap(js => (js \ "web").asOpt[String]).flatMap(env.web.chessmenGuest.handoffStart) match
+      case None => bad("web must be a SHA-256 hex digest.")
+      case Some(token) => JsonOk(Json.obj("ok" -> true, "token" -> token))
+
+  /* The home card for a web.chess.men visitor: a calibrated puzzle of the linked profile's band (no linked profile:
+   * one of the 39 starters). Never the estimate, the band or the starter tag; persistent tells web.chess.men whether
+   * the visitor said yes to "remember my progress", so its own cookie may live as long. */
+  def guestCard(web: String, exclude: Int) = Signed: _ =>
+    val guest = env.web.chessmenGuest
+    if !guest.enabled then NotFound(jsonError("Not available."))
+    else
+      guest
+        .byWeb(web)
+        .flatMap: p =>
+          val pick = p.fold(lila.web.ChessmenGuest.Pick(1, "yes".some, Nil))(pp => guest.pickFor(pp.some))
+          env.web.chessmenPractice
+            .guestPick(exclude.atLeast(0), pick, guest.config.ratedCollections)
+            .map:
+              case None => NotFound(jsonError("No puzzle available."))
+              case Some(js) =>
+                JsonOk(
+                  Json.obj(
+                    "ok" -> true,
+                    "position" -> lila.web.ChessmenGuest.publicJs(js),
+                    "linked" -> p.isDefined,
+                    "persistent" -> p.exists(_.persistent)
+                  )
+                )
+
   /* ---- Lessons: private studies managed by Chess Stream (docs/COACHING_DESIGN.md §4.2, §4.4) ---- */
 
   import lila.study.{ ChessmenStudyNames, Settings, StudyForm, StudyMember, Who }

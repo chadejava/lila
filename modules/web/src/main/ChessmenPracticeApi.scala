@@ -55,6 +55,39 @@ final class ChessmenPracticeApi(
 
   def position(id: Int): Fu[Option[JsObject]] = getPosition(s"action=position&id=$id")
 
+  /* chessmen: a puzzle for a visitor without an account (TASK #026 phase 2B): tbase picks by the visitor's band,
+   * the starter rule and the last puzzles, among the calibrated collections only. The answer keeps the seeded band
+   * and the starter tag: callers pass it through ChessmenGuest.publicJs before it reaches a browser. */
+  def guestPick(exclude: Int, pick: ChessmenGuest.Pick, among: Set[String]): Fu[Option[JsObject]] =
+    if among.isEmpty then fuccess(none)
+    else getPosition(s"action=random&goal=mate&exclude=$exclude&collections=${among.toList.sorted.mkString(",")}${pick.query}")
+
+  /* The home card of a first visit (no guest cookie): one of the 21 rook edge mates, fetched in advance like
+   * homePosition (the home page of a first visit is shared for a second by HomeCache). */
+  @volatile private var starterReady: Option[JsObject] = None
+  @volatile private var starterRefilling = false
+
+  def starterCard(among: Set[String]): Fu[Option[JsObject]] =
+    val first = ChessmenGuest.Pick(1, "first".some, Nil)
+    starterReady match
+      case Some(js) =>
+        starterReady = None
+        starterRefill(js, among)
+        fuccess(js.some)
+      case None =>
+        guestPick(0, first, among).map: js =>
+          js.foreach(starterRefill(_, among))
+          js
+
+  private def starterRefill(shown: JsObject, among: Set[String]): Unit =
+    if !starterRefilling then
+      starterRefilling = true
+      guestPick((shown \ "id").asOpt[Int] | 0, ChessmenGuest.Pick(1, "first".some, Nil), among)
+        .recover { case _: Exception => none }
+        .foreach: next =>
+          starterReady = next
+          starterRefilling = false
+
   /* The player's move, forwarded as is (JSON text). Status and body of the API answer. */
   def move(body: String): Fu[(Int, String)] = postJson("action=move", body)
 

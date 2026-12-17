@@ -64,6 +64,8 @@ interface MoveAnswer {
   message?: string | null;
   // Survival, only when the game is over: the two measurements (accuracy null = no meaningful decision)
   survival?: { survived: number; maxMoves: number; decisions: number; correct: number; accuracy: number | null };
+  // a visitor without an account (TASK #026 phase 2B): offer "remember my progress" (never a rating)
+  guest?: { ask?: boolean; milestone?: number };
 }
 
 export function initModule(opts: PracticeOpts): void {
@@ -297,6 +299,41 @@ export function initModule(opts: PracticeOpts): void {
     void root.offsetWidth; // restart the animation when solved again after "Try again"
     root.classList.add('cm-practice-page--solved');
     root.querySelector<HTMLElement>('.cm-practice-next')?.focus();
+    if (answer.guest?.ask) offerRemember();
+  }
+
+  // "Remember your progress on this device for 90 days?" once, after a solved puzzle; no pop-up, play goes on
+  function offerRemember() {
+    if (root.querySelector('.cm-remember')) return;
+    const box = document.createElement('div');
+    box.className = 'cm-remember';
+    const question = document.createElement('p');
+    question.textContent = txt('practice.remember.ask', 'Remember your progress on this device for 90 days?');
+    const answer = (yes: boolean) => async () => {
+      box.querySelectorAll('button').forEach(b => (b.disabled = true));
+      try {
+        await fetch('/guest/remember', { method: 'POST', body: yes ? 'yes' : 'no', credentials: 'same-origin' });
+      } catch {
+        // nothing lost: the question comes back after the next solved puzzle
+      }
+      if (!yes) return box.remove();
+      box.replaceChildren(question);
+      question.textContent = txt('practice.remember.saved', 'Done. Your progress is remembered on this device.');
+    };
+    const button = (yes: boolean, text: string) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = yes ? 'button' : 'button button-empty';
+      b.textContent = text;
+      b.addEventListener('click', answer(yes));
+      return b;
+    };
+    box.append(
+      question,
+      button(true, txt('practice.remember.yes', 'Yes, remember')),
+      button(false, txt('practice.remember.no', 'No thanks')),
+    );
+    statusEl.after(box);
   }
 
   // ---------- Survival: the result at the end ----------
