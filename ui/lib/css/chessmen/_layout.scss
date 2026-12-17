@@ -819,13 +819,17 @@ main.page-menu .page-menu__content h2 {
 /* ---------- practice page (/position/:id), board driven by ui/bits/src/bits.chessmenPractice.ts ---------- */
 
 .cm-practice-page {
+  // chessmen: the whole board stays visible (TASK #031): at most 560 px, and never taller than the window below the
+  // header (top of the board ~88 px + a small margin), not under 280 px; svh = the height with the browser bars shown
+  --cm-board: max(280px, min(560px, calc(100vh - 104px)));
+  --cm-board: max(280px, min(560px, calc(100svh - 104px)));
   grid-area: main;
   width: 100%;
   max-width: 1100px;
   margin: 0 auto;
   padding: 24px 16px 0;
   display: grid;
-  grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, var(--cm-board)) minmax(0, 1fr);
   gap: 32px;
   align-items: start;
   font-size: 16px;
@@ -839,7 +843,7 @@ main.page-menu .page-menu__content h2 {
 
   &__board {
     width: 100%;
-    max-width: 560px;
+    max-width: var(--cm-board);
 
     @media (max-width: at-most($small)) {
       margin: 0 auto;
