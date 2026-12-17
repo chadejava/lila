@@ -13,6 +13,16 @@ Environment=CM_LOGS=/srv/chessmen/logs/lila.log
 Environment=CM_TOOLS=/srv/chessmen/lila/chessmen/tools
 Environment=CM_VERSION=/srv/chessmen/lila/conf/version.conf
 Environment=CM_PORT=9670
+# OAuth (TASK #031, docs/PRODUCTION_MCP_DESIGN.md): sign-in through chess.men, only CM_MCP_ADMINS, own token store
+Environment=CM_PUBLIC_URL=https://play.chess.men/cm-mcp
+Environment=CM_SIGNIN_URL=https://chess.men/auth/to-mcp
+Environment=CM_PASS_AUD=play
+Environment=CM_SITE_KEY_ID=handover-web-prod
+Environment=CM_SITE_KEY_FILE=/srv/chessmen/mcp-state/site-public-key.pem
+Environment=CM_MCP_ADMINS=1001001001
+Environment=CM_STATE_DIR=/srv/chessmen/mcp-state
+Environment=CM_AUDIT=/srv/chessmen/logs/mcp-audit.log
+Environment=CM_OFF_FILE=/srv/chessmen/config/mcp.off
 ExecStart=/srv/chessmen/mcp/venv/bin/python /srv/chessmen/mcp/chessmen_mcp.py
 Restart=on-failure
 RestartSec=5
@@ -21,6 +31,7 @@ MemoryMax=300M
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
+ReadWritePaths=/srv/chessmen/mcp-state /srv/chessmen/logs
 PrivateTmp=true
 
 [Install]

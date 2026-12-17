@@ -44,6 +44,9 @@ from mcp.server.transport_security import TransportSecuritySettings
 
 HOME = os.path.expanduser("~")
 ENV = os.environ.get("CM_ENV", "dev")
+ENV_NAME = "production" if ENV == "prod" else "development"  # TASK #031: shown in every answer
+# TASK #031 emergency switch: while this file exists every tool answers "switched off" (no restart needed)
+OFF_FILE = os.environ.get("CM_OFF_FILE", "")
 DB = MongoClient(os.environ.get("CM_MONGO", "mongodb://127.0.0.1:27017"), serverSelectionTimeoutMS=5000)[
     os.environ.get("CM_DB", "lichess")
 ]
@@ -70,7 +73,7 @@ SPEED_ORDER = ["bullet", "blitz", "rapid", "classical", "correspondence", "untim
 
 
 def _header() -> str:
-    return f"[chess.men {ENV}, {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC]\n"
+    return f"[chess.men {ENV_NAME} ({HOST}), {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC]\n"
 
 
 def _clock(game: dict) -> tuple[str, str]:
@@ -157,10 +160,32 @@ mcp = MCPServer(
 )
 
 
+def _labelled(fn):
+    """TASK #031: the emergency switch (CM_OFF_FILE) and the environment on every answer."""
+    import functools
+    import json
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        if OFF_FILE and os.path.exists(OFF_FILE):
+            return _header() + "This MCP is switched off for now (emergency switch). Ask Chacha."
+        out = fn(*args, **kwargs)
+        if isinstance(out, str) and not out.startswith("[chess.men ") and not out.startswith("{"):
+            out = _header() + out
+        elif isinstance(out, dict):
+            out = {"environment": ENV_NAME, "site": HOST, **out}
+        elif isinstance(out, list):
+            out = json.dumps({"environment": ENV_NAME, "site": HOST, "items": out}, default=str, ensure_ascii=False)
+        return out
+
+    return wrapper
+
+
 def tool():
-    """@mcp.tool(), with an audit line per call when OAuth is on."""
+    """@mcp.tool(), with the environment label, the off switch and (when OAuth is on) an audit line per call."""
 
     def deco(fn):
+        fn = _labelled(fn)
         return mcp.tool()(cm_auth.audited(fn) if PUBLIC_URL else fn)
 
     return deco
@@ -704,7 +729,7 @@ CI_CONVENTIONS = {
 
 def _json(obj: dict) -> str:
     import json
-    head = {"env": ENV, "site": HOST, "generatedAt": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
+    head = {"environment": ENV_NAME, "env": ENV, "site": HOST, "generatedAt": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
     return json.dumps({**head, **obj}, default=str, ensure_ascii=False)
 
 

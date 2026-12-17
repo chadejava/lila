@@ -1,12 +1,19 @@
-# chess.men statistics MCP behind a secret path. The real file (with the secret) exists only on the server:
-#   INDRA: /etc/nginx/snippets/chessmen-mcp.conf, included from the play.chess.men site.
-#   Bima:  the same block inside ~/lila-fork/deploy/dev.chess.men.conf.
-# SECRET = openssl rand -hex 24. The MCP address is then https://<site>/mcp-SECRET/mcp
-location /mcp-SECRET/ {
-    access_log off;                       # the path holds the secret
-    proxy_pass http://127.0.0.1:9670/;    # /mcp-SECRET/mcp -> /mcp
+# chess.men statistics MCP with OAuth (TASK #031). INDRA: /etc/nginx/snippets/chessmen-mcp.conf, included from the
+# play.chess.men site; Bima: the same blocks inside ~/lila-fork/deploy/dev.chess.men.conf.
+# The MCP address is https://<site>/cm-mcp/mcp. Sign-in: chess.men (CM_SIGNIN_URL), only CM_MCP_ADMINS.
+location /cm-mcp/ {
+    access_log off;                       # OAuth codes and passes pass through here
+    proxy_pass http://127.0.0.1:9670/;    # /cm-mcp/mcp -> /mcp
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_buffering off;                  # streamed answers
     proxy_read_timeout 300s;
+}
+location = /.well-known/oauth-authorization-server/cm-mcp {
+    proxy_pass http://127.0.0.1:9670/.well-known/oauth-authorization-server;
+    proxy_set_header Host $host;
+}
+location = /.well-known/oauth-protected-resource/cm-mcp/mcp {
+    proxy_pass http://127.0.0.1:9670/.well-known/oauth-protected-resource/cm-mcp/mcp;
+    proxy_set_header Host $host;
 }
