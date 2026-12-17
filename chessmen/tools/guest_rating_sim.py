@@ -182,7 +182,7 @@ def main():
     b = g.record("evt-1", 42, 200, 1.0, W_PUZZLE_FIRST_TRY)
     print(f"- **Duplicate submission:** first accepted={a}, value {v1:.0f}; second accepted={b}, value {g.value:.0f}.")
     # refreshing / leaving without a move: no event at all
-    print("- **Refresh, navigation, leaving without 3 wrong moves:** no event, estimate unchanged (by rule).")
+    print("- **Refresh, navigation, leaving before the first move (or after a right first move of a longer puzzle):** no event, estimate unchanged (by rule). The first wrong move is the miss; three wrong moves only bring the “easier” offer.")
     # band-1 farming: an expert solving only band 1
     g = GuestRating()
     for i in range(400):
