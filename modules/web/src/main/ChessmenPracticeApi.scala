@@ -53,7 +53,13 @@ final class ChessmenPracticeApi(
       val c = if withCollections then s"&collections=${asked.mkString(",")}" else ""
       getPosition(s"action=random&goal=$g&exclude=$exclude$c")
 
-  def position(id: Int): Fu[Option[JsObject]] = getPosition(s"action=position&id=$id")
+  /* chessmen: a composition of a collection that is not configured here is "not found" (TASK #031): unpublished
+   * books stay unreachable by id even if the practice API would serve them (the live tbase refuses them as well). */
+  def position(id: Int): Fu[Option[JsObject]] =
+    getPosition(s"action=position&id=$id").map:
+      _.filter: js =>
+        (js \ "source").asOpt[String] != Some("composition") ||
+          (js \ "collection" \ "key").asOpt[String].exists(collections.contains)
 
   /* chessmen: a puzzle for a visitor without an account (TASK #026 phase 2B): tbase picks by the visitor's band,
    * the starter rule and the last puzzles, among the calibrated collections only. The answer keeps the seeded band

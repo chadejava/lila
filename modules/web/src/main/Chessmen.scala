@@ -144,8 +144,8 @@ object Chessmen:
     ChessmenAnalytics.load(config)
     aiOn = config.getOptional[Boolean]("chessmen.ai-opponent").getOrElse(false)
     aiPlayOn = config.getOptional[Boolean]("chessmen.ai-play").getOrElse(false)
-    // queen odds against the AI Player (TASK #027): development only, never in production
-    queenOddsOn = config.getOptional[Boolean]("chessmen.queen-odds").getOrElse(false) && !isProd
+    // queen odds against the AI Player (TASK #027): off by default; production since TASK #031
+    queenOddsOn = config.getOptional[Boolean]("chessmen.queen-odds").getOrElse(false)
     // the home card's share of queen odds (TASK #027 phase 1.2): guests, returning guests (not used until guest
     // session tracking, TASK #026 phase 2B), signed-in members; each 0 to 1
     def share(k: String, d: Double) =
