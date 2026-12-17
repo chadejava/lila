@@ -67,7 +67,7 @@ final class Setup(
           days = scalalib.model.Days(2),
           level = cai.queenOdds.level,
           color = if white then lila.lobby.TriColor.White else lila.lobby.TriColor.Black,
-          fen = Fen.Full(cai.queenOdds.fenFor(aiWhite = !white)).some
+          fen = Fen.Full.from(cai.queenOdds.fenFor(aiWhite = !white).some)
         )
         processor.queenOdds(config).flatMap(redirectPov)
       case (Some(_), Some(_)) => Redirect("/queen-odds?busy=1")

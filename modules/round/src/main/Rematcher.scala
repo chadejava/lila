@@ -121,7 +121,8 @@ final private class Rematcher(
     game.players
       .find(p => lila.core.chessmenAi.isCi(p.aiLevel))
       .filter(_ => game.variant.fromPosition)
-      .map(ai => Fen.Full(lila.core.chessmenAi.queenOdds.fenFor(aiWhite = !ai.color.white)))
+      .map(ai => Fen.Full.from(lila.core.chessmenAi.queenOdds.fenFor(aiWhite = !ai.color.white).some))
+      .flatten
 
   private def returnGame(pov: Pov, withId: Option[GameId]): Fu[Game] =
     for
