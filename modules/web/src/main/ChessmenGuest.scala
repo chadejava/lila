@@ -55,14 +55,14 @@ final class ChessmenGuest(guestColl: Coll, attemptColl: Coll, val config: Chessm
         create(hash(token)).map(_ -> cookie(token, persistent = false).some)
 
   private def byId(id: String): Fu[Option[Profile]] =
-    guestColl.one[Profile]($id(id)).recover { case e: Exception =>
+    guestColl.one[Profile](bid(id)).recover { case e: Exception =>
       log.warn(s"read ${e.getClass.getSimpleName}")
       none
     }
 
   private def create(id: String): Fu[Profile] =
     val p = Profile.fresh(id)
-    guestColl.update.one($id(id), p, upsert = true).inject(p).recover { case _: Exception => p }
+    guestColl.update.one(bid(id), p, upsert = true).inject(p).recover { case _: Exception => p }
 
   // a visit: the life is counted from the last visit; a returning visitor (6 hours away) starts with a comfortable
   // puzzle (one band below what the estimate suggests)
@@ -79,7 +79,7 @@ final class ChessmenGuest(guestColl: Coll, attemptColl: Coll, val config: Chessm
     save(q)
 
   private def save(p: Profile): Fu[Profile] =
-    guestColl.update.one($id(p.id), p, upsert = true).inject(p).recover { case e: Exception =>
+    guestColl.update.one(bid(p.id), p, upsert = true).inject(p).recover { case e: Exception =>
       log.warn(s"save ${e.getClass.getSimpleName}")
       p
     }
@@ -171,7 +171,7 @@ final class ChessmenGuest(guestColl: Coll, attemptColl: Coll, val config: Chessm
     if p.counted.contains(c.puzzle) then fuccess(p) // a puzzle gives evidence once per visitor
     else
       val rated = config.ratedCollections.contains(c.collection)
-      val attempt = $doc(
+      val attempt = bdoc(
         "_id" -> s"${pseudonym(p.id)}:${c.puzzle}",
         "g" -> pseudonym(p.id),
         "puzzle" -> c.puzzle,
@@ -189,7 +189,7 @@ final class ChessmenGuest(guestColl: Coll, attemptColl: Coll, val config: Chessm
       )
       // the unique _id makes a repeated request a no-op: only the first insert changes the estimate
       attemptColl.insert
-        .one(attempt)
+        .one[Bdoc](attempt)
         .map(_ => true)
         .recover { case e: Exception =>
           if !Option(e.getMessage).exists(_.contains("E11000")) then log.warn(s"attempt ${e.getClass.getSimpleName}")
@@ -252,14 +252,14 @@ final class ChessmenGuest(guestColl: Coll, attemptColl: Coll, val config: Chessm
       case Some(webHash) =>
         getOrCreate(req).flatMap: (p, newCookie) =>
           guestColl.update
-            .one($doc("web" -> webHash, "_id".$ne(p.id)), $unset("web"), multi = true)
+            .one(bdoc("web" -> webHash, "_id" -> bdoc("$ne" -> p.id)), bdoc("$unset" -> bdoc("web" -> true)), multi = true)
             .recover { case _: Exception => () }
             .flatMap(_ => save(p.copy(web = webHash.some)))
             .inject(newCookie)
 
   def byWeb(webHash: String): Fu[Option[Profile]] =
     if !enabled || !hexRegex.matches(webHash) then fuccess(none)
-    else guestColl.one[Profile]($doc("web" -> webHash)).recover { case _: Exception => none }
+    else guestColl.one[Profile](bdoc("web" -> webHash)).recover { case _: Exception => none }
 
 object ChessmenGuest:
 
