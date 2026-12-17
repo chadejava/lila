@@ -945,7 +945,8 @@ def _qo_summary(gid: str) -> dict:
             transition = {"reason": t.get("reason"), "atAiMove": t.get("atAiMove"), "atPly": t.get("atPly"),
                           "firstFullPly": d.get("ply")}
     return {"loggedDecisions": logged, "sources": sources, "bookStatus": book,
-            "playedWithoutBook": bool(book) and set(book) == {"unavailable"},
+            # "not-used" = full-strength moves, where the book is not consulted
+            "playedWithoutBook": bool(set(book) - {"not-used"}) and set(book) - {"not-used"} == {"unavailable"},
             "transition": transition}
 
 
