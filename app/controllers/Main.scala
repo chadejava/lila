@@ -87,6 +87,11 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
     if !lila.web.Chessmen.aiPlay then Redirect("/")
     else Ok.page(lila.web.ui.ChessmenUi.aiPage)
 
+  /* chessmen: queen odds against the AI Player (TASK #027, dev only); the form posts to Setup.queenOdds */
+  def queenOddsPage = Open:
+    if !lila.web.Chessmen.queenOdds then Redirect("/")
+    else Ok.page(lila.web.ui.ChessmenUi.queenOddsPage(busy = get("busy").contains("1")))
+
   /* chessmen: the signed-in player's own games, newest first (Chacha 2026-12-15). Only the player sees the
    * list: profiles and other players' game lists stay hidden. Opponents are shown by their per-game alias,
    * an AI Player by its strength once the game is over; no ratings. */

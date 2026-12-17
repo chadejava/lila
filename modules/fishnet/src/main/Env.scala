@@ -160,11 +160,17 @@ final class Env(
           url <- appConfig.getOptional[String]("chessmen.practice-api-direct").filter(_.startsWith("http"))
           host <- appConfig.getOptional[String]("chessmen.practice-api-host").filter(_.nonEmpty)
         yield url.replace("/chessmen.ashx", "/ci.ashx") -> host.some
+      // chessmen: an isolated dev tbase (TASK #027) replaces every other CI endpoint, no public fallback
+      val ciOnly =
+        for
+          url <- aiConf.getOptional[String]("ci-direct").filter(_.startsWith("http"))
+          host = aiConf.getOptional[String]("ci-host").filter(_.nonEmpty)
+        yield url -> host
       ChessmenAiPlayer(
         pool,
         ws,
         uciMemo,
-        direct.toList :+ (ci.replace("/chessmen.ashx", "/ci.ashx") -> none),
+        ciOnly.fold(direct.toList :+ (ci.replace("/chessmen.ashx", "/ci.ashx") -> none))(List(_)),
         maxGames = aiInt("max-games", 20),
         multiPv = aiInt("multipv", 10),
         searchMs = Map(

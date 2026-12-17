@@ -209,7 +209,9 @@ object chessmenAi:
       from: Option[String],
       startPly: Int,
       opponentBand: Option[Int],
-      clock: Option[_root_.chess.Clock.Config]
+      clock: Option[_root_.chess.Clock.Config],
+      strategy: String = Persona.baselineStrategy,
+      startFen: Option[String] = None
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
@@ -221,14 +223,14 @@ object chessmenAi:
           level = level,
           aiColor = if aiWhite then "white" else "black",
           playing = s.drawPlaying(level % 10, roll),
-          strategy = Persona.baselineStrategy,
+          strategy = strategy,
           algorithm = Persona.baselineAlgorithm,
           configVersion = capabilities.map(_.configVersion).filter(_.nonEmpty),
           origin = origin,
           from = from,
           firstAiPly = firstAiPly(startPly, aiWhite),
           opponentBand = opponentBand.filter(b => b >= 1 && b <= 5),
-          startFen = none,
+          startFen = startFen,
           timeControl = clock.map(_.show),
           speed = clock.fold("rapid")(speedOf)
         )
@@ -242,7 +244,8 @@ object chessmenAi:
       level: Int,
       aiWhite: Boolean,
       startPly: Int,
-      clock: Option[_root_.chess.Clock.Config]
+      clock: Option[_root_.chess.Clock.Config],
+      startFen: Option[String] = None // a new start position (queen odds: the AI changed colour)
   )(using Executor): Funit =
     if !personaSettings.enabled || !is(level) then Future.unit
     else
@@ -263,11 +266,32 @@ object chessmenAi:
               from = previous.some,
               firstAiPly = firstAiPly(startPly, aiWhite),
               opponentBand = prev.flatMap(_.opponentBand),
-              startFen = prev.flatMap(_.startFen),
+              // queen odds: the AI changed colour, so its start position is the other queen-odds one
+              startFen = startFen.orElse(
+                prev
+                  .flatMap(_.startFen)
+                  .map(f => if queenOdds.aiWhiteOf(f).isDefined then queenOdds.fenFor(aiWhite) else f)
+              ),
               timeControl = clock.map(_.show),
               speed = clock.fold("rapid")(speedOf),
               rematchDepth = prev.fold(1)(_.rematchDepth + 1)
             )
+
+  /* TASK #027 (lila-fork/docs/QUEEN_ODDS.md): queen odds against the AI Player on /queen-odds (dev only). The
+   * computer always starts without its queen; White moves first. tbase plays the queenOdds@1 strategy (CI-QO). */
+  object queenOdds:
+    val strategy = "queenOdds@1"
+    val aiWhiteFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1"
+    val aiBlackFen = "rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    def fenFor(aiWhite: Boolean): String = if aiWhite then aiWhiteFen else aiBlackFen
+    private def board(fen: String) = fen.trim.takeWhile(_ != ' ')
+    // the AI's colour when the FEN is a queen-odds start, None otherwise
+    def aiWhiteOf(fen: String): Option[Boolean] =
+      if board(fen) == board(aiWhiteFen) then true.some
+      else if board(fen) == board(aiBlackFen) then false.some
+      else none
+    val level = 125 // expert strength, normal thinking (chessmenAi.level(5, 2))
+    val clocks = Vector((2, 1), (5, 3), (10, 5))
 
   /* the store logs what it kept and any failure (lila.log is not available in core) */
   private def save(p: Persona)(using Executor): Funit =

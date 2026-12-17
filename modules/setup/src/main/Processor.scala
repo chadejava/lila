@@ -19,6 +19,31 @@ final private[setup] class Processor(
     _ = onStart.exec(pov.gameId)
   yield pov
 
+  /* chessmen: TASK #027 queen odds (lila-fork/docs/QUEEN_ODDS.md): an AI game from the queen-odds position against
+   * the AI Player. Its persona (strategy queenOdds@1, start position) is stored before the game starts, so the AI's
+   * first move already plays the strategy. Casual: AI games are never rated. */
+  def queenOdds(config: AiConfig)(using me: Option[Me]): Fu[Pov] =
+    import lila.core.chessmenAi as cai
+    for
+      me <- me.map(_.value).traverse(userApi.withPerf(_, config.perfType))
+      pov <- config.pov(me)
+      _ <- gameRepo.insertDenormalized(pov.game)
+      aiWhite = pov.color.black
+      _ <- cai.newPersona(
+        pov.gameId.value,
+        config.level,
+        aiWhite = aiWhite,
+        origin = "new-game",
+        from = none,
+        startPly = pov.game.ply.value,
+        opponentBand = none,
+        clock = pov.game.clock.map(_.config),
+        strategy = cai.queenOdds.strategy,
+        startFen = config.fen.map(_.value)
+      )
+      _ = onStart.exec(pov.gameId)
+    yield pov
+
   def apiAi(config: ApiAiConfig)(using me: Me): Fu[Pov] = for
     me <- userApi.withPerf(me, config.perfType)
     pov <- config.pov(me.some)

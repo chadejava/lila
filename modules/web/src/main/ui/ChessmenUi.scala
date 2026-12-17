@@ -577,6 +577,38 @@ object ChessmenUi:
           )
         )
 
+  /* ---------- Queen odds (/queen-odds, TASK #027, dev only): a real lila game against the AI Player ----------
+   * lila-fork/docs/QUEEN_ODDS.md. The form posts to /queen-odds; the game page is lila's normal round page. */
+  def queenOddsPage(busy: Boolean)(using Translate) =
+    def choice(group: String, v: String, label: String, checked: Boolean) =
+      st.label(cls := "cm-qo__choice")(
+        input(tpe := "radio", name := group, value := v, checked.option(st.checked)),
+        span(label)
+      )
+    Page(t("qo.title")):
+      main(cls := "page-small box box-pad cm-qo-page")(
+        p(cls := "cm-eyebrow")(t("qo.menu")),
+        h1(cls := "box__top")(t("qo.title")),
+        p(cls := "cm-qo__intro")(strong(t("qo.intro"))),
+        p(t("qo.detail")),
+        busy.option(p(cls := "cm-qo__busy", role := "alert")(t("qo.busy"))),
+        form(cls := "cm-qo__form", action := "/queen-odds", method := "post")(
+          st.fieldset(
+            st.legend(t("qo.color")),
+            choice("color", "white", t("qo.color.white"), checked = true),
+            choice("color", "random", t("qo.color.random"), checked = false),
+            choice("color", "black", t("qo.color.black"), checked = false)
+          ),
+          st.fieldset(
+            st.legend(t("qo.time")),
+            lila.core.chessmenAi.queenOdds.clocks.map: (m, i) =>
+              choice("tc", s"$m+$i", s"$m+$i", checked = m == 5)
+          ),
+          button(cls := "button button-fat", tpe := "submit")(t("qo.play"))
+        ),
+        p(cls := "cm-qo__dev")(em(t("qo.dev")))
+      )
+
   /* ---------- Lesson page (/lesson/:key): a lesson's chapters, played against the lesson player in tbase ----------
    * docs/LESSON_PLAYER.md. The board is driven by ui/bits/src/bits.chessmenLesson.ts; moves go to lila
    * (/lesson/move), which forwards them to tbase. Only "play" chapters are played here so far. */

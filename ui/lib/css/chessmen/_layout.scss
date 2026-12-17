@@ -1806,3 +1806,45 @@ main.page-menu .page-menu__content h2 {
     transform: scale(1);
   }
 }
+
+/* chessmen: queen odds page (/queen-odds, TASK #027, dev only) */
+.cm-qo-page {
+  .cm-qo__intro {
+    font-size: 1.2em;
+  }
+  .cm-qo__form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2em;
+    margin: 1.5em 0;
+    fieldset {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5em 1.5em;
+      border: $border;
+      border-radius: 6px;
+      padding: 0.8em 1em;
+    }
+    legend {
+      font-weight: bold;
+      padding: 0 0.4em;
+    }
+    .button {
+      align-self: flex-start;
+    }
+  }
+  .cm-qo__choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    cursor: pointer;
+    font-size: 1.1em;
+  }
+  .cm-qo__busy {
+    color: $c-bad;
+  }
+  .cm-qo__dev {
+    color: $c-font-dim;
+    font-size: 0.9em;
+  }
+}

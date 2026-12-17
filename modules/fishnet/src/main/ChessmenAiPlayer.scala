@@ -136,9 +136,11 @@ final class ChessmenAiPlayer(
       moves <- uciMemo.get(game)
       sign <- uciMemo.sign(game)
       std = ChessmenAiPlayer.standardCastling(moves, game.sans)
-      found <- pool.search(ChessmenAiPlayer.position(game, moves), multiPv, movetime)
+      // chessmen: TASK #027: a game from a known start position (queen odds) is searched with its whole history
+      startFen = ctx.persona.startFen.filter(_ => game.fromPosition)
+      found <- pool.search(ChessmenAiPlayer.position(game, moves, startFen), multiPv, movetime)
       ciStart = nowMillis
-      fromStart = game.variant.standard && !game.fromPosition && moves.size == game.sans.size
+      fromStart = (game.variant.standard && !game.fromPosition || startFen.isDefined) && moves.size == game.sans.size
       answer <- choose(game, level, speed, found, ChessmenAiPlayer.Context(std.lastOption, game.sans, previous), ctx, std, fromStart)
     yield (sign, found, answer, nowMillis - ciStart, ctx, previous))
       .flatMap: (sign, found, answer, ciMs, ctx, previous) =>
@@ -465,7 +467,10 @@ final class ChessmenAiPlayer(
             "weight" -> (c \ "p").asOpt[Double],
             "group" -> (c \ "group").asOpt[Int],
             "excludedBy" -> (c \ "excludedBy").asOpt[String].filter(_.nonEmpty),
-            "expectedReply" -> sf.flatMap(_.reply)
+            "expectedReply" -> sf.flatMap(_.reply),
+            // TASK #027: the strategy's opening features and weight factor (queen odds), absent for standard play
+            "features" -> (c \ "f").asOpt[String].filter(_.nonEmpty),
+            "strategyFactor" -> (c \ "sf").asOpt[Double]
           )
         val chosen = (d \ "candidates").asOpt[List[JsObject]].getOrElse(Nil).find(c => (c \ "move").asOpt[String].contains(answer.move))
         val p = ctx.persona
@@ -554,7 +559,9 @@ final class ChessmenAiPlayer(
               "ciMs" -> ciMs
             )),
             "attempts" -> BSONDocument("retries" -> (attempt - 1), "endpoint" -> answer.endpoint),
-            "persona" -> ChessmenAiPlayer.moveDoc(ctx, previous, answer.ciSent, (d \ "ci").asOpt[JsObject], answer.fallbacks, eval, game.ply.value)
+            "persona" -> ChessmenAiPlayer.moveDoc(ctx, previous, answer.ciSent, (d \ "ci").asOpt[JsObject], answer.fallbacks, eval, game.ply.value),
+            // TASK #027: the strategy's plan as tbase made it (queen odds: mode, source, book, transition, material)
+            "plan" -> (d \ "ci" \ "plan").asOpt[JsObject].map(ChessmenCiLog.bson)
           )
         )
         if ciLog.needsConfig(configVersion) then
@@ -679,12 +686,17 @@ object ChessmenAiPlayer:
    * standard way (king to the g- or c-file), so Stockfish keeps the game's history for repetitions. When the
    * move list does not cover the game (lila's memo keeps 300 plies at most, or a game from a position), the
    * current FEN instead. */
-  def position(game: Game, moves: Seq[String]): String =
+  def position(game: Game, moves: Seq[String], startFen: Option[String] = None): String =
     val sans = game.sans
     if game.variant.standard && !game.fromPosition && moves.size == sans.size then
       val std = standardCastling(moves, sans)
       if std.isEmpty then "startpos" else std.mkString("startpos moves ", " ", "")
-    else s"fen ${chess.format.Fen.write(game.chess).value}"
+    else
+      startFen.filter(_ => moves.size == sans.size) match
+        case Some(f) =>
+          val std = standardCastling(moves, sans)
+          if std.isEmpty then s"fen $f" else std.mkString(s"fen $f moves ", " ", "")
+        case None => s"fen ${chess.format.Fen.write(game.chess).value}"
 
   /* castles (known from the SAN) written king to the g- or c-file; every other move as it is */
   def standardCastling(moves: Seq[String], sans: Seq[chess.format.pgn.SanStr]): Seq[String] =

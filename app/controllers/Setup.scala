@@ -34,6 +34,45 @@ final class Setup(
             }
         )
 
+  /* chessmen: queen odds against the AI Player (TASK #027, dev only): the player's colour (white, random, black) and
+   * one of the clocks 2+1, 5+3, 10+5. The computer always starts without its queen. */
+  def queenOdds = OpenBody:
+    if !lila.web.Chessmen.queenOdds then Redirect("/")
+    else
+      limit.setupPost.use(rateLimited):
+        bindForm(queenOddsForm)(
+          _ => Redirect("/queen-odds"),
+          (colorField, tcField) => queenOddsStart(colorField, tcField)
+        )
+
+  private val queenOddsForm = play.api.data.Form(
+    play.api.data.Forms.tuple("color" -> play.api.data.Forms.text, "tc" -> play.api.data.Forms.text)
+  )
+
+  private def queenOddsStart(colorField: String, tcField: String)(using ctx: BodyContext[?]): Fu[Result] =
+    import lila.core.chessmenAi as cai
+    val clock = cai.queenOdds.clocks.find((t, i) => tcField.trim == s"$t+$i")
+    val playerWhite = colorField.trim match
+      case "white" => true.some
+      case "black" => false.some
+      case "random" => scala.util.Random.nextBoolean().some
+      case _ => none
+    (clock, playerWhite) match
+      case (Some((time, inc)), Some(white)) if cai.canStartGame =>
+        val config = lila.setup.AiConfig(
+          variant = chess.variant.FromPosition,
+          timeMode = lila.setup.TimeMode.RealTime,
+          time = time.toDouble,
+          increment = chess.Clock.IncrementSeconds(inc),
+          days = scalalib.model.Days(2),
+          level = cai.queenOdds.level,
+          color = if white then lila.lobby.TriColor.White else lila.lobby.TriColor.Black,
+          fen = Fen.Full(cai.queenOdds.fenFor(aiWhite = !white)).some
+        )
+        processor.queenOdds(config).flatMap(redirectPov)
+      case (Some(_), Some(_)) => Redirect("/queen-odds?busy=1")
+      case _ => Redirect("/queen-odds")
+
   def friend(userId: Option[UserStr]) =
     OpenBody: ctx ?=>
       limit.setupPost.use(rateLimited):

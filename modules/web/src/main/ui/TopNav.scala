@@ -37,7 +37,9 @@ final class TopNav(helpers: Helpers):
           // compact wording in the menu: "Play with AI" (docs/UX_TERMINOLOGY.md)
           if Chessmen.aiPlay then a(href := "/ai")("Play with AI")
           else if Chessmen.aiOpponent then a(href := s"$home?any#ai")("Play with AI")
-          else soon("Play with AI")
+          else soon("Play with AI"),
+          // TASK #027: queen odds against the AI Player, development only (Chessmen.queenOdds is never on in prod)
+          Chessmen.queenOdds.option(a(href := "/queen-odds")("Queen Odds"))
         )
       ),
       st.section(

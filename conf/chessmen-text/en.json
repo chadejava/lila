@@ -311,5 +311,17 @@
   "mygames.end.insufficient": "Insufficient material",
   "play.surprise.name": "Surprise me",
   "play.surprise.desc": "A position chosen for you, revealed when the game starts",
-  "play.surprise.label": "Surprise position"
+  "play.surprise.label": "Surprise position",
+  "qo.menu": "Queen Odds",
+  "qo.title": "Can you beat the computer?",
+  "qo.intro": "You're starting with an extra queen. Can you make it count?",
+  "qo.detail": "The computer always starts without its queen. It is a normal game with clocks, moves, rematch and analysis afterwards, and it never changes your playing strength.",
+  "qo.color": "Your colour",
+  "qo.color.white": "White",
+  "qo.color.random": "Random",
+  "qo.color.black": "Black",
+  "qo.time": "Time",
+  "qo.play": "Play Queen Odds",
+  "qo.busy": "The computer is busy right now. Please try again in a moment.",
+  "qo.dev": "Development preview: only on the development site."
 }

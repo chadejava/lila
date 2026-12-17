@@ -656,6 +656,13 @@ def health() -> str:
 # ---------------------------------------------------------------------------------------------------------------
 
 CI_CONVENTIONS = {
+    "queenOdds": "TASK #027: games with persona strategy queenOdds@1 (CI-QO). decision.plan (per move) holds tbase's plan: "
+                 "mode opening/full, source Book / OpeningHeuristic / Stockfish, strategy.book (status unavailable = "
+                 "played without the opening book, miss = no entry, hit, rejected; the book's moves with their evidence n, "
+                 "opponents, share, accepted and reason), strategy.transition (reason move-limit or recovered, at which AI "
+                 "move and ply), strategy.recovery, strategy.material {ai, opponent, balance} in pawns from the AI's side, "
+                 "evalCp and improvementCp from the AI's side. Candidate features: develop, castle, king, center, check, "
+                 "threat, trade, loose, kingPawn; strategyFactor = the weight multiplier they gave.",
     "evaluation": "centipawns (cp) from the AI's side, the side to move when it decided: + = good for the AI. "
                   "mate n: n > 0 the AI mates in n moves, n < 0 the AI is mated in n moves (Stockfish UCI scores).",
     "lossCp": "how much worse than Stockfish's best candidate, in cp, from the AI's side; capped at the settings' lossCapCp. "
@@ -915,6 +922,70 @@ def get_ci_move(game_id: str, ply: int) -> str:
                       "reason": "not the AI's move at this ply" if not ai_turn or ply >= g.get("t", 0)
                       else "no decision record for this move (logging off, before logging started, or expired)"})
     return _json({"gameId": gid, "recorded": True, "decision": _move_doc(d), "conventions": CI_CONVENTIONS})
+
+
+def _qo_summary(gid: str) -> dict:
+    """TASK #027: one queen-odds game's book use and transition, from its decision records (never reconstructed)"""
+    sources: dict = {}
+    book: dict = {}
+    transition = None
+    logged = 0
+    for d in DB.chessmen_ci_move.find({"_id": {"$gte": f"{gid}:", "$lt": f"{gid};"}},
+                                      {"ply": 1, "plan": 1}).sort("_id", 1):
+        logged += 1
+        plan = d.get("plan") or {}
+        src = plan.get("source") or "none-recorded"
+        sources[src] = sources.get(src, 0) + 1
+        st = (plan.get("strategy") or {})
+        b = (st.get("book") or {}).get("status")
+        if b:
+            book[b] = book.get(b, 0) + 1
+        t = st.get("transition")
+        if transition is None and isinstance(t, dict) and t.get("reason"):
+            transition = {"reason": t.get("reason"), "atAiMove": t.get("atAiMove"), "atPly": t.get("atPly"),
+                          "firstFullPly": d.get("ply")}
+    return {"loggedDecisions": logged, "sources": sources, "bookStatus": book,
+            "playedWithoutBook": bool(book) and set(book) == {"unavailable"},
+            "transition": transition}
+
+
+@tool()
+def get_queen_odds_games(limit: int = 20, days: int = 30) -> str:
+    """JSON: recent finished Queen Odds games (TASK #027, the computer starts without its queen; persona strategy
+    queenOdds@1), newest first, at most `limit` (max 50) from the last `days`. Each: game id and URL, AI colour,
+    time control, result, termination, plies, rematch link, how many AI decisions were recorded and missing, the
+    decision sources (Book / OpeningHeuristic / Stockfish), book hits and misses (status unavailable = played without
+    the opening book), and when and why it switched to full strength. Use get_game for the PGN with clocks and
+    get_ci_decisions for every move. Never identities."""
+    limit = max(1, min(limit, 50))
+    since = _since(max(1, min(days, 365)))
+    out = []
+    for rec in DB.chessmen_ci_persona.find({"strategy": {"$regex": "^queenOdds@"}, "at": {"$gte": since}}).sort("at", -1).limit(limit * 3):
+        gid = rec["_id"]
+        g = DB.game5.find_one({"_id": gid}, {"p0": 1, "p1": 1, "c": 1, "s": 1, "w": 1, "t": 1, "ca": 1, "ua": 1})
+        if not g or g.get("s", 0) < 25:
+            continue  # running games are never described
+        tc, speed = _clock(g)
+        w = g.get("w")
+        cg = DB.chessmen_ci_game.find_one({"_id": gid})
+        expected = _ai_plies(g, cg)
+        summary = _qo_summary(gid)
+        logged = set(_logged_plies(gid))
+        out.append({
+            "gameId": gid, "url": f"https://{HOST}/{gid}", "createdAt": g["ca"],
+            "aiColor": rec.get("aiColor"), "strategy": rec.get("strategy"), "strength": _level_names(rec.get("level", 0)),
+            "timeControl": tc, "speed": speed, "plies": g.get("t", 0),
+            "result": "aborted" if g.get("s") == 25 else ("draw" if w is None else ("white" if w else "black")),
+            "humanResult": None if g.get("s") == 25 or w is None else
+            ("computer won" if (w and rec.get("aiColor") == "white") or (w is False and rec.get("aiColor") == "black") else "human won"),
+            "termination": _status(g), "origin": rec.get("origin"),
+            "rematchOf": rec.get("from") if rec.get("origin") == "rematch" else None,
+            "aiMoves": len(expected), "missingPlies": [p for p in expected if p not in logged][:100],
+            **summary,
+        })
+        if len(out) >= limit:
+            break
+    return _json({"count": len(out), "games": out, "conventions": {"queenOdds": CI_CONVENTIONS["queenOdds"]}})
 
 
 def _allowed_numbers() -> set[str]:

@@ -116,9 +116,19 @@ final private class Rematcher(
       case Some(Rematches.NextGame.Accepted(id)) => gameRepo.game(id).mapz(redirectEvents)
       case Some(Rematches.NextGame.Offered(_, id)) => createGame(id.some)
 
+  // chessmen: TASK #027: in a queen-odds rematch the AI changes colour, so it starts without the other queen
+  private def queenOddsFen(game: Game): Option[Fen.Full] =
+    game.players
+      .find(p => lila.core.chessmenAi.isCi(p.aiLevel))
+      .filter(_ => game.variant.fromPosition)
+      .map(ai => Fen.Full(lila.core.chessmenAi.queenOdds.fenFor(aiWhite = !ai.color.white)))
+
   private def returnGame(pov: Pov, withId: Option[GameId]): Fu[Game] =
     for
-      initialFen <- gameRepo.initialFen(pov.game)
+      storedFen <- gameRepo.initialFen(pov.game)
+      initialFen = storedFen.filter(f => lila.core.chessmenAi.queenOdds.aiWhiteOf(f.value).isDefined) match
+        case Some(_) => queenOddsFen(pov.game).orElse(storedFen)
+        case None => storedFen
       newGame = Rematcher.returnChessGame(
         pov.game.variant,
         pov.game.clock,
