@@ -128,7 +128,7 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
           .add("collection" -> p.collectionLabel.filter(_ => p.isPuzzle))
     Json.obj("position" -> lila.web.ChessmenGuest.publicJs(js), "text" -> text)
 
-  def practiceMove = OpenBodyOf(parse.tolerantText):
+  def practiceMove = OpenBodyOf(parse.tolerantText): ctx ?=>
     val body = ctx.body.body
     if body.length > 8000 then BadRequest(jsonError("Too many moves."))
     else
@@ -159,7 +159,7 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
 
   /* chessmen: "Remember my progress on this device" (TASK #026 phase 2B): yes = the guest cookie and profile live
    * 90 days after the last visit, no = this browser session only (and the question is not asked again). */
-  def guestRemember = OpenBodyOf(parse.tolerantText):
+  def guestRemember = OpenBodyOf(parse.tolerantText): ctx ?=>
     val yes = ctx.body.body.trim == "yes"
     if ctx.isAuth then NoContent
     else
