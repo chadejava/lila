@@ -1224,6 +1224,130 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
     })
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# Event analytics (TASK #033 phase 1, lila-fork/docs/reports/TASK_033_EVENT_ANALYTICS_INVESTIGATION.md): community
+# events such as PULUNG. Administrative: these tools name participants by ChessmenNumber, so they answer only when
+# the MCP has its sign-in (OAuth: administrators only), or on a local copy started with CM_EVENT_TOOLS_LOCAL=1.
+# Read-only; the rules are in chessmen_mcp_events.py; event definitions in CM_EVENTS_DIR (events/*.json).
+# ---------------------------------------------------------------------------------------------------------------
+
+import chessmen_mcp_events as cm_events  # noqa: E402
+
+
+def _event_guard() -> str | None:
+    if PUBLIC_URL or os.environ.get("CM_EVENT_TOOLS_LOCAL") == "1":
+        return None
+    return _json({"error": "Event tools need the MCP sign-in (administrators only); this copy has none."})
+
+
+def _event_def(start_utc: str, end_utc: str, event_id: str):
+    d, err = cm_events.definition(start_utc, end_utc, event_id.strip().lower())
+    return d, (_json({"error": err}) if err else None)
+
+
+def _page(items: list, cursor: int, limit: int, cap: int) -> dict:
+    cursor = max(0, cursor)
+    limit = max(1, min(limit, cap))
+    page = items[cursor:cursor + limit]
+    nxt = cursor + len(page)
+    return {"total": len(items), "cursor": cursor, "returned": len(page),
+            "nextCursor": nxt if nxt < len(items) else None, "items": page}
+
+
+@tool()
+def event_list() -> str:
+    """JSON: the saved event definitions (id, name, window). Administrative (event tools)."""
+    return _event_guard() or _json({"events": cm_events.list_events(), "folder": os.path.basename(cm_events.EVENTS_DIR)})
+
+
+@tool()
+def event_overview(start_utc: str = "", end_utc: str = "", event_id: str = "") -> str:
+    """JSON: event summary for a saved event (event_id) or an ad hoc UTC window (start inclusive, end exclusive, ISO
+    8601): games started / completed / aborted / abandoned / not started / unfinished / active now, by game type,
+    human vs human, guest games; registered and eligible participants; tickets by game type and speed; exclusions;
+    by time control; canDrawNow (window over and no registered game still being played). Games, accounts and tickets
+    are separate units. Administrative."""
+    guard = _event_guard()
+    if guard:
+        return guard
+    d, err = _event_def(start_utc, end_utc, event_id)
+    return err or _json(cm_events.overview(DB, d))
+
+
+@tool()
+def event_participants(start_utc: str = "", end_utc: str = "", event_id: str = "", cursor: int = 0,
+                       limit: int = 200) -> str:
+    """JSON: one record per registered participant (ChessmenNumber, the number in the ChessmenNumber SQL table):
+    first and last game, games started / completed / abandoned, eligible games, games vs human and vs AI Player,
+    wins / draws / losses, tickets, eligibility and exclusion reason. Sorted by number; paged (cursor, limit <= 500,
+    nextCursor null = complete). Administrative: never shown to players."""
+    guard = _event_guard()
+    if guard:
+        return guard
+    d, err = _event_def(start_utc, end_utc, event_id)
+    if err:
+        return err
+    return _json({"definition": cm_events.public_definition(d), **_page(cm_events.participants(DB, d), cursor, limit, 500)})
+
+
+@tool()
+def event_entries(start_utc: str = "", end_utc: str = "", event_id: str = "", cursor: int = 0, limit: int = 500,
+                  format: str = "json") -> str:
+    """The game-level ticket dataset: one row per (game, registered participant); eligible = yes is one ticket.
+    Columns: game_id, original_game_id, created_utc, finished_utc, chessmen_number, color, opponent (ai / member /
+    guest), game_type, source, time_control, speed, moves, termination, result, eligible, exclusion_reason. Sorted by
+    creation time, game id, colour: deterministic. format=json: paged (cursor, limit <= 1000, nextCursor null =
+    complete). format=csv: the whole file at once (up to 20000 rows) with its SHA-256 and row counts, for an
+    independent drawing. No winners are selected here. Administrative."""
+    guard = _event_guard()
+    if guard:
+        return guard
+    d, err = _event_def(start_utc, end_utc, event_id)
+    if err:
+        return err
+    data = cm_events.collect(DB, d)
+    rows = data["rows"]
+    pending = sum(1 for g in data["games"] if g["blocks_drawing"])
+    if format.strip().lower() == "csv":
+        if len(rows) > 20000:
+            return _json({"error": f"{len(rows)} rows: use format=json with paging."})
+        text = cm_events.csv_text(rows)
+        import hashlib
+        return _json({"definition": cm_events.public_definition(d), "format": "csv", "rows": len(rows),
+                      "eligibleRows": sum(1 for r in rows if r["eligible"] == "yes"),
+                      "gamesStillBeingPlayed": pending,
+                      "final": pending == 0 and dt.datetime.now(dt.timezone.utc) >= d["_end"],
+                      "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(), "csv": text})
+    return _json({"definition": cm_events.public_definition(d), "gamesStillBeingPlayed": pending,
+                  "final": pending == 0 and dt.datetime.now(dt.timezone.utc) >= d["_end"],
+                  **_page(rows, cursor, limit, 1000)})
+
+
+@tool()
+def event_pending_games(start_utc: str = "", end_utc: str = "", event_id: str = "") -> str:
+    """JSON: games created in the window that have not ended: game id, start, last move, status, minutes since the
+    last move, game type, registered players, still potentially eligible, blocks_drawing (a registered player's game
+    really being played: the drawing waits for it). A game where the person never moved (fewer than 2 half-moves, no
+    move for notStartedMinutes) is not_started: no ticket, does not block. Administrative."""
+    guard = _event_guard()
+    if guard:
+        return guard
+    d, err = _event_def(start_utc, end_utc, event_id)
+    if err:
+        return err
+    now = dt.datetime.now(dt.timezone.utc)
+    games = [g for g in cm_events.collect(DB, d)["games"] if g["open"]]
+    items = [{"game_id": g["game_id"], "created_utc": g["created_utc"], "last_move_utc": g["last_move_utc"],
+              "status": g["termination"], "game_type": g["game_type"], "time_control": g["time_control"],
+              "registered_players": g["members"],
+              "minutes_since_last_move": round((now - dt.datetime.fromisoformat(g["last_move_utc"].replace("Z", "+00:00"))).total_seconds() / 60),
+              "potentially_eligible": g["members"] > 0 and not g["not_started"],
+              "blocks_drawing": g["blocks_drawing"]} for g in games]
+    return _json({"definition": cm_events.public_definition(d), "pending": len(items),
+                  "blockingDrawing": sum(1 for i in items if i["blocks_drawing"]),
+                  "windowOver": now >= d["_end"], "games": items})
+
+
 if __name__ == "__main__":
     import logging
 

@@ -45,6 +45,15 @@ Files: `chessmen_mcp.py`, `requirements.txt` (mcp 2.x, pymongo), `chessmen-mcp.s
   `kill $(cat ~/lila-fork/logs/mcp.pid); ~/lila-fork/mcp/start-mcp.sh`. nginx: the block in
   `~/lila-fork/deploy/dev.chess.men.conf`, installed with `sudo ~/lila-fork/deploy/install-nginx-dev.sh`.
 
+## Event tools (TASK #033 phase 1)
+
+`event_list`, `event_overview`, `event_participants`, `event_entries`, `event_pending_games`: administrative, read-only
+event data for community events (PULUNG). They name participants by ChessmenNumber (= lila user id), so they answer
+only with the OAuth sign-in on (administrators only) or on a local copy with `CM_EVENT_TOOLS_LOCAL=1`. Rules in
+`chessmen_mcp_events.py`; event definitions in `events/*.json` next to the MCP (or `CM_EVENTS_DIR`).
+Deploy: copy `chessmen_mcp.py`, `chessmen_mcp_events.py` and the `events/` folder (INDRA: `/srv/chessmen/mcp/`,
+owner chessmen; Bima: `~/lila-fork/mcp/`), then restart the MCP as above.
+
 ## Clients
 
 - Claude Code on YUDIS: `chessmen-dev` and `chessmen-prod` in `lila-fork/.mcp.json` (type http).
