@@ -78,7 +78,8 @@ object ChessmenCiPersona:
       "start" -> bdoc("fen" -> p.startFen, "handicap" -> BSONNull),
       "timeControl" -> p.timeControl,
       "speed" -> p.speed,
-      "rematchDepth" -> p.rematchDepth
+      "rematchDepth" -> p.rematchDepth,
+      "event" -> p.event // TASK #035
     )
 
   def read(d: Bdoc): Option[Persona] =
@@ -105,5 +106,6 @@ object ChessmenCiPersona:
       startFen = d.child("start").flatMap(_.string("fen")),
       timeControl = d.string("timeControl"),
       speed = d.string("speed") | "rapid",
-      rematchDepth = d.int("rematchDepth") | 0
+      rematchDepth = d.int("rematchDepth") | 0,
+      event = d.string("event")
     )

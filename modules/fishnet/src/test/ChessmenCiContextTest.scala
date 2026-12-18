@@ -65,7 +65,9 @@ final class ChessmenCiContextTest extends munit.FunSuite:
     cai.setPersonaStore(store)
     cai.setPersonaSettings(on)
     cai.setCapabilities(caps)
-  override def afterAll(): Unit = cai.setPersonaSettings(PersonaSettings())
+  override def afterAll(): Unit =
+    cai.setPersonaSettings(PersonaSettings())
+    cai.setEvent(None)
 
   // ---------------------------------------------------------------- creation
   test("new game: baseline persona, settings version pinned, first AI ply by colour, band 1-5 only"):
@@ -294,3 +296,39 @@ final class ChessmenCiContextTest extends munit.FunSuite:
     assertEquals(d.child("context").flatMap(_.int("evalHistory")), Some(2))
     assertEquals(d.child("context").flatMap(_.int("recentLosses")), Some(1))
     assertEquals(d.child("context").flatMap(_.string("recovery")), Some("fresh"))
+
+  // ---------------------------------------------------------------- TASK #035 event strength
+  private def eventOn(fromMin: Long, toMin: Long) =
+    val now = java.time.Instant.now
+    cai.setEvent(Some(cai.Event("pulung-", now.plusSeconds(fromMin * 60), now.plusSeconds(toMin * 60))))
+
+  test("event: a member's new game and its rematch play the event profile, pinned in the persona"):
+    eventOn(-10, 60)
+    await(cai.newPersona("EVGAME01", 125, aiWhite = false, "new-game", None, 0, Some(3), Some(clock)))
+    val p = store.m("EVGAME01")
+    assertEquals(p.event, Some("pulung-"))
+    assertEquals(p.difficulty, "pulung-expert")
+    await(cai.rematchPersona("EVGAME01", "EVGAME02", 125, aiWhite = true, 0, Some(clock)))
+    assertEquals(store.m("EVGAME02").event, Some("pulung-"))
+    // read back from the stored record: the event stays with the game
+    assertEquals(ChessmenCiPersona.read(ChessmenCiPersona.write(p)).flatMap(_.event), Some("pulung-"))
+    cai.setEvent(None)
+
+  test("event: never guests, substitutions, queen odds or games outside the window"):
+    eventOn(-10, 60)
+    await(cai.newPersona("EVGUEST1", 122, aiWhite = false, "new-game", None, 0, None, Some(clock)))
+    await(cai.newPersona("EVSUBST1", 123, aiWhite = false, "substitution", Some("ORIG0001"), 10, Some(3), Some(clock)))
+    await(cai.newPersona("EVQUEEN1", 125, aiWhite = false, "new-game", None, 0, Some(3), Some(clock), strategy = "queenOdds@1"))
+    await(cai.rematchPersona("EVSUBST1", "EVSUBST2", 123, aiWhite = true, 0, Some(clock)))
+    assertEquals(List("EVGUEST1", "EVSUBST1", "EVQUEEN1", "EVSUBST2").map(store.m(_).event), List(None, None, None, None))
+    assertEquals(store.m("EVGUEST1").difficulty, "casual")
+    eventOn(10, 60) // not started yet
+    await(cai.newPersona("EVEARLY1", 125, aiWhite = false, "new-game", None, 0, Some(3), Some(clock)))
+    eventOn(-60, -1) // over
+    await(cai.newPersona("EVLATE01", 125, aiWhite = false, "new-game", None, 0, Some(3), Some(clock)))
+    assertEquals(List("EVEARLY1", "EVLATE01").map(store.m(_).event), List(None, None))
+    // a game created during the event keeps it after the event ends
+    eventOn(-10, 60)
+    await(cai.newPersona("EVKEEP01", 125, aiWhite = false, "new-game", None, 0, Some(3), Some(clock)))
+    cai.setEvent(None)
+    assertEquals(store.m("EVKEEP01").difficulty, "pulung-expert")

@@ -219,6 +219,7 @@ final class ChessmenAiPlayer(
     )
     val lilaFallback = decision.left.toOption.filter(_ != "persona-off").toList
     lilaFallback.foreach(r => fallbackLog(game, gctx, r))
+    val eventDifficulty = gctx.persona.event.map(_ + chessmenAi.profileOf(level))
     session(game.id).flatMap: (sid, token) =>
       val color = game.turnColor
       val clock = game.clock.map: c =>
@@ -234,7 +235,8 @@ final class ChessmenAiPlayer(
         "gameId" -> game.id.value,
         "fen" -> chess.format.Fen.write(game.chess).value,
         "ply" -> game.ply.value,
-        "difficulty" -> chessmenAi.profileOf(level),
+        // chessmen: TASK #035, during an event a member's game plays the event's hidden profile (pinned in the persona)
+        "difficulty" -> eventDifficulty.getOrElse(chessmenAi.profileOf(level)),
         "mode" -> "practice",
         "engine" -> Json.obj(
           "name" -> "Stockfish",
@@ -263,14 +265,20 @@ final class ChessmenAiPlayer(
                 )
               )
             else Json.obj())
-      def send(withCi: Boolean, fallbacks: List[String]): Fu[Answer] =
-        postAt("action=select", ciBlock.filter(_ => withCi).fold(body)(b => body ++ Json.obj("ci" -> b))).flatMap:
+      def send(withCi: Boolean, fallbacks: List[String], plain: Boolean = false): Fu[Answer] =
+        val asked = if plain then body ++ Json.obj("difficulty" -> chessmenAi.profileOf(level)) else body
+        postAt("action=select", ciBlock.filter(_ => withCi).fold(asked)(b => asked ++ Json.obj("ci" -> b))).flatMap:
+          case (400, js, _)
+              if !plain && eventDifficulty.isDefined && (js \ "code").asOpt[String].contains("difficulty") =>
+            // TASK #035: tbase does not know the event profile (removed or misspelled): this move at the normal strength
+            fallbackLog(game, gctx, "event-profile-missing", eventDifficulty)
+            send(withCi, fallbacks :+ "event-profile-missing", plain = true)
           case (status, js, _) if withCi && ChessmenCiContext.ciRefusal(status, js).isDefined =>
             // tbase refused the block itself: the same move again as a CI-1.3 request, and no block for the rest
             val code = ChessmenCiContext.ciRefusal(status, js) | "ci"
             gctx.ciRefused = code.some
             fallbackLog(game, gctx, s"ci-refused:$code", (js \ "error").asOpt[String])
-            send(withCi = false, fallbacks :+ s"ci-refused:$code")
+            send(withCi = false, fallbacks :+ s"ci-refused:$code", plain)
           case other => answer(other, withCi, fallbacks)
       def answer(res: (Int, JsValue, String), withCi: Boolean, fallbacks: List[String]): Fu[Answer] = res match
         case (200, js, endpoint) =>
@@ -622,7 +630,8 @@ object ChessmenAiPlayer:
       "origin" -> p.origin,
       "from" -> p.from,
       "firstAiPly" -> p.firstAiPly,
-      "rematchDepth" -> p.rematchDepth
+      "rematchDepth" -> p.rematchDepth,
+      "event" -> p.event // TASK #035
     )
 
   /* the persona part of one move in the decision log (chessmen_ci_move): what was asked, what tbase applied, why not */

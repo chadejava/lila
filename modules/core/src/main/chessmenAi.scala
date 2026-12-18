@@ -131,10 +131,13 @@ object chessmenAi:
       startFen: Option[String], // None = the standard start position
       timeControl: Option[String],
       speed: String,
-      rematchDepth: Int = 0 // 1 = first rematch, 2 = rematch of a rematch, ...
+      rematchDepth: Int = 0, // 1 = first rematch, 2 = rematch of a rematch, ...
+      event: Option[String] = None // TASK #035: the event profile prefix this game plays with (pinned), None = normal
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
+    // the difficulty sent to tbase: the event's hidden profile (e.g. pulung-expert) or the normal one
+    def difficulty: String = event.fold(profile)(_ + profile)
 
   object Persona:
     val baselinePlaying = "balanced@1"
@@ -179,6 +182,18 @@ object chessmenAi:
             x -= w
             x < 0
           }.fold(mix.last._1)(_._1)
+
+  /* TASK #035 (lila-fork/docs/reports/TASK_035_PULUNG2_EVENT_STRENGTH.md): a temporary event strength. Between `from`
+   * and `to` a new Quick Pairing game of a member against the AI Player, and a rematch of one, gets `prefix` in its
+   * persona (fixed for the whole game, whatever happens to the setting later): tbase then plays the hidden profile
+   * prefix + strength (pulung-expert ...), whose numbers live in tbase's settings. Guests, AI substitutions, queen
+   * odds and /ai never. Config chessmen.ai-fallback.event; off unless configured; needs persona records. */
+  case class Event(prefix: String, from: java.time.Instant, to: java.time.Instant):
+    def active(now: java.time.Instant): Boolean = !now.isBefore(from) && now.isBefore(to)
+  @volatile private var eventV: Option[Event] = None
+  def event: Option[Event] = eventV
+  def setEvent(e: Option[Event]): Unit = eventV = e
+  def eventNow: Option[String] = eventV.filter(_.active(java.time.Instant.now)).map(_.prefix)
 
   @volatile private var personaSettingsV = PersonaSettings()
   def personaSettings: PersonaSettings = personaSettingsV
@@ -232,7 +247,12 @@ object chessmenAi:
           opponentBand = opponentBand.filter(b => b >= 1 && b <= 5),
           startFen = startFen,
           timeControl = clock.map(_.show),
-          speed = clock.fold("rapid")(speedOf)
+          speed = clock.fold("rapid")(speedOf),
+          // TASK #035: only a member's new Quick Pairing game in standard play (never guests, substitutions, queen odds)
+          event = eventNow.filter(_ =>
+            origin == "new-game" && strategy == Persona.baselineStrategy && startFen.isEmpty &&
+              opponentBand.exists(b => b >= 1 && b <= 5)
+          )
         )
 
   /* A rematch keeps the previous AI: same strength and thinking personality (aiLevel, copied by the rematch as
@@ -274,7 +294,14 @@ object chessmenAi:
               ),
               timeControl = clock.map(_.show),
               speed = clock.fold("rapid")(speedOf),
-              rematchDepth = prev.fold(1)(_.rematchDepth + 1)
+              rematchDepth = prev.fold(1)(_.rematchDepth + 1),
+              // TASK #035: a rematch started during the event, of a member's standard game that was not a substitution
+              event = eventNow.filter(_ =>
+                prev.exists(p =>
+                  p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.origin != "substitution" &&
+                    p.opponentBand.isDefined
+                )
+              )
             )
 
   /* TASK #027 (lila-fork/docs/QUEEN_ODDS.md): queen odds against the AI Player on /queen-odds (dev only). The

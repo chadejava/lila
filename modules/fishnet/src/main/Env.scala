@@ -233,6 +233,19 @@ final class Env(
       )
     )
     if cai.personaSettings.enabled then cai.setPersonaStore(chessmenCiPersona)
+    // TASK #035: a temporary event strength (chessmen.ai-fallback.event { prefix, from, to }, ISO-8601 UTC); the
+    // window decides, so the event starts and ends without a restart. Off unless all three are valid.
+    val eventConf = aiConf.getOptional[Configuration]("event") | Configuration.empty
+    def instant(k: String) =
+      eventConf.getOptional[String](k).flatMap(v => scala.util.Try(java.time.Instant.parse(v.trim)).toOption)
+    cai.setEvent:
+      for
+        prefix <- eventConf.getOptional[String]("prefix").map(_.trim).filter("^[a-z][a-z0-9]{0,15}-$".r.matches)
+        from <- instant("from")
+        to <- instant("to")
+        if to.isAfter(from) && cai.personaSettings.enabled
+      yield cai.Event(prefix, from, to)
+    cai.event.foreach(e => lila.log("chessmenAi").info(s"AI event strength: $e"))
     chessmenAi.foreach(p => cai.setCapacity(() => p.capacity()))
     // AI Player substitution for abandoned Quick Pairing games (TASK #020 phase 1); off unless configured
     val subConf = appConfig.getOptional[Configuration]("chessmen.ai-substitution") | Configuration.empty
