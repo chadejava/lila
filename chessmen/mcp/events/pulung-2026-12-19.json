@@ -1,0 +1,38 @@
+{
+  "id": "pulung-2026-12-19",
+  "name": "PULUNG #2 (Liga Catur Indonesia)",
+  "start": "2026-12-19T14:15:00Z",
+  "end": "2026-12-19T17:00:00Z",
+  "rules": {
+    "gameTypes": [
+      "ai_fallback",
+      "ai_fallback_rematch",
+      "ai_substitution",
+      "queen_odds",
+      "human_quick_pairing",
+      "friend",
+      "human_lobby",
+      "human_other"
+    ],
+    "terminations": [
+      "mate",
+      "resign",
+      "stalemate",
+      "draw",
+      "outoftime",
+      "insufficient",
+      "variantend"
+    ],
+    "minPlies": 0,
+    "notStartedMinutes": 5,
+    "excludeAccounts": [
+      "1001002125",
+      "1001002427"
+    ]
+  },
+  "budget": {
+    "currency": "IDR",
+    "prizes": 10,
+    "perPrize": 5000
+  }
+}

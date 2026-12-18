@@ -311,7 +311,7 @@ final class ChessmenCiContextTest extends munit.FunSuite:
     await(cai.rematchPersona("EVGAME01", "EVGAME02", 125, aiWhite = true, 0, Some(clock)))
     assertEquals(store.m("EVGAME02").event, Some("pulung-"))
     // read back from the stored record: the event stays with the game
-    assertEquals(ChessmenCiPersona.read(ChessmenCiPersona.write(p)).flatMap(_.event), Some("pulung-"))
+    assertEquals(ChessmenCiPersona.read(ChessmenCiPersona.write(p) ++ BSONDocument("_id" -> p.gameId)).flatMap(_.event), Some("pulung-"))
     cai.setEvent(None)
 
   test("event: never guests, substitutions, queen odds or games outside the window"):
