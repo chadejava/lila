@@ -470,7 +470,7 @@ final class ChessmenAiPlayer(
       ctx: ChessmenCiContext.Game,
       previous: Option[Previous], // the memory the decision was made with (ctx already holds this move)
       eval: Option[Eval],
-      nodes: Option[Int] = None // CM-P021: the node limit of the search (master level)
+      nodes: Option[Int] // CM-P021: the node limit of the search (master level)
   ): Unit =
     if ciLog.enabled then
       try
