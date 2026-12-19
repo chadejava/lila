@@ -27,7 +27,8 @@ object ChessmenCiContext:
       category: String,
       expectedReply: Option[String],
       losses: List[Int] = Nil,
-      moves: List[String] = Nil
+      moves: List[String] = Nil,
+      mistakes: Int = 0 // CM-P021: the AI's deliberate mistakes in this game so far
   )
 
   /* how the context of a game was obtained */
@@ -111,7 +112,8 @@ object ChessmenCiContext:
           .take(6),
         moves = byPly.reverse
           .flatMap((_, d) => d.getAsOpt[BSONDocument]("move").flatMap(_.string("uci")))
-          .take(3)
+          .take(3),
+        mistakes = byPly.count((_, d) => d.getAsOpt[BSONDocument]("decision").flatMap(_.string("reason")).contains("mistake"))
       )
     Recovered(recovery, missing, previous, keepFirstAndLast(evals, maxEvals))
 

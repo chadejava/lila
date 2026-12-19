@@ -272,6 +272,24 @@ final class Env(
         minPlies = (reliefConf.getOptional[Int]("min-plies") | 4).atLeast(0)
       )
     if cai.relief.enabled then lila.log("chessmenAi").info(s"AI relief on: ${cai.relief}")
+    // CM-P021: the master level (chessmen.ai-fallback.master { enabled, from, testers, multipv, nodes {..}, search-ms {..},
+    // clock-divisor, min-search-ms }); off unless configured, needs persona records
+    val masterConf = aiConf.getOptional[Configuration]("master") | Configuration.empty
+    val masterDefaults = cai.Master()
+    cai.setMaster:
+      cai.Master(
+        enabled = cai.personaSettings.enabled && (masterConf.getOptional[Boolean]("enabled") | false),
+        from = (masterConf.getOptional[Int]("from") | masterDefaults.from).atLeast(0),
+        testers = (masterConf.getOptional[Seq[String]]("testers") | Nil).map(_.trim.toLowerCase).filter(_.nonEmpty).toSet,
+        multiPv = (masterConf.getOptional[Int]("multipv") | masterDefaults.multiPv).atLeast(1).atMost(10),
+        nodes = masterDefaults.nodes.map: (k, d) =>
+          k -> (masterConf.getOptional[Int](s"nodes.$k") | d).atLeast(10000).atMost(20000000),
+        searchMs = masterDefaults.searchMs.map: (k, d) =>
+          k -> (masterConf.getOptional[Int](s"search-ms.$k") | d).atLeast(50).atMost(10000),
+        clockDivisor = (masterConf.getOptional[Int]("clock-divisor") | masterDefaults.clockDivisor).atLeast(5),
+        minSearchMs = (masterConf.getOptional[Int]("min-search-ms") | masterDefaults.minSearchMs).atLeast(20)
+      )
+    if cai.master.enabled then lila.log("chessmenAi").info(s"AI master level on: ${cai.master}")
     chessmenAi.foreach(p => cai.setCapacity(() => p.capacity()))
     // AI Player substitution for abandoned Quick Pairing games (TASK #020 phase 1); off unless configured
     val subConf = appConfig.getOptional[Configuration]("chessmen.ai-substitution") | Configuration.empty

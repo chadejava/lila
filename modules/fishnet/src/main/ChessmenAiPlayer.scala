@@ -139,18 +139,22 @@ final class ChessmenAiPlayer(
       std = ChessmenAiPlayer.standardCastling(moves, game.sans)
       // chessmen: TASK #027: a game from a known start position (queen odds) is searched with its whole history
       startFen = ctx.persona.startFen.filter(_ => game.fromPosition)
-      found <- pool.search(ChessmenAiPlayer.position(game, moves, startFen), multiPv, movetime)
+      // chessmen: CM-P021, the master level searches deeper (a node limit, its own time and fewer lines)
+      asked = ChessmenAiPlayer.searchFor(ctx.persona, speed, clockBefore, multiPv, movetime)
+      found <- pool.search(ChessmenAiPlayer.position(game, moves, startFen), asked.multiPv, asked.movetimeMs, asked.nodes)
       ciStart = nowMillis
       fromStart = (game.variant.standard && !game.fromPosition || startFen.isDefined) && moves.size == game.sans.size
       answer <- choose(game, level, speed, found, ChessmenAiPlayer.Context(std.lastOption, game.sans, previous), ctx, std, fromStart)
-    yield (sign, found, answer, nowMillis - ciStart, ctx, previous))
-      .flatMap: (sign, found, answer, ciMs, ctx, previous) =>
+    yield (sign, found, answer, nowMillis - ciStart, ctx, previous, asked))
+      .flatMap: (sign, found, answer, ciMs, ctx, previous, asked) =>
         val waitMs = (answer.thinkingMs - (nowMillis - turnStart)).atLeast(0).atMost(120000)
         ctx.previous = Previous(
           answer.category,
           found.lines.find(_.uci == answer.move).flatMap(_.reply),
           (answer.countedLoss.toList ++ previous.fold(List.empty[Int])(_.losses)).take(6),
-          (answer.move :: previous.fold(List.empty[String])(_.moves)).take(3)
+          (answer.move :: previous.fold(List.empty[String])(_.moves)).take(3),
+          // CM-P021: the AI's deliberate mistakes in this game (a profile's maxMistakesPerGame)
+          previous.fold(0)(_.mistakes) + (if (answer.diag \ "reason").asOpt[String].contains("mistake") then 1 else 0)
         ).some
         val eval = ChessmenAiPlayer.evalOf(found, game.ply.value)
         eval.foreach(ctx.addEval(_, chessmenAi.personaSettings.maxEvalHistory))
@@ -166,7 +170,7 @@ final class ChessmenAiPlayer(
                 s"thinkMs=${answer.thinkingMs} queueMs=${found.queueMs} searchMs=${found.searchMs} ciMs=$ciMs " +
                 s"waitMs=$waitMs elapsedMs=${nowMillis - turnStart} retries=${attempt - 1}" + answer.defenseLog
             if diagnostics then log.info(line) else log.debug(line)
-            logDecision(game, level, found, answer, movetime, clockBefore, ciMs, waitMs, nowMillis - turnStart, attempt, ctx, previous, eval)
+            logDecision(game, level, found, answer, asked.movetimeMs, clockBefore, ciMs, waitMs, nowMillis - turnStart, attempt, ctx, previous, eval, asked.nodes)
       .recoverWith { case e: Exception =>
         val badInput = e.isInstanceOf[ChessmenEnginePool.BadInput]
         if !badInput then failedUntil = nowMillis + 60 * 1000
@@ -272,7 +276,10 @@ final class ChessmenAiPlayer(
                   // conversion.enabled on)
                   "relief" -> gctx.persona.relief.isDefined,
                   "recentMoves" -> ctx.previous.fold(List.empty[String])(_.moves)
-                )
+                ) ++ (if gctx.persona.difficulty == chessmenAi.Master.key then
+                        // chessmen: CM-P021, the master level's cap on deliberate mistakes per game
+                        Json.obj("mistakes" -> ctx.previous.fold(0)(_.mistakes))
+                      else Json.obj())
               )
             else Json.obj())
       def send(withCi: Boolean, fallbacks: List[String], plain: Boolean = false): Fu[Answer] =
@@ -462,7 +469,8 @@ final class ChessmenAiPlayer(
       attempt: Int,
       ctx: ChessmenCiContext.Game,
       previous: Option[Previous], // the memory the decision was made with (ctx already holds this move)
-      eval: Option[Eval]
+      eval: Option[Eval],
+      nodes: Option[Int] = None // CM-P021: the node limit of the search (master level)
   ): Unit =
     if ciLog.enabled then
       try
@@ -554,6 +562,7 @@ final class ChessmenAiPlayer(
             "engine" -> BSONDocument(
               "depth" -> found.depth,
               "movetimeMs" -> movetimeMs,
+              "nodesLimit" -> nodes, // CM-P021
               "searchMs" -> found.searchMs,
               "queueMs" -> found.queueMs,
               "lines" -> found.lines.size
@@ -626,6 +635,21 @@ final class ChessmenAiPlayer(
     if chessmenAi.personaSettings.enabled then refreshCapabilities()
 
 object ChessmenAiPlayer:
+
+  /* CM-P021: how one move is searched; the master level (persona difficulty member-master) has its own */
+  case class Search(multiPv: Int, movetimeMs: Int, nodes: Option[Int])
+  def searchFor(
+      persona: chessmenAi.Persona,
+      speed: String,
+      clockMs: Option[Int],
+      multiPv: Int,
+      movetimeMs: Int,
+      master: chessmenAi.Master = chessmenAi.master
+  ): Search =
+    if persona.difficulty != chessmenAi.Master.key then Search(multiPv, movetimeMs, None)
+    else
+      val (nodes, ms) = master.search(speed, clockMs)
+      Search(master.multiPv, ms, nodes.some)
 
   /* the AI's evaluation when it decides: Stockfish's best line, from the AI's side (the side to move) */
   def evalOf(found: ChessmenEnginePool.Result, ply: Int): Option[Eval] =

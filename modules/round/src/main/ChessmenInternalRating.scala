@@ -219,6 +219,7 @@ object ChessmenInternalRating:
     "member-intermediate" -> 1450,
     "member-advanced" -> 1450,
     "member-expert" -> 1450,
+    "member-master" -> 2400, // CM-P021
     "beginner" -> 1300,
     "casual" -> 1600,
     "intermediate" -> 1900,

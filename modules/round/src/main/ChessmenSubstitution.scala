@@ -102,7 +102,9 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
         game.player(!gone).rating.map(r => cai.strengthBand(r.value)),
         clock.map(_.config),
         opponentRating = game.player(!gone).rating.map(_.value), // CM-P003: kept only with persona.log-rating
-        reliefLosses = reliefLosses
+        reliefLosses = reliefLosses,
+        // chessmen: CM-P021, the master level for the remaining member
+        master = game.player(!gone).userId.exists(u => cai.master.applies(u.value, game.player(!gone).rating.so(_.value)))
       )
     yield
       // TASK #022 phase 0: the decision log names the original game and the first AI ply

@@ -346,3 +346,58 @@ final class ChessmenCiContextTest extends munit.FunSuite:
     await(cai.newPersona("RTGUEST1", 122, aiWhite = false, "new-game", None, 0, None, Some(clock)))
     assertEquals(store.m("RTGUEST1").opponentRating, None)
     cai.setPersonaSettings(on)
+
+  // ---------------------------------------------------------------- CM-P021 master level
+  test("master: who plays it (switch, rating from, testers) and how it searches (nodes, time, clock, lines)"):
+    val m = cai.Master(enabled = true, from = 2200, testers = Set("1001004384"))
+    assert(m.applies("someone", 2250) && m.applies("1001004384", 1500) && !m.applies("someone", 2199))
+    assert(!m.copy(enabled = false).applies("1001004384", 2500))
+    assertEquals(m.search("bullet", Some(120000)), (250000, 600))
+    assertEquals(m.search("bullet", Some(10000)), (250000, 250)) // clock / 40
+    assertEquals(m.search("bullet", Some(2000)), (250000, 100)) // never under min-search-ms
+    assertEquals(m.search("blitz", None), (400000, 900))
+    val plain = ChessmenAiPlayer.searchFor(persona(), "bullet", Some(120000), 10, 100, m)
+    assertEquals(plain, ChessmenAiPlayer.Search(10, 100, None))
+    val deep = ChessmenAiPlayer.searchFor(persona().copy(master = true), "bullet", Some(120000), 10, 100, m)
+    assertEquals(deep, ChessmenAiPlayer.Search(4, 600, Some(250000)))
+    // a master game in relief plays expert: the normal search
+    val relief = persona().copy(master = true, relief = Some(cai.ReliefInfo(2, "member-master", "member-expert")))
+    assertEquals(ChessmenAiPlayer.searchFor(relief, "bullet", Some(120000), 10, 100, m).nodes, None)
+
+  test("master: a member's new game or substitution, pinned, kept by a rematch and in the record; never guests or queen odds"):
+    cai.setEvent(Some(cai.Event("member-", java.time.Instant.now.minusSeconds(60), java.time.Instant.now.plusSeconds(600))))
+    await(cai.newPersona("MSGAME01", 125, aiWhite = false, "new-game", None, 0, Some(5), Some(clock), master = true))
+    val p = store.m("MSGAME01")
+    assertEquals((p.master, p.difficulty, p.event, p.ladder), (true, "member-master", None, None))
+    await(cai.rematchPersona("MSGAME01", "MSGAME02", 125, aiWhite = true, 0, Some(clock)))
+    assertEquals(store.m("MSGAME02").difficulty, "member-master")
+    await(cai.newPersona("MSSUBST1", 123, aiWhite = true, "substitution", Some("ORIG0002"), 10, Some(3), Some(clock), master = true))
+    assertEquals(store.m("MSSUBST1").difficulty, "member-master")
+    await(cai.newPersona("MSGUEST1", 125, aiWhite = false, "new-game", None, 0, None, Some(clock), master = true))
+    await(cai.newPersona("MSQUEEN1", 125, aiWhite = false, "new-game", None, 0, Some(5), Some(clock), strategy = "queenOdds@1", master = true))
+    assertEquals(List("MSGUEST1", "MSQUEEN1").map(store.m(_).master), List(false, false))
+    await(cai.newPersona("MSNOT001", 125, aiWhite = false, "new-game", None, 0, Some(5), Some(clock)))
+    assertEquals(store.m("MSNOT001").difficulty, "member-expert") // not master: the event profile as before
+    cai.setEvent(None)
+    val back = ChessmenCiPersona.read(ChessmenCiPersona.write(p) ++ BSONDocument("_id" -> p.gameId))
+    assertEquals(back.map(_.master), Some(true))
+    val notMaster = store.m("MSNOT001")
+    assertEquals(ChessmenCiPersona.write(notMaster).contains("master"), false) // other records unchanged
+    assertEquals(ChessmenCiPersona.read(ChessmenCiPersona.write(notMaster) ++ BSONDocument("_id" -> "MSNOT001")).map(_.master), Some(false))
+
+  test("master: relief plays member-expert (ladder off) or the top ladder level (ladder on)"):
+    cai.setRelief(cai.Relief(enabled = true))
+    await(cai.newPersona("MSRELF01", 125, aiWhite = false, "new-game", None, 0, Some(5), Some(clock), reliefLosses = Some(2), master = true))
+    assertEquals(store.m("MSRELF01").relief.map(_.played), Some("member-expert"))
+    assertEquals(store.m("MSRELF01").relief.map(_.normal), Some("member-master"))
+    cai.setLadder(cai.Ladder(enabled = true))
+    await(cai.newPersona("MSRELF02", 125, aiWhite = false, "new-game", None, 0, Some(5), Some(clock), opponentRating = Some(2300), reliefLosses = Some(2), master = true))
+    assertEquals((store.m("MSRELF02").relief.map(_.played), store.m("MSRELF02").ladder), (Some("member-L7"), None))
+    cai.setLadder(cai.Ladder())
+    cai.setRelief(cai.Relief())
+
+  test("master: the mistakes of a game are counted back from the decision log after a restart"):
+    def doc(ply: Int, reason: String) =
+      BSONDocument("ply" -> ply, "move" -> BSONDocument("uci" -> "e2e4"), "decision" -> BSONDocument("reason" -> reason))
+    val r = ChessmenCiContext.recover(List(doc(0, "book"), doc(2, "mistake"), doc(4, "weighted"), doc(6, "mistake")), 0, 8, 80)
+    assertEquals(r.previous.map(_.mistakes), Some(2))

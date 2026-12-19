@@ -139,13 +139,16 @@ object chessmenAi:
       ladder: Option[Int] = None,
       ladderBasis: Option[LadderBasis] = None,
       // CM-P011: a relief game (after a losing streak): the streak, the difficulty it would have had, the one it plays
-      relief: Option[ReliefInfo] = None
+      relief: Option[ReliefInfo] = None,
+      // CM-P021: the master level (tbase profile member-master), pinned; it replaces the ladder and the event profile
+      master: Boolean = false
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
     // the difficulty sent to tbase: the ladder level, the event's hidden profile (e.g. pulung-expert) or the normal one
     def difficulty: String = relief.fold(normalDifficulty)(_.played)
-    def normalDifficulty: String = ladder.fold(event.fold(profile)(_ + profile))(Ladder.key)
+    def normalDifficulty: String =
+      if master then Master.key else ladder.fold(event.fold(profile)(_ + profile))(Ladder.key)
 
   object Persona:
     val baselinePlaying = "balanced@1"
@@ -219,6 +222,37 @@ object chessmenAi:
     val defaultTargets = Vector(300, 600, 900, 1200, 1500, 1800, 2100)
     def key(n: Int): String = s"member-L$n"
     def levelOf(key: String): Option[Int] = key.stripPrefix("member-L").toIntOption.filter(_ => key.startsWith("member-L"))
+  /* CM-P021 (lila-fork/docs/reports/CM-P021_MASTER_DESIGN.md): the master level above expert (tbase profile
+   * member-master, about 2400, with its opening book). A member's new Quick Pairing game against the AI Player, or an AI
+   * substitution for a member, in standard play, plays it when the member's hidden rating for the speed is at least
+   * `from`, or always for the `testers` accounts. It replaces the ladder level and the event profile; a rematch keeps it;
+   * relief plays member-expert (ladder off) or the top ladder level. Its search is deeper than the other levels': at
+   * most `nodes` (the same strength on any server) and `searchMs` per speed, at most the AI's clock / clockDivisor, at
+   * least minSearchMs, with `multiPv` lines. Config chessmen.ai-fallback.master; off unless configured. Guests never. */
+  case class Master(
+      enabled: Boolean = false,
+      from: Int = 2200,
+      testers: Set[String] = Set.empty,
+      multiPv: Int = 4,
+      nodes: Map[String, Int] = Master.defaultNodes,
+      searchMs: Map[String, Int] = Master.defaultSearchMs,
+      clockDivisor: Int = 40,
+      minSearchMs: Int = 100
+  ):
+    def applies(userId: String, rating: Int): Boolean = enabled && (rating >= from || testers(userId))
+    /* (nodes, movetime ms) of one search; clockMs: the AI's clock before the move (None = no clock) */
+    def search(speed: String, clockMs: Option[Int]): (Int, Int) =
+      val cap = searchMs.getOrElse(speed, 600)
+      val byClock = clockMs.fold(cap)(c => c / math.max(1, clockDivisor))
+      (nodes.getOrElse(speed, 250000), math.max(minSearchMs, math.min(cap, byClock)))
+  object Master:
+    val key = "member-master"
+    val defaultNodes = Map("bullet" -> 250000, "blitz" -> 400000, "rapid" -> 600000, "classical" -> 800000)
+    val defaultSearchMs = Map("bullet" -> 600, "blitz" -> 900, "rapid" -> 1300, "classical" -> 1600)
+  @volatile private var masterV = Master()
+  def master: Master = masterV
+  def setMaster(m: Master): Unit = masterV = m
+
   // how a level was chosen: the member's rating, the goal (rating - offset), the level's rating then and its source
   case class LadderBasis(rating: Int, goal: Int, levelRating: Int, source: String) // source: "target" | "measured"
   @volatile private var ladderV = Ladder()
@@ -327,14 +361,19 @@ object chessmenAi:
       strategy: String = Persona.baselineStrategy,
       startFen: Option[String] = None,
       opponentRating: Option[Int] = None,
-      reliefLosses: Option[Int] = None // CM-P011: the member's losses since the last win when relief is on (caller)
+      reliefLosses: Option[Int] = None, // CM-P011: the member's losses since the last win when relief is on (caller)
+      master: Boolean = false // CM-P021: the caller found the member plays the master level (Master.applies)
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
     else
       val roll = java.util.concurrent.ThreadLocalRandom.current().nextDouble()
+      // CM-P021: the master level, only for a member's new game or substitution in standard play
+      val isMaster = master && (origin == "new-game" || origin == "substitution") &&
+        strategy == Persona.baselineStrategy && startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
       // CM-P006: a member's new game or substitution in standard play gets a ladder level from their hidden rating
       val picked = opponentRating
+        .filter(_ => !isMaster)
         .filter(_ =>
           (origin == "new-game" || origin == "substitution") && strategy == Persona.baselineStrategy &&
             startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
@@ -359,12 +398,13 @@ object chessmenAi:
             speed = clock.fold("rapid")(speedOf),
             // TASK #035: only a member's new Quick Pairing game in standard play (never guests, substitutions, queen odds)
             event = eventNow.filter(_ =>
-              origin == "new-game" && strategy == Persona.baselineStrategy && startFen.isEmpty &&
+              !isMaster && origin == "new-game" && strategy == Persona.baselineStrategy && startFen.isEmpty &&
                 opponentBand.exists(b => b >= 1 && b <= 5)
           ),
           opponentRating = opponentRating.filter(_ => s.logRating),
           ladder = picked.map(_._1),
-          ladderBasis = picked.map(_._2)
+          ladderBasis = picked.map(_._2),
+          master = isMaster
           ),
           reliefLosses,
           picked.map(_._1)
@@ -382,7 +422,10 @@ object chessmenAi:
     val eligible = r.enabled && (p.origin == "new-game" || p.origin == "substitution") &&
       p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.opponentBand.isDefined
     losses.filter(_ => eligible).fold(p): n =>
-      val played = normalLevel.fold(reliefBand(p.level))(l => Ladder.key(math.max(1, l - r.steps)))
+      // CM-P021: from master one step down is expert (ladder off) or the top ladder level
+      val played =
+        if p.master then (if ladderV.enabled && ladderV.targets.nonEmpty then Ladder.key(ladderV.targets.size) else "member-expert")
+        else normalLevel.fold(reliefBand(p.level))(l => Ladder.key(math.max(1, l - r.steps)))
       p.copy(relief = ReliefInfo(n, p.normalDifficulty, played).some)
 
   /* A rematch keeps the previous AI: same strength and thinking personality (aiLevel, copied by the rematch as
@@ -439,7 +482,9 @@ object chessmenAi:
               ladder = prev.flatMap(_.ladder),
               ladderBasis = prev.flatMap(_.ladderBasis),
               // CM-P011: a rematch after a relief loss or draw stays relief; after the member's win it is a normal game
-              relief = prev.flatMap(_.relief).filter(_ => reliefV.enabled && !memberWon)
+              relief = prev.flatMap(_.relief).filter(_ => reliefV.enabled && !memberWon),
+              // CM-P021: a rematch keeps the master level (as it keeps the strength)
+              master = prev.exists(_.master)
             )
 
   /* TASK #027 (lila-fork/docs/QUEEN_ODDS.md): queen odds against the AI Player on /queen-odds (dev only). The

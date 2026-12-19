@@ -46,7 +46,12 @@ final private class GameStarter(
         id <- idGenerator.game
         perf <- perfs.get(member.userId).fold(fufail(s"No perf for ${member.userId}"))(fuccess)
         settings = cai.settings
-        level = cai.level(settings.profileForRating(perf.intRating.value), settings.drawPersonality)
+        // chessmen: CM-P021, the master level (strength expert in aiLevel, tbase profile member-master)
+        master = cai.master.applies(member.userId.value, perf.intRating.value)
+        level = cai.level(
+          if master then cai.profiles.size else settings.profileForRating(perf.intRating.value),
+          settings.drawPersonality
+        )
         humanColor = Color.fromWhite(java.util.concurrent.ThreadLocalRandom.current().nextBoolean())
         game = Game(
           id = id,
@@ -74,7 +79,8 @@ final private class GameStarter(
           cai.strengthBand(perf.intRating.value).some,
           game.clock.map(_.config),
           opponentRating = perf.intRating.value.some, // CM-P003: kept only with persona.log-rating
-          reliefLosses = reliefLosses
+          reliefLosses = reliefLosses,
+          master = master
         )
       yield
         onStart(game.id)

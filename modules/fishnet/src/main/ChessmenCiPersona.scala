@@ -90,7 +90,8 @@ object ChessmenCiPersona:
       ),
       "difficulty" -> p.difficulty,
       // CM-P011: a relief game: the member's losses since the last win, the normal and the played difficulty
-      "relief" -> p.relief.map(r => bdoc("losses" -> r.losses, "normal" -> r.normal, "played" -> r.played))
+      "relief" -> p.relief.map(r => bdoc("losses" -> r.losses, "normal" -> r.normal, "played" -> r.played)),
+      "master" -> Option.when(p.master)(true) // CM-P021: only on master games
     )
 
   def read(d: Bdoc): Option[Persona] =
@@ -137,5 +138,6 @@ object ChessmenCiPersona:
             n <- r.int("losses")
             normal <- r.string("normal")
             played <- r.string("played")
-          yield cai.ReliefInfo(n, normal, played)
+          yield cai.ReliefInfo(n, normal, played),
+      master = d.getAsOpt[Boolean]("master") | false // CM-P021
     )
