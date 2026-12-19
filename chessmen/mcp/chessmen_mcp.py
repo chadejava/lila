@@ -1171,12 +1171,13 @@ def get_recent_games(player_number: str, limit: int = 20, ci_only: bool = False,
 
 @tool()
 def get_ai_scores(player_number: str, since_days: int = 90, speed: str = "") -> str:
-    """JSON (CM-P024): one allow-listed account's results against the AI Player, by AI level (beginner, easy, casual,
+    """JSON (CM-P024): one account's results against the AI Player, by AI level (beginner, easy, casual,
     intermediate, advanced, expert, master; ladder levels L1..L7; queen-odds) and speed: games, wins, draws, losses,
-    score % (win = 1, draw = 0.5), average game length in moves, and how many were relief games. Only the
-    administrators and the configured test accounts (the allow-list); every lookup is logged. since_days max 365.
+    score % (win = 1, draw = 0.5), average game length in moves, and how many were relief games. Admin MCP (sign-in
+    on): any account, one per call, every lookup logged; without the sign-in only the administrators and the
+    configured test accounts. since_days max 365.
     Aborted games are left out. Internal only."""
-    number, err = _account_access(player_number, "get_ai_scores", any_account=False)
+    number, err = _account_access(player_number, "get_ai_scores", any_account=True)
     if err:
         return _json({"error": err})
     since_days = max(1, min(since_days, 365))

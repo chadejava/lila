@@ -47,9 +47,9 @@ Files: `chessmen_mcp.py`, `requirements.txt` (mcp 2.x, pymongo), `chessmen-mcp.s
 
 ## Account tools (CM-P013, CM-P024)
 
-`get_internal_rating` and `get_recent_games` look up ONE account per call. With the sign-in on (administrators only)
-any account number may be given, for debugging; without it only `CM_MCP_ADMINS` and `CM_MCP_PLAYER_NUMBERS`.
-`get_ai_scores` (results against each AI level and speed) keeps that allow-list always. There is no tool that lists
+`get_internal_rating`, `get_recent_games` and `get_ai_scores` (results against each AI level and speed) look up ONE
+account per call. With the sign-in on (administrators only) any account number may be given, for debugging; without
+it only `CM_MCP_ADMINS` and `CM_MCP_PLAYER_NUMBERS`. There is no tool that lists
 or searches members. Every lookup writes an `account-lookup` line to the audit log (who, tool, account, when, allowed).
 Deploy: copy `chessmen_mcp.py`, `chessmen_mcp_ratings.py` and `chessmen_mcp_auth.py`, then restart as above.
 
