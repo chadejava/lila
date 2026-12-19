@@ -76,7 +76,7 @@ final class ChessmenInternalRating(
           val who = users.map(_.map(u => Who(u.id, u.user.isBot, u.user.lame)))
           decide(game, who, persona, technical, settings.minPlies, settings.aiMinPlies) match
             case Left(reason) => queue(skip(game, reason))
-            case Right(sides) => queue(update(game, sides))
+            case Right(sides) => queue(update(game, sides, persona.flatMap(_.relief)))
         .recover { case e: Exception => cmLog.warn(s"chessmen internal rating ${game.id}", e) }
 
   private def skip(game: Game, reason: String): Funit =
@@ -98,7 +98,7 @@ final class ChessmenInternalRating(
             )
             .void
 
-  private def update(game: Game, sides: ByColor[Side]): Funit =
+  private def update(game: Game, sides: ByColor[Side], relief: Option[cai.ReliefInfo] = none): Funit =
     val pk = game.perfKey
     logColl
       .exists(bid(game.id))
@@ -123,7 +123,10 @@ final class ChessmenInternalRating(
                 "winner" -> game.winnerColor.map(_.name),
                 "counted" -> true,
                 "white" -> saved.white,
-                "black" -> saved.black
+                "black" -> saved.black,
+                // CM-P011: a relief game (the member is rated, the AI is not)
+                "relief" -> Option.when(relief.isDefined)(true),
+                "reliefLosses" -> relief.map(_.losses)
               )
             )
           yield cmLog.info(
@@ -311,7 +314,7 @@ object ChessmenInternalRating:
                 case Some(pe) if pe.startFen.isDefined => Left("from-position")
                 case pe =>
                   val key = pe.fold(cai.profileOf(level))(_.difficulty)
-                  Right(Side.Ai(key, counts = aiCounts && !pe.exists(_.origin == "relief")))
+                  Right(Side.Ai(key, counts = aiCounts && !pe.exists(p => p.origin == "relief" || p.relief.isDefined)))
           case None =>
             users(c) match
               case None => Left("guest")

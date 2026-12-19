@@ -137,12 +137,15 @@ object chessmenAi:
       opponentRating: Option[Int] = None,
       // CM-P006: the member's strength-ladder level 1-7 (tbase profile member-L<n>), pinned; None = no ladder
       ladder: Option[Int] = None,
-      ladderBasis: Option[LadderBasis] = None
+      ladderBasis: Option[LadderBasis] = None,
+      // CM-P011: a relief game (after a losing streak): the streak, the difficulty it would have had, the one it plays
+      relief: Option[ReliefInfo] = None
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
     // the difficulty sent to tbase: the ladder level, the event's hidden profile (e.g. pulung-expert) or the normal one
-    def difficulty: String = ladder.fold(event.fold(profile)(_ + profile))(Ladder.key)
+    def difficulty: String = relief.fold(normalDifficulty)(_.played)
+    def normalDifficulty: String = ladder.fold(event.fold(profile)(_ + profile))(Ladder.key)
 
   object Persona:
     val baselinePlaying = "balanced@1"
@@ -226,6 +229,46 @@ object chessmenAi:
   def ladderMeasured: Map[String, (Double, Double)] = ladderMeasuredV
   def setLadderMeasured(key: String, rating: Double, deviation: Double): Unit =
     ladderMeasuredV = ladderMeasuredV.updated(key, rating -> deviation)
+  /* CM-P011 (lila-fork/docs/reports/CM-P011_RELIEF_DESIGN.md): "no 3-loss streak" relief. After `losses` losses in a
+   * row (a draw resets the count) in a member's counted games of the last `windowHours`, with no win after them, the
+   * member's next AI game (Quick Pairing fallback or substitution, standard play) plays `steps` ladder levels lower
+   * (at least L1), or member-beginner when the ladder is off, until the member's first win. Computed from the games
+   * each time (nothing stored). Counted: finished games (not aborted, not unstarted) of at least `minPlies` plies.
+   * Honest: clock, result and ratings untouched; the AI's rating is not updated in relief games (CM-P004).
+   * Config chessmen.ai-fallback.relief; off unless configured; needs persona records. Guests never. */
+  case class Relief(enabled: Boolean = false, losses: Int = 2, windowHours: Int = 24, steps: Int = 1, minPlies: Int = 4)
+  case class ReliefInfo(losses: Int, normal: String, played: String) // losses since the last win
+  @volatile private var reliefV = Relief()
+  def relief: Relief = reliefV
+  def setRelief(r: Relief): Unit = reliefV = r
+
+  /* a counted game's result for the member: 1 win, 0 draw, -1 loss; None = not counted */
+  def reliefOutcome(g: lila.core.game.Game, user: lila.core.userId.UserId, r: Relief = reliefV): Option[Int] =
+    import _root_.chess.Status
+    g.player(user)
+      .filter(_ =>
+        g.finished && g.status != Status.NoStart && g.status != Status.UnknownFinish && g.playedPlies.value >= r.minPlies
+      )
+      .map(p => g.winnerColor.fold(0)(w => if w == p.color then 1 else -1))
+
+  /* the member's counted results of the window, newest first -> Some(losses since the last win) when relief is on */
+  def reliefLosses(newestFirst: List[Int], r: Relief = reliefV): Option[Int] =
+    val sinceWin = newestFirst.takeWhile(_ != 1)
+    val (_, triggered) = sinceWin.reverse.foldLeft(0 -> false):
+      case ((run, true), _) => run -> true
+      case ((run, false), o) => if o == -1 then (run + 1, run + 1 >= r.losses) else (0, false)
+    Option.when(r.enabled && triggered)(sinceWin.count(_ == -1))
+
+  /* the relief state of a member now, from their recent games (None: no relief, relief off, or a read error) */
+  def reliefFor(repo: lila.core.game.GameRepo, user: lila.core.userId.UserId)(using Executor): Future[Option[Int]] =
+    val r = reliefV
+    if !r.enabled then Future.successful(none)
+    else
+      repo
+        .chessmenRecentFinished(user, java.time.Instant.now.minusSeconds(r.windowHours * 3600L), 30)
+        .map(gs => reliefLosses(gs.flatMap(reliefOutcome(_, user, r)), r))
+        .recover { case _: Exception => none }
+
   def ladderPick(rating: Int, l: Ladder = ladderV): Option[(Int, LadderBasis)] =
     if !l.enabled || l.targets.isEmpty then None
     else
@@ -283,7 +326,8 @@ object chessmenAi:
       clock: Option[_root_.chess.Clock.Config],
       strategy: String = Persona.baselineStrategy,
       startFen: Option[String] = None,
-      opponentRating: Option[Int] = None
+      opponentRating: Option[Int] = None,
+      reliefLosses: Option[Int] = None // CM-P011: the member's losses since the last win when relief is on (caller)
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
@@ -297,30 +341,42 @@ object chessmenAi:
         )
         .flatMap(ladderPick(_))
       save:
-        Persona(
-          gameId = gameId,
-          level = level,
-          aiColor = if aiWhite then "white" else "black",
-          playing = s.drawPlaying(level % 10, roll),
-          strategy = strategy,
-          algorithm = Persona.baselineAlgorithm,
-          configVersion = capabilities.map(_.configVersion).filter(_.nonEmpty),
-          origin = origin,
-          from = from,
-          firstAiPly = firstAiPly(startPly, aiWhite),
-          opponentBand = opponentBand.filter(b => b >= 1 && b <= 5),
-          startFen = startFen,
-          timeControl = clock.map(_.show),
-          speed = clock.fold("rapid")(speedOf),
-          // TASK #035: only a member's new Quick Pairing game in standard play (never guests, substitutions, queen odds)
-          event = eventNow.filter(_ =>
-            origin == "new-game" && strategy == Persona.baselineStrategy && startFen.isEmpty &&
-              opponentBand.exists(b => b >= 1 && b <= 5)
+        withRelief(
+          Persona(
+            gameId = gameId,
+            level = level,
+            aiColor = if aiWhite then "white" else "black",
+            playing = s.drawPlaying(level % 10, roll),
+            strategy = strategy,
+            algorithm = Persona.baselineAlgorithm,
+            configVersion = capabilities.map(_.configVersion).filter(_.nonEmpty),
+            origin = origin,
+            from = from,
+            firstAiPly = firstAiPly(startPly, aiWhite),
+            opponentBand = opponentBand.filter(b => b >= 1 && b <= 5),
+            startFen = startFen,
+            timeControl = clock.map(_.show),
+            speed = clock.fold("rapid")(speedOf),
+            // TASK #035: only a member's new Quick Pairing game in standard play (never guests, substitutions, queen odds)
+            event = eventNow.filter(_ =>
+              origin == "new-game" && strategy == Persona.baselineStrategy && startFen.isEmpty &&
+                opponentBand.exists(b => b >= 1 && b <= 5)
           ),
           opponentRating = opponentRating.filter(_ => s.logRating),
           ladder = picked.map(_._1),
           ladderBasis = picked.map(_._2)
+          ),
+          reliefLosses,
+          picked.map(_._1)
         )
+
+  /* CM-P011: a member's new game or substitution in standard play, while relief is on for them */
+  def withRelief(p: Persona, losses: Option[Int], normalLevel: Option[Int], r: Relief = reliefV): Persona =
+    val eligible = r.enabled && (p.origin == "new-game" || p.origin == "substitution") &&
+      p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.opponentBand.isDefined
+    losses.filter(_ => eligible).fold(p): n =>
+      val played = normalLevel.fold("member-beginner")(l => Ladder.key(math.max(1, l - r.steps)))
+      p.copy(relief = ReliefInfo(n, p.normalDifficulty, played).some)
 
   /* A rematch keeps the previous AI: same strength and thinking personality (aiLevel, copied by the rematch as
    * before), same playing personality, strategy, algorithm and settings version, same opponent band. Its game memory
@@ -332,7 +388,8 @@ object chessmenAi:
       aiWhite: Boolean,
       startPly: Int,
       clock: Option[_root_.chess.Clock.Config],
-      startFen: Option[String] = None // a new start position (queen odds: the AI changed colour)
+      startFen: Option[String] = None, // a new start position (queen odds: the AI changed colour)
+      memberWon: Boolean = false // CM-P011: the member won the previous game (a win ends relief)
   )(using Executor): Funit =
     if !personaSettings.enabled || !is(level) then Future.unit
     else
@@ -373,7 +430,9 @@ object chessmenAi:
               opponentRating = prev.flatMap(_.opponentRating).filter(_ => personaSettings.logRating),
               // CM-P006: a rematch keeps the level (as it keeps the strength)
               ladder = prev.flatMap(_.ladder),
-              ladderBasis = prev.flatMap(_.ladderBasis)
+              ladderBasis = prev.flatMap(_.ladderBasis),
+              // CM-P011: a rematch after a relief loss or draw stays relief; after the member's win it is a normal game
+              relief = prev.flatMap(_.relief).filter(_ => reliefV.enabled && !memberWon)
             )
 
   /* TASK #027 (lila-fork/docs/QUEEN_ODDS.md): queen odds against the AI Player on /queen-odds (dev only). The

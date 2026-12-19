@@ -168,3 +168,55 @@ class ChessmenInternalRatingTest extends munit.FunSuite:
       decideAi(game(), persona().copy(ladder = 3.some).some).map(_.black),
       Right(Side.Ai("member-L3", counts = true))
     )
+
+  // CM-P011: "no 3-loss streak" relief
+  val reliefOn = cai.Relief(enabled = true)
+  // results oldest first, as in the design's table (W = 1, D = 0, L = -1)
+  def streak(oldestFirst: Int*) = cai.reliefLosses(oldestFirst.toList.reverse, reliefOn)
+
+  test("relief: 2 losses in a row trigger it, a draw before them resets, a win ends it"):
+    assertEquals(streak(1, -1, -1), Some(2)) // W L L
+    assertEquals(streak(-1, 0, -1), None) // L D L
+    assertEquals(streak(-1, -1, 0), Some(2)) // L L D: relief lasts until a win
+    assertEquals(streak(-1, -1, -1), Some(3)) // L L L(relief)
+    assertEquals(streak(-1, -1, 1), None) // L L W
+    assertEquals(streak(-1), None)
+    assertEquals(streak(), None)
+    assertEquals(streak(-1, -1, 0, -1), Some(3)) // L L D L: still relief, 3 losses since the last win
+    assertEquals(cai.reliefLosses(List(-1, -1), cai.Relief()), None) // switch off
+    assertEquals(cai.reliefLosses(List(-1, -1, -1), cai.Relief(enabled = true, losses = 3)), Some(3))
+
+  test("relief: which games count (finished, started, at least 4 plies)"):
+    val bobby = UserId("bobby")
+    def mine(g: lila.core.game.Game) =
+      g.copy(players = g.players.map(p => if p.color.white then p.copy(userId = bobby.some) else p))
+    assertEquals(cai.reliefOutcome(mine(game(winner = Color.White.some)), bobby, reliefOn), Some(1))
+    assertEquals(cai.reliefOutcome(mine(game(winner = Color.Black.some)), bobby, reliefOn), Some(-1))
+    assertEquals(cai.reliefOutcome(mine(game(status = Status.Draw, winner = none)), bobby, reliefOn), Some(0))
+    assertEquals(cai.reliefOutcome(mine(game(plies = 3, winner = Color.Black.some)), bobby, reliefOn), None)
+    assertEquals(cai.reliefOutcome(mine(game(status = Status.Aborted, winner = none)), bobby, reliefOn), None)
+    assertEquals(cai.reliefOutcome(mine(game(status = Status.NoStart, winner = Color.Black.some)), bobby, reliefOn), None)
+    assertEquals(cai.reliefOutcome(mine(game(status = Status.Started, winner = none)), bobby, reliefOn), None)
+    assertEquals(cai.reliefOutcome(game(), UserId("luis"), reliefOn), None) // not their game
+
+  test("relief: 1 ladder step down (at least L1), member-beginner without the ladder"):
+    val onL5 = cai.withRelief(persona().copy(ladder = 5.some), 2.some, 5.some, reliefOn)
+    assertEquals(onL5.relief, Some(cai.ReliefInfo(2, "member-L5", "member-L4")))
+    assertEquals(onL5.difficulty, "member-L4")
+    assertEquals(cai.withRelief(persona().copy(ladder = 1.some), 2.some, 1.some, reliefOn).difficulty, "member-L1")
+    val noLadder = cai.withRelief(persona(event = "member-".some), 3.some, none, reliefOn)
+    assertEquals(noLadder.relief, Some(cai.ReliefInfo(3, "member-casual", "member-beginner")))
+    val subst = cai.withRelief(persona(origin = "substitution"), 2.some, none, reliefOn)
+    assertEquals(subst.difficulty, "member-beginner")
+    // no relief: no streak, switch off, guests, queen odds, from position, rematches (they copy the previous game)
+    assertEquals(cai.withRelief(persona(), none, none, reliefOn).relief, None)
+    assertEquals(cai.withRelief(persona(), 2.some, none, cai.Relief()).relief, None)
+    assertEquals(cai.withRelief(persona().copy(opponentBand = none), 2.some, none, reliefOn).relief, None)
+    assertEquals(cai.withRelief(persona(strategy = "queenOdds@1"), 2.some, none, reliefOn).relief, None)
+    assertEquals(cai.withRelief(persona().copy(startFen = "8/8/8/8/8/8/8/K6k w - - 0 1".some), 2.some, none, reliefOn).relief, None)
+    assertEquals(cai.withRelief(persona(origin = "rematch"), 2.some, none, reliefOn).relief, None)
+
+  test("relief: the member is rated, the AI is not"):
+    val p = persona().copy(relief = cai.ReliefInfo(2, "member-L5", "member-L4").some, ladder = 5.some)
+    assertEquals(decideAi(game(), p.some).map(_.black), Right(Side.Ai("member-L4", counts = false)))
+    assertEquals(decideAi(game(), p.some).map(_.white), Right(Side.Member(UserId("bobby"))))

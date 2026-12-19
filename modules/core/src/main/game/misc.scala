@@ -126,6 +126,8 @@ abstract class GameRepo(val coll: BSONCollection):
   def remove(id: GameId): Funit
   def countWhereUserTurn(userId: UserId): Fu[Int]
   def sortedCursor(user: UserId, pk: PerfKey): PekkoStreamCursor[Game]
+  // chessmen: CM-P011: a member's finished games created since `since`, newest first (the relief streak)
+  def chessmenRecentFinished(userId: UserId, since: Instant, max: Int): Fu[List[Game]]
 
 trait GameProxy:
   def updateIfPresent(gameId: GameId)(f: Update[Game]): Funit

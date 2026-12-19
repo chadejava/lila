@@ -261,6 +261,17 @@ final class Env(
         settledDeviation = (ladderConf.getOptional[Int]("settled-deviation") | 100).toDouble
       )
     if cai.ladder.enabled then lila.log("chessmenAi").info(s"AI strength ladder: ${cai.ladder}")
+    // CM-P011: relief after a losing streak (chessmen.ai-fallback.relief { enabled, losses, window-hours, steps, min-plies })
+    val reliefConf = aiConf.getOptional[Configuration]("relief") | Configuration.empty
+    cai.setRelief:
+      cai.Relief(
+        enabled = cai.personaSettings.enabled && (reliefConf.getOptional[Boolean]("enabled") | false),
+        losses = (reliefConf.getOptional[Int]("losses") | 2).atLeast(1).atMost(10),
+        windowHours = (reliefConf.getOptional[Int]("window-hours") | 24).atLeast(1).atMost(168),
+        steps = (reliefConf.getOptional[Int]("steps") | 1).atLeast(1).atMost(6),
+        minPlies = (reliefConf.getOptional[Int]("min-plies") | 4).atLeast(0)
+      )
+    if cai.relief.enabled then lila.log("chessmenAi").info(s"AI relief on: ${cai.relief}")
     chessmenAi.foreach(p => cai.setCapacity(() => p.capacity()))
     // AI Player substitution for abandoned Quick Pairing games (TASK #020 phase 1); off unless configured
     val subConf = appConfig.getOptional[Configuration]("chessmen.ai-substitution") | Configuration.empty

@@ -797,7 +797,8 @@ def _move_doc(d: dict) -> dict:
 
 PERSONA_FIELDS = ("strength", "thinking", "level", "aiColor", "playing", "strategy", "algorithm", "configVersion",
                   "artifacts", "origin", "from", "firstAiPly", "opponentBand", "start", "timeControl", "speed",
-                  "rematchDepth", "v", "at", "event", "opponentRating", "ladder", "ladderBasis", "difficulty")
+                  "rematchDepth", "v", "at", "event", "opponentRating", "ladder", "ladderBasis", "difficulty",
+                  "relief")  # CM-P011: {losses, normal, played} in relief games
 
 
 def _persona(gid: str) -> dict:
@@ -839,7 +840,8 @@ def _internal_rating(gid: str) -> dict:
                                            "(lila's own rating)."}
     if not d.get("counted"):
         return {"recorded": True, "counted": False, "reason": d.get("reason")}
-    return {"recorded": True, "counted": True, "speed": d.get("speed"), "white": d.get("white"), "black": d.get("black")}
+    return {"recorded": True, "counted": True, "speed": d.get("speed"), "white": d.get("white"), "black": d.get("black"),
+            "relief": bool(d.get("relief")), "reliefLosses": d.get("reliefLosses")}  # CM-P011
 
 
 def get_game(game_id: str) -> str:
@@ -1174,7 +1176,7 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
          "attempts": 1, "g": 1, "ply": 1, "persona.sent": 1, "persona.fallbacks": 1, "persona.context.recovery": 1})) if ids else []
     personas = list(DB.chessmen_ci_persona.find({"_id": {"$in": list(ids)}},
                                                 {"playing": 1, "strategy": 1, "algorithm": 1, "origin": 1,
-                                                 "event": 1, "opponentRating": 1})) if ids else []
+                                                 "event": 1, "opponentRating": 1, "relief": 1})) if ids else []
     # CM-P003: results by the human's hidden rating at game start, in 200-point ranges (counts only, no identity)
     rating_of = {p["_id"]: p.get("opponentRating") for p in personas}
     by_rating: dict = {}
@@ -1187,6 +1189,31 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
         b[{"ai-lost": "humanWins", "draw": "draws", "ai-won": "humanLosses"}.get(res, "unfinished")] += 1
         b["profiles"][g.get("profile", "?")] = b["profiles"].get(g.get("profile", "?"), 0) + 1
     by_rating = dict(sorted(by_rating.items(), key=lambda kv: (kv[0] == "not logged", int(kv[0].split("-")[0]) if kv[0][0].isdigit() else 0)))
+    # CM-P011: relief games (after a member's losing streak) versus normal member games
+    relief_of = {p["_id"]: p.get("relief") for p in personas if p.get("opponentRating") is not None or p.get("relief")}
+    by_relief: dict = {}
+    for g in games:
+        if g["_id"] not in relief_of:
+            continue
+        rel = relief_of[g["_id"]]
+        b = by_relief.setdefault("relief" if rel else "normal",
+                                 {"games": 0, "humanWins": 0, "draws": 0, "humanLosses": 0, "unfinished": 0,
+                                  "lengthsMoves": [], "streak": {}, "played": {}})
+        b["games"] += 1
+        res = (g.get("end") or {}).get("result")
+        b[{"ai-lost": "humanWins", "draw": "draws", "ai-won": "humanLosses"}.get(res, "unfinished")] += 1
+        if g.get("end"):
+            b["lengthsMoves"].append(((g.get("end") or {}).get("plies", 0) - (g.get("startPly") or 0)) / 2)
+        if rel:
+            b["streak"][str(rel.get("losses"))] = b["streak"].get(str(rel.get("losses")), 0) + 1
+            b["played"][rel.get("played", "?")] = b["played"].get(rel.get("played", "?"), 0) + 1
+    for b in by_relief.values():
+        done = b["humanWins"] + b["draws"] + b["humanLosses"]
+        b["humanWinRate"] = round(b["humanWins"] / done, 3) if done else None
+        b["averageLengthMoves"] = round(statistics.mean(b["lengthsMoves"]), 1) if b["lengthsMoves"] else None
+        del b["lengthsMoves"]
+        if not b["streak"]:
+            del b["streak"], b["played"]
     fallbacks: dict = {}
     for m in moves:
         for f in ((m.get("persona") or {}).get("fallbacks") or []):
@@ -1221,6 +1248,7 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
         "filters": {"profile": profile or None, "speed": speed or None},
         "games": total, "byProfileAndSpeed": by,
         "byRatingRange": by_rating,  # CM-P003
+        "reliefVersusNormal": by_relief,  # CM-P011
         "averageLengthMoves": round(statistics.mean(lengths), 1) if lengths else None,
         "endReasons": reasons_end,
         "aiMoves": {"logged": len(moves), "expectedInEndedGames": expected, "loggedInEndedGames": logged_ended},
@@ -1253,7 +1281,10 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
                         "length": "moves (half-moves / 2) from the AI's first ply to the end",
                         "byRatingRange": "the human's hidden rating for the game's speed at game start, 200-point "
                                          "ranges (CM-P003, dev); 'not logged' = guests or games before logging; counts "
-                                         "only, internal, never shown to players"},
+                                         "only, internal, never shown to players",
+                        "reliefVersusNormal": "member games only (guests excluded): relief = the AI played lower after "
+                                              "the member's losing streak (CM-P011, dev); streak = losses since the "
+                                              "last win at game start; counts only, no identity"},
     })
 
 

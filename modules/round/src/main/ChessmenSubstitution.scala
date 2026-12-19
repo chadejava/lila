@@ -88,6 +88,8 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
         createdAt = created
       )
       _ <- gameRepo.insertDenormalized(next)
+      // CM-P011: relief for the remaining member after a losing streak
+      reliefLosses <- game.player(!gone).userId.fold(fuccess(none[Int]))(cai.reliefFor(gameRepo, _))
       // TASK #024 phase 2: a new persona (new playing personality, standard strategy), stored with the original game
       // and the first AI ply, so the link survives a restart; opponent band from the remaining player's hidden rating
       _ <- cai.newPersona(
@@ -99,7 +101,8 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
         game.ply.value,
         game.player(!gone).rating.map(r => cai.strengthBand(r.value)),
         clock.map(_.config),
-        opponentRating = game.player(!gone).rating.map(_.value) // CM-P003: kept only with persona.log-rating
+        opponentRating = game.player(!gone).rating.map(_.value), // CM-P003: kept only with persona.log-rating
+        reliefLosses = reliefLosses
       )
     yield
       // TASK #022 phase 0: the decision log names the original game and the first AI ply

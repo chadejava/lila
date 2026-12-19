@@ -103,7 +103,11 @@ final private class Rematcher(
             ai.aiLevel | 0,
             aiWhite = ai.color.white,
             nextGame.ply.value,
-            nextGame.clock.map(_.config)
+            nextGame.clock.map(_.config),
+            // CM-P011: the member won the previous game (its AI colour, before the colours swapped): relief ends
+            memberWon = pov.game.players
+              .find(p => lila.core.chessmenAi.isCi(p.aiLevel))
+              .exists(prevAi => pov.game.winnerColor.exists(_ != prevAi.color))
           )
     yield
       messenger.volatile(pov.game, trans.site.rematchOfferAccepted.txt())

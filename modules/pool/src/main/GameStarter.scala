@@ -62,6 +62,7 @@ final private class GameStarter(
           metadata = lila.core.game.newMetadata(Source.Pool)
         ).start
         _ <- gameRepo.insertDenormalized(game)
+        reliefLosses <- cai.reliefFor(gameRepo, member.userId) // chessmen: CM-P011
         // TASK #024 phase 2: the AI's persona, before its first move (opponent band: from the hidden rating, 1-5)
         _ <- cai.newPersona(
           game.id.value,
@@ -72,7 +73,8 @@ final private class GameStarter(
           0,
           cai.strengthBand(perf.intRating.value).some,
           game.clock.map(_.config),
-          opponentRating = perf.intRating.value.some // CM-P003: kept only with persona.log-rating
+          opponentRating = perf.intRating.value.some, // CM-P003: kept only with persona.log-rating
+          reliefLosses = reliefLosses
         )
       yield
         onStart(game.id)

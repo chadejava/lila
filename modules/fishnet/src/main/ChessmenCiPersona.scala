@@ -40,6 +40,7 @@ final class ChessmenCiPersona(coll: Coll)(using Executor) extends lila.core.ches
           s"cmai t=${java.time.Instant.now} ev=persona game=${stored.gameId} origin=${stored.origin} " +
             s"from=${stored.from | "-"} playing=${stored.playing} strategy=${stored.strategy} " +
             s"algorithm=${stored.algorithm} config=${stored.configVersion | "-"} firstAiPly=${stored.firstAiPly}" +
+            stored.relief.so(r => s" relief=${r.losses} normal=${r.normal} played=${r.played}") +
             (if stored != p then " existing=true" else "")
         stored
       .recover { case e: Exception =>
@@ -87,7 +88,9 @@ object ChessmenCiPersona:
       "ladderBasis" -> p.ladderBasis.map(b =>
         bdoc("rating" -> b.rating, "goal" -> b.goal, "levelRating" -> b.levelRating, "source" -> b.source)
       ),
-      "difficulty" -> p.difficulty
+      "difficulty" -> p.difficulty,
+      // CM-P011: a relief game: the member's losses since the last win, the normal and the played difficulty
+      "relief" -> p.relief.map(r => bdoc("losses" -> r.losses, "normal" -> r.normal, "played" -> r.played))
     )
 
   def read(d: Bdoc): Option[Persona] =
@@ -126,5 +129,13 @@ object ChessmenCiPersona:
             g <- b.int("goal")
             lr <- b.int("levelRating")
             s <- b.string("source")
-          yield cai.LadderBasis(r, g, lr, s)
+          yield cai.LadderBasis(r, g, lr, s),
+      relief = d
+        .child("relief")
+        .flatMap: r =>
+          for
+            n <- r.int("losses")
+            normal <- r.string("normal")
+            played <- r.string("played")
+          yield cai.ReliefInfo(n, normal, played)
     )
