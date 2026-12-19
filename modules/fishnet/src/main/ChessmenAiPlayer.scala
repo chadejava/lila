@@ -269,7 +269,7 @@ final class ChessmenAiPlayer(
         "diagnostics" -> true // the move's kind and rank for our log; never shown to the player
       ) ++ (if chessmenAi.settings.defense then
               Json.obj(
-                "selection" -> Json.obj(
+                "selection" -> (Json.obj(
                   "defense" -> true,
                   "recentLosses" -> ctx.previous.fold(List.empty[Int])(_.losses),
                   // chessmen: CM-P018, a relief game, and the AI's own last moves (tbase uses them only with
@@ -279,7 +279,7 @@ final class ChessmenAiPlayer(
                 ) ++ (if gctx.persona.difficulty == chessmenAi.Master.key then
                         // chessmen: CM-P021, the master level's cap on deliberate mistakes per game
                         Json.obj("mistakes" -> ctx.previous.fold(0)(_.mistakes))
-                      else Json.obj())
+                      else Json.obj()))
               )
             else Json.obj())
       def send(withCi: Boolean, fallbacks: List[String], plain: Boolean = false): Fu[Answer] =
