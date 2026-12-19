@@ -22,7 +22,13 @@ object ChessmenCiContext:
     def bson: BSONDocument = BSONDocument("ply" -> ply, "cp" -> cp, "mate" -> mate)
 
   /* the AI's last decision: its kind (CI category) and the reply its line expected; the counted losses, newest first */
-  case class Previous(category: String, expectedReply: Option[String], losses: List[Int] = Nil)
+  // chessmen: CM-P018, moves = the AI's own last moves (UCI, newest first) for tbase's back-and-forth rule
+  case class Previous(
+      category: String,
+      expectedReply: Option[String],
+      losses: List[Int] = Nil,
+      moves: List[String] = Nil
+  )
 
   /* how the context of a game was obtained */
   enum Recovery(val key: String):
@@ -102,7 +108,10 @@ object ChessmenCiContext:
         expectedReply = cands.find(c => c.string("uci") == chosen).flatMap(_.string("expectedReply")),
         losses = byPly.reverse
           .flatMap((_, d) => d.getAsOpt[BSONDocument]("decision").flatMap(_.child("defense")).flatMap(_.int("countedLossCp")))
-          .take(6)
+          .take(6),
+        moves = byPly.reverse
+          .flatMap((_, d) => d.getAsOpt[BSONDocument]("move").flatMap(_.string("uci")))
+          .take(3)
       )
     Recovered(recovery, missing, previous, keepFirstAndLast(evals, maxEvals))
 

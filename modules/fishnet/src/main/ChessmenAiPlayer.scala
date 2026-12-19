@@ -149,7 +149,8 @@ final class ChessmenAiPlayer(
         ctx.previous = Previous(
           answer.category,
           found.lines.find(_.uci == answer.move).flatMap(_.reply),
-          (answer.countedLoss.toList ++ previous.fold(List.empty[Int])(_.losses)).take(6)
+          (answer.countedLoss.toList ++ previous.fold(List.empty[Int])(_.losses)).take(6),
+          (answer.move :: previous.fold(List.empty[String])(_.moves)).take(3)
         ).some
         val eval = ChessmenAiPlayer.evalOf(found, game.ply.value)
         eval.foreach(ctx.addEval(_, chessmenAi.personaSettings.maxEvalHistory))
@@ -266,7 +267,11 @@ final class ChessmenAiPlayer(
               Json.obj(
                 "selection" -> Json.obj(
                   "defense" -> true,
-                  "recentLosses" -> ctx.previous.fold(List.empty[Int])(_.losses)
+                  "recentLosses" -> ctx.previous.fold(List.empty[Int])(_.losses),
+                  // chessmen: CM-P018, a relief game, and the AI's own last moves (tbase uses them only with
+                  // conversion.enabled on)
+                  "relief" -> ctx.persona.relief.isDefined,
+                  "recentMoves" -> ctx.previous.fold(List.empty[String])(_.moves)
                 )
               )
             else Json.obj())
@@ -565,6 +570,8 @@ final class ChessmenAiPlayer(
               "legalMoves" -> (d \ "legalMoves").asOpt[Int],
               "rolls" -> (d \ "rolls").asOpt[JsObject].map(ChessmenCiLog.bson),
               "defense" -> ChessmenCiLog.bson(df),
+              // chessmen: CM-P018, conversion / back-and-forth / mate in 1 / relief generosity (only when tbase ran it)
+              "conversion" -> (d \ "conversion").asOpt[JsObject].map(ChessmenCiLog.bson),
               "serverMs" -> (d \ "serverMs").asOpt[Double]
             ),
             "timing" -> (ChessmenCiLog.bson(th) ++ BSONDocument(

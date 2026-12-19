@@ -241,7 +241,7 @@ final class ChessmenCiContextTest extends munit.FunSuite:
     val r = recover(docs, firstAiPly = 1, currentPly = 7, maxEvals = 80)
     assertEquals(r.recovery, Recovery.Restored)
     assertEquals(r.missing, Nil)
-    assertEquals(r.previous, Some(Previous("middlegame", Some("e4d5"), List(35, 120, 0))))
+    assertEquals(r.previous, Some(Previous("middlegame", Some("e4d5"), List(35, 120, 0), List("d7d5", "e7e5", "e7e5"))))
     assertEquals(r.evals.map(e => e.ply -> e.cp), Vector(1 -> Some(10), 3 -> Some(30), 5 -> Some(-40)))
 
   test("partial: some earlier AI moves have no record; the game goes on with what is there"):
