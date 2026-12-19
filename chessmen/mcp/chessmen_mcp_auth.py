@@ -88,6 +88,17 @@ def prune_audit() -> None:
     os.replace(tmp, AUDIT)
 
 
+def current_user() -> str:
+    """CM-P024: the signed-in administrator's number for this tool call ("-" when unknown)."""
+    try:
+        from mcp.server.auth.middleware.auth_context import get_access_token
+
+        tok = get_access_token()
+        return (tok.subject or "-") if tok else "-"
+    except Exception:  # noqa: BLE001
+        return "-"
+
+
 def audited(fn):
     """Wrap an MCP tool: one audit line per call (who, client, tool, arguments, size, duration, result)."""
 

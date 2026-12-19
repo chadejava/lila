@@ -38,6 +38,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -72,6 +73,27 @@ STATUS = {
 SOURCE = {1: "lobby", 2: "friend challenge", 3: "AI (upstream)", 4: "API", 5: "tournament", 6: "from position",
           7: "import", 9: "import", 10: "simul", 12: "quick pairing", 13: "swiss"}
 PROFILES = {1: "Beginner", 2: "Casual", 3: "Intermediate", 4: "Advanced", 5: "Expert"}
+# CM-P024: the levels as lila names them (persona difficulty, "member-" removed): easy = the relief level between
+# beginner and casual (CM-P011b), master = band 6 above expert (CM-P021; it plays aiLevel 5, so only the persona
+# record tells it apart). Order for sorting.
+LEVELS = ["beginner", "easy", "casual", "intermediate", "advanced", "expert", "master"]
+
+
+def _difficulty(gid: str) -> str | None:
+    """the AI level lila recorded for the game (persona difficulty), None before persona records"""
+    rec = DB.chessmen_ci_persona.find_one({"_id": gid}, {"difficulty": 1, "strategy": 1})
+    if not rec:
+        return None
+    if str(rec.get("strategy", "")).startswith("queenOdds@"):
+        return "queen-odds"
+    return rec.get("difficulty")
+
+
+def _level_label(difficulty: str | None, level: int = 0) -> str:
+    """level name: the persona difficulty without "member-" (easy, master, member-L3 -> L3), else from aiLevel"""
+    if difficulty:
+        return difficulty[len("member-"):] if difficulty.startswith("member-") else difficulty
+    return PROFILES.get(level % 10, "?").lower() if level >= 100 else "?"
 SPEED_ORDER = ["bullet", "blitz", "rapid", "classical", "correspondence", "untimed"]
 
 
@@ -94,20 +116,22 @@ def _clock(game: dict) -> tuple[str, str]:
     return (shown, speed)
 
 
-def _side(p: dict | None) -> str:
+def _side(p: dict | None, difficulty: str | None = None) -> str:
     """person (a member), guest or AI Player. A member's side carries a rating field: only its presence is
     tested, the value is never read or shown."""
     p = p or {}
     level = p.get("ai")
     if level:
         if level >= 100:  # Chess Intelligence: 100 + 10 x personality + profile (lila.core.chessmenAi)
-            return f"AI Player · {PROFILES.get(level % 10, '?')}"
+            return f"AI Player · {_level_label(difficulty, level).capitalize()}"  # CM-P024: easy, master
         return f"AI Player · level {level}"
     return "person" if "e" in p else "guest"
 
 
 def _sides(g: dict) -> tuple[str, str]:
-    return _side(g.get("p0")), _side(g.get("p1"))
+    ai = max((g.get("p0") or {}).get("ai") or 0, (g.get("p1") or {}).get("ai") or 0) >= 100
+    d = _difficulty(g["_id"]) if ai and g.get("_id") else None  # CM-P024
+    return _side(g.get("p0"), d), _side(g.get("p1"), d)
 
 
 def _kind(g: dict) -> str:
@@ -639,6 +663,26 @@ def errors(hours: int = 24, limit: int = 50) -> str:
     )
 
 
+def _lila_started() -> tuple[str | None, str]:
+    """CM-P024: when lila was last (re)started: systemd's lila unit (INDRA), else the process in CM_LILA_PID (Bima)."""
+    try:
+        r = subprocess.run(["systemctl", "show", "lila", "--property=ActiveEnterTimestamp", "--value"],
+                           capture_output=True, text=True, timeout=5)
+        if r.returncode == 0 and r.stdout.strip() and r.stdout.strip() != "n/a":
+            return r.stdout.strip(), "systemd lila.service"
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        pid = open(os.environ.get("CM_LILA_PID", f"{HOME}/lila-fork/logs/lila.pid"), encoding="utf-8").read().strip()
+        if pid.isdigit():
+            r = subprocess.run(["ps", "-o", "lstart=", "-p", pid], capture_output=True, text=True, timeout=5)
+            if r.stdout.strip():
+                return f"{r.stdout.strip()} {time.strftime('%Z')}", "lila process start"
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None, ""
+
+
 @tool()
 def health() -> str:
     """Is the playground up? lila's answer time, the running commit, server load, memory and disk."""
@@ -667,6 +711,8 @@ def health() -> str:
         out.append(f"Running commit: {m.group(1)[:10] if m else '?'} ({d.group(1) if d else '?'})")
     except OSError:
         out.append("Running commit: unknown")
+    started, how = _lila_started()
+    out.append(f"lila last restart: {started} ({how})" if started else "lila last restart: unknown")
     load = os.getloadavg()
     out.append(f"Load (1/5/15 min): {load[0]:.2f} {load[1]:.2f} {load[2]:.2f} on {os.cpu_count()} cores")
     try:
@@ -749,10 +795,14 @@ def _ci_level(g: dict) -> int:
     return max((g.get("p0") or {}).get("ai") or 0, (g.get("p1") or {}).get("ai") or 0)
 
 
-def _level_names(level: int) -> dict:
+def _level_names(level: int, difficulty: str | None = None) -> dict:
     personalities = ["impulsive", "fast", "normal", "thoughtful", "deliberate"]
-    return {"profile": PROFILES.get(level % 10, "?").lower(),
-            "personality": personalities[min(4, max(0, (level - 100) // 10))]} if level >= 100 else {}
+    out = {"profile": _level_label(difficulty, level),  # CM-P024: easy and master by name
+           "personality": personalities[min(4, max(0, (level - 100) // 10))]} if level >= 100 else {}
+    if out and difficulty:
+        out["difficulty"] = difficulty
+        out["aiLevelProfile"] = PROFILES.get(level % 10, "?").lower()  # what aiLevel says (master plays aiLevel 5)
+    return out
 
 
 def _status(g: dict) -> str:
@@ -833,7 +883,6 @@ def _fallback_counts(gid: str) -> dict:
     return out
 
 
-@tool()
 def _internal_rating(gid: str) -> dict:
     """CM-P004 (dev): the hidden rating change this game made (chessmen_internal_rating), per side: member or AI
     profile, rating and deviation before and after. Internal only, never shown to players; no identities."""
@@ -847,6 +896,7 @@ def _internal_rating(gid: str) -> dict:
             "relief": bool(d.get("relief")), "reliefLosses": d.get("reliefLosses")}  # CM-P011
 
 
+@tool()  # CM-P024: the decorator had slipped onto _internal_rating (CM-P004), so get_game was not offered
 def get_game(game_id: str) -> str:
     """JSON: one finished game by id or URL: PGN with clocks (players named only by role), clock after each move,
     metadata (time control, speed, rated, times), result and termination, whether the AI Player (Chess Intelligence)
@@ -888,7 +938,7 @@ def get_game(game_id: str) -> str:
     cg = DB.chessmen_ci_game.find_one({"_id": gid}) or {}
     expected = _ai_plies(g, cg or None)
     logged = _logged_plies(gid)
-    ci = {"participated": True, "aiColor": color, "level": level, **_level_names(level)}
+    ci = {"participated": True, "aiColor": color, "level": level, **_level_names(level, _difficulty(gid))}
     if cg:
         ci.update({k: cg.get(k) for k in ("origin", "originalGame", "startPly", "firstLoggedPly", "timeControl", "engine", "end")
                    if cg.get(k) is not None})
@@ -904,6 +954,10 @@ def get_game(game_id: str) -> str:
     cont = DB.chessmen_ci_persona.find_one({"from": gid, "origin": "substitution"}, {"_id": 1, "firstAiPly": 1})
     if cont:
         ci["persona"]["continuedAs"] = {"gameId": cont["_id"], "firstAiPly": cont.get("firstAiPly")}
+    # CM-P024: relief (CM-P011) as get_ci_decisions shows it: on/off, the member's losses, normal vs played level
+    rel = (DB.chessmen_ci_persona.find_one({"_id": gid}, {"relief": 1}) or {}).get("relief")
+    ci["relief"] = ({"active": True, "losses": rel.get("losses"), "normal": rel.get("normal"), "played": rel.get("played")}
+                    if isinstance(rel, dict) else {"active": False})
     ci["contextRecoveries"] = cg.get("contextRecoveries", []) if cg else []
     ci["ciRequests"] = _fallback_counts(gid)
     missing = [p for p in expected if p not in set(logged)]
@@ -1022,7 +1076,7 @@ def get_queen_odds_games(limit: int = 20, days: int = 30) -> str:
         logged = set(_logged_plies(gid))
         out.append({
             "gameId": gid, "url": f"https://{HOST}/{gid}", "createdAt": g["ca"],
-            "aiColor": rec.get("aiColor"), "strategy": rec.get("strategy"), "strength": _level_names(rec.get("level", 0)),
+            "aiColor": rec.get("aiColor"), "strategy": rec.get("strategy"), "strength": _level_names(rec.get("level", 0), rec.get("difficulty")),
             "timeControl": tc, "speed": speed, "plies": g.get("t", 0),
             "result": "aborted" if g.get("s") == 25 else ("draw" if w is None else ("white" if w else "black")),
             "humanResult": None if g.get("s") == 25 or w is None else
@@ -1055,16 +1109,34 @@ def _allowed_numbers() -> set[str]:
     return out
 
 
+def _account_access(player_number: str, tool_name: str, any_account: bool) -> tuple[str | None, str | None]:
+    """CM-P024: (number, error) for the account tools. With any_account, the admin MCP (OAuth on: only administrators
+    can sign in) may look up ANY account, for debugging; without the sign-in, or for allow-list tools, only the
+    administrators and the configured test accounts. One account per call, never a list or a search. Every lookup is
+    logged in the audit log: who (the signed-in administrator), which account, which tool, when."""
+    number = player_number.strip()
+    if not re.fullmatch(r"\d{10}", number):
+        return None, "Give one 10-digit chess.men account number."
+    allowed = (any_account and bool(PUBLIC_URL)) or number in _allowed_numbers()
+    if PUBLIC_URL:
+        cm_auth.audit(ev="account-lookup", who=cm_auth.current_user(), tool=tool_name, account=number, allowed=allowed,
+                      basis="admin-any-account" if allowed and any_account else "allow-list")
+    if not allowed:
+        return None, "This account is not authorized for this tool."
+    return number, None
+
+
 @tool()
 def get_recent_games(player_number: str, limit: int = 20, ci_only: bool = False, speed: str = "",
                      since_days: int = 30) -> str:
-    """JSON: the latest finished games of one chess.men account, newest first. Only for authorized accounts (the
-    administrators and the configured test accounts). Filters: ci_only (games against the AI Player), speed (bullet,
+    """JSON: the latest finished games of one chess.men account, newest first. Admin MCP (sign-in on): any account,
+    one per call, every lookup logged (CM-P024); without the sign-in only the administrators and the configured test
+    accounts. Filters: ci_only (games against the AI Player), speed (bullet,
     blitz, rapid, classical), since_days (max 365). The account number is never repeated in the answer; the player
     is "you", the opponent is person / guest / AI Player · strength."""
-    number = player_number.strip()
-    if not re.fullmatch(r"\d{10}", number) or number not in _allowed_numbers():
-        return _json({"error": "This account is not authorized for this tool."})
+    number, err = _account_access(player_number, "get_recent_games", any_account=True)
+    if err:
+        return _json({"error": err})
     limit = max(1, min(limit, 100))
     since_days = max(1, min(since_days, 365))
     q: dict = {"us": number, "s": {"$gte": 25}, "ca": {"$gte": _since(since_days)}}
@@ -1087,6 +1159,7 @@ def get_recent_games(player_number: str, limit: int = 20, ci_only: bool = False,
             "rated": bool(g.get("ra")), "you": mine, "opponent": black if mine == "white" else white, "result": res,
             "termination": _status(g), "plies": g.get("t", 0), "aiPlayer": bool(color),
             "decisionLogs": (DB.chessmen_ci_move.count_documents({"_id": {"$regex": f"^{g['_id']}:"}}) > 0) if color else None,
+            "aiLevel": _level_label(_difficulty(g["_id"]), _ci_level(g)) if color else None,  # CM-P024
             "aiOrigin": ((DB.chessmen_ci_persona.find_one({"_id": g["_id"]}, {"origin": 1}) or {}).get("origin", "no-record")
                          if color else None),
         })
@@ -1094,6 +1167,57 @@ def get_recent_games(player_number: str, limit: int = 20, ci_only: bool = False,
             break
     return _json({"count": len(games), "filters": {"ciOnly": ci_only, "speed": speed or None, "sinceDays": since_days},
                   "games": games})
+
+
+@tool()
+def get_ai_scores(player_number: str, since_days: int = 90, speed: str = "") -> str:
+    """JSON (CM-P024): one allow-listed account's results against the AI Player, by AI level (beginner, easy, casual,
+    intermediate, advanced, expert, master; ladder levels L1..L7; queen-odds) and speed: games, wins, draws, losses,
+    score % (win = 1, draw = 0.5), average game length in moves, and how many were relief games. Only the
+    administrators and the configured test accounts (the allow-list); every lookup is logged. since_days max 365.
+    Aborted games are left out. Internal only."""
+    number, err = _account_access(player_number, "get_ai_scores", any_account=False)
+    if err:
+        return _json({"error": err})
+    since_days = max(1, min(since_days, 365))
+    q = {"us": number, "s": {"$gte": 30}, "ca": {"$gte": _since(since_days)},
+         "$or": [{"p0.ai": {"$gte": 100}}, {"p1.ai": {"$gte": 100}}]}
+    games = list(DB.game5.find(q, {"us": 1, "p0": 1, "p1": 1, "c": 1, "cd": 1, "w": 1, "t": 1, "ca": 1}).limit(5000))
+    personas = {d["_id"]: d for d in DB.chessmen_ci_persona.find({"_id": {"$in": [g["_id"] for g in games]}},
+                                                                {"difficulty": 1, "strategy": 1, "relief": 1})}
+    table: dict = {}
+    for g in games:
+        _, sp = _clock(g)
+        if speed and sp != speed.strip().lower():
+            continue
+        rec = personas.get(g["_id"]) or {}
+        diff = "queen-odds" if str(rec.get("strategy", "")).startswith("queenOdds@") else rec.get("difficulty")
+        lvl = _level_label(diff, _ci_level(g))
+        mine_white = (g.get("us") or [""])[0] == number
+        w = g.get("w")
+        b = table.setdefault(lvl, {}).setdefault(sp, {"games": 0, "wins": 0, "draws": 0, "losses": 0, "plies": [],
+                                                      "reliefGames": 0})
+        b["games"] += 1
+        b["draws" if w is None else ("wins" if bool(w) == mine_white else "losses")] += 1
+        b["plies"].append(g.get("t", 0))
+        if rec.get("relief"):
+            b["reliefGames"] += 1
+    order = {n: i for i, n in enumerate(LEVELS)}
+    out = {}
+    for lvl in sorted(table, key=lambda n: (order.get(n, 50), n)):
+        out[lvl] = {}
+        for sp in sorted(table[lvl], key=lambda x: SPEED_ORDER.index(x) if x in SPEED_ORDER else 99):
+            b = table[lvl][sp]
+            plies = b.pop("plies")
+            b["scorePct"] = round(100 * (b["wins"] + 0.5 * b["draws"]) / b["games"], 1)
+            b["averageLengthMoves"] = round(statistics.mean(plies) / 2, 1) if plies else None
+            out[lvl][sp] = b
+    return _json({"sinceDays": since_days, "speed": speed or None, "games": sum(
+        b["games"] for v in out.values() for b in v.values()), "byLevelAndSpeed": out,
+        "conventions": {"level": "the AI level lila recorded for the game (persona difficulty); games before persona "
+                                 "records use the aiLevel profile (beginner .. expert); master plays aiLevel 5 but is "
+                                 "its own level",
+                        "result": "from the account's side", "length": "moves = plies / 2, whole game"}})
 
 
 @tool()
@@ -1150,7 +1274,8 @@ def _pcts(values: list[float]) -> dict | None:
 @tool()
 def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "", speed: str = "") -> str:
     """JSON: AI Player statistics over logged games started between from_date and to_date (UTC, YYYY-MM-DD,
-    inclusive; default the last 7 days; at most 92 days), optionally one profile (beginner .. expert) and one speed:
+    inclusive; default the last 7 days; at most 92 days), optionally one profile (beginner, easy, casual,
+    intermediate, advanced, expert, master, L1..L7, queen-odds; CM-P024: lila's recorded level) and one speed:
     games, human wins / draws / losses, by profile and speed, average length, candidate rank and selection reason
     distributions, thinking and elapsed time distributions, engine failures, retries and fallback to the public
     address, dropped or failed log writes, storage used; byRatingRange = results by the human's hidden rating at
@@ -1159,11 +1284,21 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
     start = _day(from_date, end - dt.timedelta(days=8))
     start = max(start, end - dt.timedelta(days=92))
     q: dict = {"at": {"$gte": start, "$lt": end}}
-    if profile:
-        q["profile"] = profile.strip().lower()
     if speed:
         q["speed"] = speed.strip().lower()
     games = list(DB.chessmen_ci_game.find(q))
+    # CM-P024: the profile is lila's recorded level (persona difficulty), so member-easy and master count as their own
+    # profiles instead of casual / expert (their aiLevel); games without a persona record keep the logged profile
+    levels = {d["_id"]: d for d in DB.chessmen_ci_persona.find({"_id": {"$in": [g["_id"] for g in games]}},
+                                                               {"difficulty": 1, "strategy": 1})} if games else {}
+    for g in games:
+        rec = levels.get(g["_id"])
+        if rec and rec.get("difficulty"):
+            g["aiProfile"] = ("queen-odds" if str(rec.get("strategy", "")).startswith("queenOdds@")
+                              else _level_label(rec["difficulty"]))
+            g["profile"] = g["aiProfile"]
+    if profile:
+        games = [g for g in games if g.get("profile") == profile.strip().lower()]
     ids = {g["_id"] for g in games}
     by: dict = {}
     for g in games:
@@ -1283,6 +1418,9 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
                       "retentionDays": counters.get("retentionDays")},
         "storage": storage,
         "conventions": {"humanResult": "humanWins = the AI lost; humanLosses = the AI won",
+                        "profile": "lila's recorded level for the game (persona difficulty without member-): easy = the "
+                                   "relief level (CM-P011b), master = band 6 (CM-P021); older games: the logged aiLevel "
+                                   "profile (CM-P024)",
                         "length": "moves (half-moves / 2) from the AI's first ply to the end",
                         "byRatingRange": "the human's hidden rating for the game's speed at game start, 200-point "
                                          "ranges (CM-P003, dev); 'not logged' = guests or games before logging; counts "
