@@ -830,6 +830,18 @@ def _fallback_counts(gid: str) -> dict:
 
 
 @tool()
+def _internal_rating(gid: str) -> dict:
+    """CM-P004 (dev): the hidden rating change this game made (chessmen_internal_rating), per side: member or AI
+    profile, rating and deviation before and after. Internal only, never shown to players; no identities."""
+    d = DB.chessmen_internal_rating.find_one({"_id": gid})
+    if not d:
+        return {"recorded": False, "note": "No internal-rating record: switch off, game before CM-P004, or rated "
+                                           "(lila's own rating)."}
+    if not d.get("counted"):
+        return {"recorded": True, "counted": False, "reason": d.get("reason")}
+    return {"recorded": True, "counted": True, "speed": d.get("speed"), "white": d.get("white"), "black": d.get("black")}
+
+
 def get_game(game_id: str) -> str:
     """JSON: one finished game by id or URL: PGN with clocks (players named only by role), clock after each move,
     metadata (time control, speed, rated, times), result and termination, whether the AI Player (Chess Intelligence)
@@ -859,6 +871,7 @@ def get_game(game_id: str) -> str:
     except Exception as e:  # noqa: BLE001
         out["pgn"] = None
         out["pgnError"] = type(e).__name__
+    out["internalRating"] = _internal_rating(gid)  # CM-P004
     color = _ci_color(g)
     if not color:
         out["ci"] = {"participated": False}
@@ -1242,6 +1255,24 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
                                          "ranges (CM-P003, dev); 'not logged' = guests or games before logging; counts "
                                          "only, internal, never shown to players"},
     })
+
+
+@tool()
+def get_ai_ratings(speed: str = "") -> str:
+    """JSON (CM-P004, dev): the hidden Glicko-2 rating of each AI Player difficulty profile per speed
+    (chessmen_ai_rating): rating, deviation, games counted, seed and last update; plus counts of counted and
+    not-counted games in chessmen_internal_rating by reason. Internal only, never shown to players."""
+    q = {"speed": speed} if speed else {}
+    rows = [{"profile": d.get("key"), "speed": d.get("speed"), "rating": round(d.get("r", 0)),
+             "deviation": round(d.get("d", 0)), "games": d.get("nb", 0), "seed": d.get("seed"), "updatedAt": d.get("at")}
+            for d in DB.chessmen_ai_rating.find(q).sort([("key", 1), ("speed", 1)])]
+    reasons = {}
+    for d in DB.chessmen_internal_rating.aggregate([{"$group": {"_id": {"c": "$counted", "r": "$reason"}, "n": {"$sum": 1}}}]):
+        k = "counted" if d["_id"].get("c") else f"not counted: {d['_id'].get('r')}"
+        reasons[k] = reasons.get(k, 0) + d["n"]
+    return _json({"aiRatings": rows, "games": reasons,
+                  "conventions": {"seed": "starting rating from the CI-REVIEW estimates (deviation 350)",
+                                  "profilesWithoutGames": "not listed until their first counted game"}})
 
 
 # ---------------------------------------------------------------------------------------------------------------
