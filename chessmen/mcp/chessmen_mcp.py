@@ -1178,7 +1178,7 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
          "attempts": 1, "g": 1, "ply": 1, "persona.sent": 1, "persona.fallbacks": 1, "persona.context.recovery": 1})) if ids else []
     personas = list(DB.chessmen_ci_persona.find({"_id": {"$in": list(ids)}},
                                                 {"playing": 1, "strategy": 1, "algorithm": 1, "origin": 1,
-                                                 "event": 1, "opponentRating": 1, "relief": 1})) if ids else []
+                                                 "event": 1, "opponentRating": 1, "opponentBand": 1, "relief": 1})) if ids else []
     # CM-P003: results by the human's hidden rating at game start, in 200-point ranges (counts only, no identity)
     rating_of = {p["_id"]: p.get("opponentRating") for p in personas}
     by_rating: dict = {}
@@ -1192,7 +1192,7 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
         b["profiles"][g.get("profile", "?")] = b["profiles"].get(g.get("profile", "?"), 0) + 1
     by_rating = dict(sorted(by_rating.items(), key=lambda kv: (kv[0] == "not logged", int(kv[0].split("-")[0]) if kv[0][0].isdigit() else 0)))
     # CM-P011: relief games (after a member's losing streak) versus normal member games
-    relief_of = {p["_id"]: p.get("relief") for p in personas if p.get("opponentRating") is not None or p.get("relief")}
+    relief_of = {p["_id"]: p.get("relief") for p in personas if p.get("opponentBand") is not None or p.get("relief")}
     by_relief: dict = {}
     for g in games:
         if g["_id"] not in relief_of:
