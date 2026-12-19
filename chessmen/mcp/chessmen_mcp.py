@@ -942,6 +942,8 @@ def get_ci_decisions(game_id: str, from_ply: int = 0, to_ply: int = 9999, limit:
         "nextFromPly": (last + 1) if more and last is not None else None,
         "decisionLogging": "available" if docs else "unavailable",
         "missingPlies": missing,
+        # CM-P011: whether the game was a relief game (after the member's losing streak), and its streak and levels
+        "relief": (DB.chessmen_ci_persona.find_one({"_id": gid}, {"relief": 1}) or {}).get("relief"),
         "decisions": [_move_doc(d) for d in docs],
         "conventions": CI_CONVENTIONS,
     })
