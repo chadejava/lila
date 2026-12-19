@@ -132,7 +132,9 @@ object chessmenAi:
       timeControl: Option[String],
       speed: String,
       rematchDepth: Int = 0, // 1 = first rematch, 2 = rematch of a rematch, ...
-      event: Option[String] = None // TASK #035: the event profile prefix this game plays with (pinned), None = normal
+      event: Option[String] = None, // TASK #035: the event profile prefix this game plays with (pinned), None = normal
+      // CM-P003: the human's hidden rating for this speed at game start (internal only, persona.log-rating); no identity
+      opponentRating: Option[Int] = None
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
@@ -170,6 +172,7 @@ object chessmenAi:
       sendCi: Boolean = true, // false = emergency switch: records are kept, requests go out without the ci block
       maxEvalHistory: Int = 80,
       openingPlies: Int = 80,
+      logRating: Boolean = false, // CM-P003: keep the human's hidden rating in the persona record (dev only)
       // the playing personality mix per strength profile (1-5): (key@version, weight); missing = balanced@1 only
       playingMix: Map[Int, Vector[(String, Double)]] = Map.empty
   ):
@@ -226,7 +229,8 @@ object chessmenAi:
       opponentBand: Option[Int],
       clock: Option[_root_.chess.Clock.Config],
       strategy: String = Persona.baselineStrategy,
-      startFen: Option[String] = None
+      startFen: Option[String] = None,
+      opponentRating: Option[Int] = None
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
@@ -252,7 +256,8 @@ object chessmenAi:
           event = eventNow.filter(_ =>
             origin == "new-game" && strategy == Persona.baselineStrategy && startFen.isEmpty &&
               opponentBand.exists(b => b >= 1 && b <= 5)
-          )
+          ),
+          opponentRating = opponentRating.filter(_ => s.logRating)
         )
 
   /* A rematch keeps the previous AI: same strength and thinking personality (aiLevel, copied by the rematch as
@@ -301,7 +306,9 @@ object chessmenAi:
                   p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.origin != "substitution" &&
                     p.opponentBand.isDefined
                 )
-              )
+              ),
+              // CM-P003: AI games are casual, so the rating is still the one the previous game started with
+              opponentRating = prev.flatMap(_.opponentRating).filter(_ => personaSettings.logRating)
             )
 
   /* TASK #027 (lila-fork/docs/QUEEN_ODDS.md): queen odds against the AI Player on /queen-odds (dev only). The

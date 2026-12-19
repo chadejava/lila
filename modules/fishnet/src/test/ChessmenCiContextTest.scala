@@ -332,3 +332,17 @@ final class ChessmenCiContextTest extends munit.FunSuite:
     await(cai.newPersona("EVKEEP01", 125, aiWhite = false, "new-game", None, 0, Some(3), Some(clock)))
     cai.setEvent(None)
     assertEquals(store.m("EVKEEP01").difficulty, "pulung-expert")
+
+  // ---------------------------------------------------------------- CM-P003 internal rating
+  test("rating: kept only with log-rating, copied to a rematch, read back from the record; never otherwise"):
+    await(cai.newPersona("RTOFF001", 125, aiWhite = false, "new-game", None, 0, Some(3), Some(clock), opponentRating = Some(1615)))
+    assertEquals(store.m("RTOFF001").opponentRating, None)
+    cai.setPersonaSettings(on.copy(logRating = true))
+    await(cai.newPersona("RTON0001", 125, aiWhite = false, "new-game", None, 0, Some(3), Some(clock), opponentRating = Some(1615)))
+    await(cai.rematchPersona("RTON0001", "RTON0002", 125, aiWhite = true, 0, Some(clock)))
+    val p = store.m("RTON0001")
+    assertEquals((p.opponentRating, store.m("RTON0002").opponentRating), (Some(1615), Some(1615)))
+    assertEquals(ChessmenCiPersona.read(ChessmenCiPersona.write(p) ++ BSONDocument("_id" -> p.gameId)).flatMap(_.opponentRating), Some(1615))
+    await(cai.newPersona("RTGUEST1", 122, aiWhite = false, "new-game", None, 0, None, Some(clock)))
+    assertEquals(store.m("RTGUEST1").opponentRating, None)
+    cai.setPersonaSettings(on)

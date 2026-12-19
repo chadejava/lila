@@ -631,7 +631,8 @@ object ChessmenAiPlayer:
       "from" -> p.from,
       "firstAiPly" -> p.firstAiPly,
       "rematchDepth" -> p.rematchDepth,
-      "event" -> p.event // TASK #035
+      "event" -> p.event, // TASK #035
+      "opponentRating" -> p.opponentRating // CM-P003
     )
 
   /* the persona part of one move in the decision log (chessmen_ci_move): what was asked, what tbase applied, why not */
@@ -663,7 +664,8 @@ object ChessmenAiPlayer:
         "missingPlies" -> ctx.missingPlies.take(40),
         "evalHistory" -> evals.size,
         "recentLosses" -> previous.fold(0)(_.losses.size),
-        "opponentBand" -> p.opponentBand.fold[BSONValue](BSONString("unknown"))(BSONInteger(_))
+        "opponentBand" -> p.opponentBand.fold[BSONValue](BSONString("unknown"))(BSONInteger(_)),
+        "opponentRating" -> p.opponentRating // CM-P003: internal, absent unless persona.log-rating
       )
     )
 

@@ -229,6 +229,7 @@ final class Env(
         sendCi = personaConf.getOptional[Boolean]("send-ci") | true,
         maxEvalHistory = (personaConf.getOptional[Int]("max-eval-history") | 80).atLeast(0).atMost(400),
         openingPlies = (personaConf.getOptional[Int]("opening-plies") | 80).atLeast(0).atMost(400),
+        logRating = personaConf.getOptional[Boolean]("log-rating") | false, // CM-P003
         playingMix = mix
       )
     )

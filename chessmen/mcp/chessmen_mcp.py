@@ -722,7 +722,8 @@ CI_CONVENTIONS = {
                        "from the decision log after a lila restart, nothing missing), partial (rebuilt, missingPlies had no "
                        "record), unavailable (earlier AI moves, none recorded). evalHistory = evaluations sent; recentLosses "
                        "= losses the mistake cooldown counted; opponentBand = the opponent's strength band 1-5 (from the "
-                       "hidden rating, never the rating) or unknown (guests).",
+                       "hidden rating) or unknown (guests); opponentRating (CM-P003, where logged) = the human's hidden "
+                       "rating for this speed when the game started: internal only, never shown to players, no identity.",
     "persona.eval": "the AI's evaluation when it decided: Stockfish's best line, from the AI's side (cp or mate n).",
 }
 
@@ -796,7 +797,7 @@ def _move_doc(d: dict) -> dict:
 
 PERSONA_FIELDS = ("strength", "thinking", "level", "aiColor", "playing", "strategy", "algorithm", "configVersion",
                   "artifacts", "origin", "from", "firstAiPly", "opponentBand", "start", "timeControl", "speed",
-                  "rematchDepth", "v", "at")
+                  "rematchDepth", "v", "at", "event", "opponentRating")
 
 
 def _persona(gid: str) -> dict:
@@ -1132,7 +1133,8 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
     inclusive; default the last 7 days; at most 92 days), optionally one profile (beginner .. expert) and one speed:
     games, human wins / draws / losses, by profile and speed, average length, candidate rank and selection reason
     distributions, thinking and elapsed time distributions, engine failures, retries and fallback to the public
-    address, dropped or failed log writes, storage used. Only logged games (see notLoggedAiGames)."""
+    address, dropped or failed log writes, storage used; byRatingRange = results by the human's hidden rating at
+    game start in 200-point ranges (where logged; counts only, no identity). Only logged games (see notLoggedAiGames)."""
     end = _day(to_date, dt.datetime.now(dt.timezone.utc)) + dt.timedelta(days=1)
     start = _day(from_date, end - dt.timedelta(days=8))
     start = max(start, end - dt.timedelta(days=92))
@@ -1158,7 +1160,20 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
         {"decision.rank": 1, "decision.reason": 1, "timing.intendedMs": 1, "timing.elapsedMs": 1, "timing.category": 1,
          "attempts": 1, "g": 1, "ply": 1, "persona.sent": 1, "persona.fallbacks": 1, "persona.context.recovery": 1})) if ids else []
     personas = list(DB.chessmen_ci_persona.find({"_id": {"$in": list(ids)}},
-                                                {"playing": 1, "strategy": 1, "algorithm": 1, "origin": 1})) if ids else []
+                                                {"playing": 1, "strategy": 1, "algorithm": 1, "origin": 1,
+                                                 "event": 1, "opponentRating": 1})) if ids else []
+    # CM-P003: results by the human's hidden rating at game start, in 200-point ranges (counts only, no identity)
+    rating_of = {p["_id"]: p.get("opponentRating") for p in personas}
+    by_rating: dict = {}
+    for g in games:
+        r = rating_of.get(g["_id"])
+        key = f"{(r // 200) * 200}-{(r // 200) * 200 + 199}" if isinstance(r, int) else "not logged"
+        b = by_rating.setdefault(key, {"games": 0, "humanWins": 0, "draws": 0, "humanLosses": 0, "unfinished": 0, "profiles": {}})
+        b["games"] += 1
+        res = (g.get("end") or {}).get("result")
+        b[{"ai-lost": "humanWins", "draw": "draws", "ai-won": "humanLosses"}.get(res, "unfinished")] += 1
+        b["profiles"][g.get("profile", "?")] = b["profiles"].get(g.get("profile", "?"), 0) + 1
+    by_rating = dict(sorted(by_rating.items(), key=lambda kv: (kv[0] == "not logged", int(kv[0].split("-")[0]) if kv[0][0].isdigit() else 0)))
     fallbacks: dict = {}
     for m in moves:
         for f in ((m.get("persona") or {}).get("fallbacks") or []):
@@ -1192,6 +1207,7 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
         "range": {"from": start.date(), "toInclusive": (end - dt.timedelta(days=1)).date()},
         "filters": {"profile": profile or None, "speed": speed or None},
         "games": total, "byProfileAndSpeed": by,
+        "byRatingRange": by_rating,  # CM-P003
         "averageLengthMoves": round(statistics.mean(lengths), 1) if lengths else None,
         "endReasons": reasons_end,
         "aiMoves": {"logged": len(moves), "expectedInEndedGames": expected, "loggedInEndedGames": logged_ended},
@@ -1209,6 +1225,7 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
             "gamesWithRecord": len(personas), "gamesWithoutRecord": len(games) - len(personas),
             "playing": _dist([p.get("playing") for p in personas]), "strategy": _dist([p.get("strategy") for p in personas]),
             "algorithm": _dist([p.get("algorithm") for p in personas]), "origin": _dist([p.get("origin") for p in personas]),
+            "event": _dist([p.get("event") for p in personas]),  # TASK #035
             "movesWithCiBlock": sum(1 for m in moves if (m.get("persona") or {}).get("sent")),
             "movesWithoutCiBlock": sum(1 for m in moves if (m.get("persona") or {}).get("sent") is False),
             "movesBeforePhase2": sum(1 for m in moves if "persona" not in m),
@@ -1220,7 +1237,10 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
                       "retentionDays": counters.get("retentionDays")},
         "storage": storage,
         "conventions": {"humanResult": "humanWins = the AI lost; humanLosses = the AI won",
-                        "length": "moves (half-moves / 2) from the AI's first ply to the end"},
+                        "length": "moves (half-moves / 2) from the AI's first ply to the end",
+                        "byRatingRange": "the human's hidden rating for the game's speed at game start, 200-point "
+                                         "ranges (CM-P003, dev); 'not logged' = guests or games before logging; counts "
+                                         "only, internal, never shown to players"},
     })
 
 

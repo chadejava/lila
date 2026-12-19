@@ -79,7 +79,8 @@ object ChessmenCiPersona:
       "timeControl" -> p.timeControl,
       "speed" -> p.speed,
       "rematchDepth" -> p.rematchDepth,
-      "event" -> p.event // TASK #035
+      "event" -> p.event, // TASK #035
+      "opponentRating" -> p.opponentRating // CM-P003, internal only
     )
 
   def read(d: Bdoc): Option[Persona] =
@@ -107,5 +108,6 @@ object ChessmenCiPersona:
       timeControl = d.string("timeControl"),
       speed = d.string("speed") | "rapid",
       rematchDepth = d.int("rematchDepth") | 0,
-      event = d.string("event")
+      event = d.string("event"),
+      opponentRating = d.int("opponentRating")
     )

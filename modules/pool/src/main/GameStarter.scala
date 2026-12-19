@@ -71,7 +71,8 @@ final private class GameStarter(
           none,
           0,
           cai.strengthBand(perf.intRating.value).some,
-          game.clock.map(_.config)
+          game.clock.map(_.config),
+          opponentRating = perf.intRating.value.some // CM-P003: kept only with persona.log-rating
         )
       yield
         onStart(game.id)
