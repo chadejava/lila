@@ -4,6 +4,8 @@ For Chacha, Claude and ChatGPT (decided 2026-12-15). It answers a fixed set of q
 never gives out what players must not see:
   - no account numbers, user ids, usernames, ratings, IP addresses, sessions or e-mail addresses;
   - players are described only as "person", "guest" or "AI Player · <strength>".
+  - one exception (CM-P013): get_internal_rating shows the hidden ratings of ONE authorized account (the
+    get_recent_games allow-list) on request; it never lists other members (chessmen_mcp_ratings.py).
 MongoDB has no users on our servers (localhost only), so "read-only" is guaranteed by this code: it only runs
 find / count / aggregate on the game collection and counts on the user collection, and reads log files.
 
@@ -20,6 +22,7 @@ Settings (environment variables, defaults for Bima dev):
   CM_CI_STATUS  Chess Intelligence status address (current version, for ai_game_analysis)
   CM_STOCKFISH  the AI Player's Stockfish binary (its file name is shown, nothing else)
   CM_PORT       9670
+  CM_LILA_CONF  lila's settings file, for bands, ladder, relief and internal-rating (default: this environment's)
 OAuth (TASK #016 phase 1, chessmen_mcp_auth.py): on when CM_PUBLIC_URL is set; then also CM_SIGNIN_URL, CM_PASS_AUD,
   CM_SITE_KEY_ID, CM_SITE_KEY_FILE, CM_MCP_ADMINS, CM_STATE_DIR, CM_AUDIT. Without it the MCP has no sign-in (only for
   a copy that isn't published).
@@ -1290,29 +1293,6 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
     })
 
 
-@tool()
-def get_ai_ratings(speed: str = "") -> str:
-    """JSON (CM-P004, dev): the hidden Glicko-2 rating of each AI Player difficulty profile per speed
-    (chessmen_ai_rating): rating, deviation, games counted, seed and last update; plus counts of counted and
-    not-counted games in chessmen_internal_rating by reason. Internal only, never shown to players."""
-    q = {"speed": {"$in": [speed, "all"]}} if speed else {}
-    rows = [{"profile": d.get("key"), "speed": d.get("speed"), "rating": round(d.get("r", 0)),
-             "deviation": round(d.get("d", 0)), "games": d.get("nb", 0), "seed": d.get("seed"), "updatedAt": d.get("at"),
-             # CM-P006: ladder levels (member-L1..L7, shared across speeds): the target is the seed; settled = the
-             # level is now chosen by its measured rating (deviation below 100), since settledAt
-             **({"target": d.get("seed"), "settled": d.get("d", 999) < 100, "settledAt": d.get("settledAt")}
-                if str(d.get("key", "")).startswith("member-L") else {})}
-            for d in DB.chessmen_ai_rating.find(q).sort([("key", 1), ("speed", 1)])]
-    reasons = {}
-    for d in DB.chessmen_internal_rating.aggregate([{"$group": {"_id": {"c": "$counted", "r": "$reason"}, "n": {"$sum": 1}}}]):
-        k = "counted" if d["_id"].get("c") else f"not counted: {d['_id'].get('r')}"
-        reasons[k] = reasons.get(k, 0) + d["n"]
-    return _json({"aiRatings": rows, "games": reasons,
-                  "conventions": {"seed": "starting rating: CI-REVIEW estimates, ladder levels their target (deviation 200 on dev)",
-                                  "speed": "'all' = one rating shared across speeds (ladder levels, CM-P006)",
-                                  "profilesWithoutGames": "not listed until their first counted game"}})
-
-
 # ---------------------------------------------------------------------------------------------------------------
 # Event analytics (TASK #033 phase 1, lila-fork/docs/reports/TASK_033_EVENT_ANALYTICS_INVESTIGATION.md): community
 # events such as PULUNG. Administrative: these tools name participants by ChessmenNumber, so they answer only when
@@ -1321,6 +1301,10 @@ def get_ai_ratings(speed: str = "") -> str:
 # ---------------------------------------------------------------------------------------------------------------
 
 import chessmen_mcp_events as cm_events  # noqa: E402
+import chessmen_mcp_ratings as cm_ratings  # noqa: E402
+
+# CM-P013: get_internal_rating (authorized accounts only) and get_ai_ratings (AI levels only), chessmen_mcp_ratings.py
+cm_ratings.register(globals())
 
 
 def _event_guard() -> str | None:
