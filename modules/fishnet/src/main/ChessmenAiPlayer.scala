@@ -270,7 +270,7 @@ final class ChessmenAiPlayer(
                   "recentLosses" -> ctx.previous.fold(List.empty[Int])(_.losses),
                   // chessmen: CM-P018, a relief game, and the AI's own last moves (tbase uses them only with
                   // conversion.enabled on)
-                  "relief" -> ctx.persona.relief.isDefined,
+                  "relief" -> gctx.persona.relief.isDefined,
                   "recentMoves" -> ctx.previous.fold(List.empty[String])(_.moves)
                 )
               )
