@@ -59,7 +59,7 @@ final class ChessmenInternalRating(
       personaFu
         .flatMap: persona =>
           val who = users.map(_.map(u => Who(u.id, u.user.isBot, u.user.lame)))
-          decide(game, who, persona, technical, settings.minPlies) match
+          decide(game, who, persona, technical, settings.minPlies, settings.aiMinPlies) match
             case Left(reason) => queue(skip(game, reason))
             case Right(sides) => queue(update(game, sides))
         .recover { case e: Exception => cmLog.warn(s"chessmen internal rating ${game.id}", e) }
@@ -203,7 +203,8 @@ object ChessmenInternalRating:
       enabled: Boolean = false,
       seeds: Map[String, Int] = defaultSeeds,
       seedDeviation: Double = 350,
-      minPlies: Int = 4
+      minPlies: Int = 4, // the members' ratings
+      aiMinPlies: Int = 10 // CM-P006: the AI's own rating only from games of at least this many half-moves
   ):
     // an event prefix that has no seed of its own (e.g. pulung-expert) starts from the plain profile's seed
     def seedOf(key: String): Int =
@@ -222,7 +223,8 @@ object ChessmenInternalRating:
             enabled = s.getOptional[Boolean]("enabled").getOrElse(false),
             seeds = defaultSeeds ++ seeds,
             seedDeviation = s.getOptional[Int]("seed-deviation").fold(350d)(_.toDouble),
-            minPlies = s.getOptional[Int]("min-plies").getOrElse(4)
+            minPlies = s.getOptional[Int]("min-plies").getOrElse(4),
+            aiMinPlies = s.getOptional[Int]("ai-min-plies").getOrElse(10)
           )
 
   case class Who(id: UserId, bot: Boolean, lame: Boolean)
@@ -259,8 +261,10 @@ object ChessmenInternalRating:
       users: ByColor[Option[Who]],
       persona: Option[cai.Persona],
       technical: Boolean,
-      minPlies: Int
+      minPlies: Int,
+      aiMinPlies: Int = 0
   ): Either[String, ByColor[Side]] =
+    val aiCounts = game.playedPlies.value >= aiMinPlies // shorter: the member counts, the AI does not
     if game.rated.yes then Left("rated")
     else if game.aborted || !game.finished then Left("not-finished")
     else if !countedStatuses(game.status) then Left(s"status-${game.status.toString.toLowerCase}")
@@ -277,7 +281,9 @@ object ChessmenInternalRating:
               persona match
                 case Some(pe) if pe.strategy != cai.Persona.baselineStrategy => Left("strategy")
                 case Some(pe) if pe.startFen.isDefined => Left("from-position")
-                case pe => Right(Side.Ai(pe.fold(cai.profileOf(level))(_.difficulty), !pe.exists(_.origin == "relief")))
+                case pe =>
+                  val key = pe.fold(cai.profileOf(level))(_.difficulty)
+                  Right(Side.Ai(key, counts = aiCounts && !pe.exists(_.origin == "relief")))
           case None =>
             users(c) match
               case None => Left("guest")

@@ -75,6 +75,12 @@ class ChessmenInternalRatingTest extends munit.FunSuite:
     // no persona record: the profile from aiLevel
     assertEquals(decideAi(game()).map(_.black), Right(Side.Ai("casual", counts = true)))
 
+  test("CM-P006: under 10 half-moves the member counts, the AI does not"):
+    assertEquals(decide(game(plies = 9), vsAi, None, false, 4, 10).map(_.black), Right(Side.Ai("casual", false)))
+    assertEquals(decide(game(plies = 10), vsAi, None, false, 4, 10).map(_.black), Right(Side.Ai("casual", true)))
+    assertEquals(decide(game(plies = 9), vsAi, None, false, 4, 10).map(_.white), Right(Side.Member(member.id)))
+    assertEquals(Settings().aiMinPlies, 10)
+
   test("relief game: the member counts, the AI does not"):
     assertEquals(decideAi(game(), persona(origin = "relief").some).map(_.black), Right(Side.Ai("casual", false)))
 
