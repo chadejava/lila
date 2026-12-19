@@ -198,6 +198,7 @@ final class ChessmenAiPlayer(
       countedLoss: Option[Int], // CI-1.3: this move's loss as the next cooldown counts it
       defenseLog: String, // CI-1.3 diagnostics for the cmai line ("" when CI did not use the defence)
       diag: JsObject, // tbase's whole diagnostics answer, for the decision log
+      played: Option[String], // CM-P006: the profile key tbase says it played
       endpoint: String, // "direct" (local network) or "public" (through Cloudflare)
       algorithmVersion: Option[String], // top level of tbase's answer (TASK #022 logged it from the diagnostics: empty)
       ciSent: Boolean, // TASK #024 phase 2: the request carried the ci block
@@ -221,7 +222,9 @@ final class ChessmenAiPlayer(
     )
     val lilaFallback = decision.left.toOption.filter(_ != "persona-off").toList
     lilaFallback.foreach(r => fallbackLog(game, gctx, r))
-    val eventDifficulty = gctx.persona.event.map(_ + chessmenAi.profileOf(level))
+    // TASK #035 event profile or CM-P006 ladder level, pinned in the persona; None = the plain profile
+    val eventDifficulty = Some(gctx.persona.difficulty).filter(_ != chessmenAi.profileOf(level))
+    val missingCode = if gctx.persona.ladder.isDefined then "ladder-profile-missing" else "event-profile-missing"
     session(game.id).flatMap: (sid, token) =>
       val color = game.turnColor
       val clock = game.clock.map: c =>
@@ -273,8 +276,8 @@ final class ChessmenAiPlayer(
           case (400, js, _)
               if !plain && eventDifficulty.isDefined && (js \ "code").asOpt[String].contains("difficulty") =>
             // TASK #035: tbase does not know the event profile (removed or misspelled): this move at the normal strength
-            fallbackLog(game, gctx, "event-profile-missing", eventDifficulty)
-            send(withCi, fallbacks :+ "event-profile-missing", plain = true)
+            fallbackLog(game, gctx, missingCode, eventDifficulty)
+            send(withCi, fallbacks :+ missingCode, plain = true)
           case (status, js, _) if withCi && ChessmenCiContext.ciRefusal(status, js).isDefined =>
             // tbase refused the block itself: the same move again as a CI-1.3 request, and no block for the rest
             val code = ChessmenCiContext.ciRefusal(status, js) | "ci"
@@ -314,6 +317,7 @@ final class ChessmenAiPlayer(
                       s"countedLossCp=${text(df \ "countedLossCp")}"
                   else "",
                   d.asOpt[JsObject] | Json.obj(),
+                  (js \ "difficulty").asOpt[String],
                   endpoint,
                   (js \ "algorithmVersion").asOpt[String],
                   withCi,
@@ -537,7 +541,10 @@ final class ChessmenAiPlayer(
               "configVersion" -> configVersion,
               "selector" -> (d \ "selector").asOpt[String],
               "profile" -> chessmenAi.profileOf(level),
-              "personality" -> chessmenAi.personalityOf(level)
+              "personality" -> chessmenAi.personalityOf(level),
+              // CM-P006: the resolved profile key asked for (ladder / event / plain) and the one tbase played
+              "difficulty" -> ctx.persona.difficulty,
+              "played" -> answer.played
             ),
             "engine" -> BSONDocument(
               "depth" -> found.depth,
@@ -634,7 +641,9 @@ object ChessmenAiPlayer:
       "firstAiPly" -> p.firstAiPly,
       "rematchDepth" -> p.rematchDepth,
       "event" -> p.event, // TASK #035
-      "opponentRating" -> p.opponentRating // CM-P003
+      "opponentRating" -> p.opponentRating, // CM-P003
+      "difficulty" -> p.difficulty, // CM-P006: the resolved tbase profile key
+      "ladder" -> p.ladder
     )
 
   /* the persona part of one move in the decision log (chessmen_ci_move): what was asked, what tbase applied, why not */
@@ -667,7 +676,9 @@ object ChessmenAiPlayer:
         "evalHistory" -> evals.size,
         "recentLosses" -> previous.fold(0)(_.losses.size),
         "opponentBand" -> p.opponentBand.fold[BSONValue](BSONString("unknown"))(BSONInteger(_)),
-        "opponentRating" -> p.opponentRating // CM-P003: internal, absent unless persona.log-rating
+        "opponentRating" -> p.opponentRating, // CM-P003: internal, absent unless persona.log-rating
+        "difficulty" -> p.difficulty, // CM-P006
+        "ladder" -> p.ladder
       )
     )
 

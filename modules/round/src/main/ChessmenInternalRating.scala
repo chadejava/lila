@@ -49,6 +49,21 @@ final class ChessmenInternalRating(
 
   def enabled = settings.enabled
 
+  // CM-P006: the ladder levels' ratings (shared across speeds) for the level choice in lila.core.chessmenAi
+  private val ladderLoaded: Funit =
+    if !settings.enabled then funit
+    else
+      aiColl
+        .list[Bdoc](bdoc("speed" -> sharedSpeed))
+        .map:
+          _.foreach: d =>
+            for
+              k <- d.string("key")
+              r <- d.getAsOpt[Double]("r")
+              dev <- d.getAsOpt[Double]("d")
+            do cai.setLadderMeasured(k, r, dev)
+        .recover { case e: Exception => cmLog.warn("chessmen internal rating: ladder ratings not loaded", e) }
+
   /* called by the Finisher for every finished, non-aborted game; never fails the game's end */
   def apply(game: Game, users: ByColor[Option[UserWithPerfs]]): Unit =
     if settings.enabled && game.rated.no then
@@ -154,18 +169,27 @@ final class ChessmenInternalRating(
       val write =
         if !counts then funit
         else
+          val settled = cai.ladder.settledDeviation
+          val switched = isLadder(key) && player.glicko.deviation >= settled && next.deviation < settled
+          if switched then
+            // CM-P006: from now on this level is chosen by its measured rating instead of its target
+            cmLog.info(
+              s"chessmen ladder switch $key: measured ${next.intRating.value} (deviation ${next.deviation.toInt}) " +
+                s"replaces target ${settings.seedOf(key)} after game ${game.id}"
+            )
+          if isLadder(key) then cai.setLadderMeasured(key, next.rating, next.deviation)
           aiColl.update
             .one(
               bid(aiId(key, pk)),
               set(
                 "key" -> key,
-                "speed" -> pk.value,
+                "speed" -> aiSpeed(key, pk),
                 "r" -> next.rating,
                 "d" -> next.deviation,
                 "v" -> next.volatility,
                 "seed" -> seed,
                 "at" -> game.movedAt
-              ) ++ inc("nb" -> 1),
+              ) ++ inc("nb" -> 1) ++ (if switched then bdoc("$min" -> bdoc("settledAt" -> game.movedAt)) else bdoc()),
               upsert = true
             )
             .void
@@ -197,7 +221,7 @@ object ChessmenInternalRating:
     "intermediate" -> 1900,
     "advanced" -> 2200,
     "expert" -> 2500
-  )
+  ) ++ cai.Ladder.defaultTargets.zipWithIndex.map((t, i) => cai.Ladder.key(i + 1) -> t) // CM-P006: seeds = targets
 
   case class Settings(
       enabled: Boolean = false,
@@ -250,7 +274,11 @@ object ChessmenInternalRating:
     Status.InsufficientMaterialClaim
   )
 
-  def aiId(key: String, pk: PerfKey) = s"$key:${pk.value}"
+  // CM-P006: the ladder levels share one rating across speeds for now ("all"); other profiles have one per speed
+  val sharedSpeed = "all"
+  def isLadder(key: String) = cai.Ladder.levelOf(key).isDefined
+  def aiSpeed(key: String, pk: PerfKey) = if isLadder(key) then sharedSpeed else pk.value
+  def aiId(key: String, pk: PerfKey) = s"$key:${aiSpeed(key, pk)}"
 
   def seedPlayer(seed: Int, deviation: Double = 350) =
     GlickoPlayer(Glicko(seed.toDouble, deviation, lila.rating.Glicko.defaultVolatility), 0, None)

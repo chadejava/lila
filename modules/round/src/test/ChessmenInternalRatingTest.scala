@@ -134,3 +134,37 @@ class ChessmenInternalRatingTest extends munit.FunSuite:
     assertEquals(s.seedOf("pulung-advanced"), 2200)
     assertEquals(s.seedOf("unknown"), 1500)
     assertEquals(Settings().enabled, false)
+
+  // ---- CM-P006: strength ladder
+  val ladderOn = cai.Ladder(enabled = true, offset = 150)
+  def pick(r: Int) = cai.ladderPick(r, ladderOn).map(_._1)
+
+  test("ladder: the level closest to rating - 150, a tie goes to the lower level"):
+    cai.Ladder.defaultTargets.indices.foreach(i => cai.setLadderMeasured(cai.Ladder.key(i + 1), 0, 350)) // unsettled
+    assertEquals(pick(1650), Some(5)) // goal 1500
+    assertEquals(pick(1719), Some(5)) // goal 1569
+    assertEquals(pick(1500), Some(4)) // goal 1350: L4 and L5 both 150 away
+    assertEquals(pick(300), Some(1))
+    assertEquals(pick(2600), Some(7))
+    assertEquals(cai.ladderPick(1650, ladderOn).map(_._2), Some(cai.LadderBasis(1650, 1500, 1500, "target")))
+    assertEquals(cai.ladderPick(1650, cai.Ladder()), None) // off
+
+  test("ladder: a settled level (deviation < 100) is chosen by its measured rating"):
+    cai.setLadderMeasured("member-L5", 1720, 80)
+    assertEquals(pick(1450), Some(4)) // goal 1300: L4 1200 (100) beats L5 measured 1720 (420)
+    assertEquals(cai.ladderPick(1870, ladderOn).map(_._2), Some(cai.LadderBasis(1870, 1720, 1720, "measured")))
+    cai.setLadderMeasured("member-L5", 1720, 120) // not settled: the target again
+    assertEquals(cai.ladderPick(1650, ladderOn).map(_._2.source), Some("target"))
+    cai.setLadderMeasured("member-L5", 0, 350)
+
+  test("ladder: persona key, shared rating across speeds, seeds = targets"):
+    assertEquals(persona().copy(ladder = 4.some, event = "member-".some).difficulty, "member-L4")
+    assertEquals(aiId("member-L4", PerfKey.blitz), "member-L4:all")
+    assertEquals(aiId("member-L4", PerfKey.bullet), "member-L4:all")
+    assertEquals(aiId("member-casual", PerfKey.blitz), "member-casual:blitz")
+    assertEquals(Settings().seedOf("member-L1"), 300)
+    assertEquals(Settings().seedOf("member-L7"), 2100)
+    assertEquals(
+      decideAi(game(), persona().copy(ladder = 3.some).some).map(_.black),
+      Right(Side.Ai("member-L3", counts = true))
+    )

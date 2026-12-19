@@ -3,6 +3,7 @@ package lila.fishnet
 import java.util.concurrent.ConcurrentHashMap
 import reactivemongo.api.bson.*
 
+import lila.core.chessmenAi as cai
 import lila.core.chessmenAi.Persona
 import lila.db.dsl.{ *, given }
 
@@ -80,7 +81,13 @@ object ChessmenCiPersona:
       "speed" -> p.speed,
       "rematchDepth" -> p.rematchDepth,
       "event" -> p.event, // TASK #035
-      "opponentRating" -> p.opponentRating // CM-P003, internal only
+      "opponentRating" -> p.opponentRating, // CM-P003, internal only
+      // CM-P006: the ladder level and how it was chosen (internal only), and the resolved tbase profile key
+      "ladder" -> p.ladder,
+      "ladderBasis" -> p.ladderBasis.map(b =>
+        bdoc("rating" -> b.rating, "goal" -> b.goal, "levelRating" -> b.levelRating, "source" -> b.source)
+      ),
+      "difficulty" -> p.difficulty
     )
 
   def read(d: Bdoc): Option[Persona] =
@@ -109,5 +116,15 @@ object ChessmenCiPersona:
       speed = d.string("speed") | "rapid",
       rematchDepth = d.int("rematchDepth") | 0,
       event = d.string("event"),
-      opponentRating = d.int("opponentRating")
+      opponentRating = d.int("opponentRating"),
+      ladder = d.int("ladder"),
+      ladderBasis = d
+        .child("ladderBasis")
+        .flatMap: b =>
+          for
+            r <- b.int("rating")
+            g <- b.int("goal")
+            lr <- b.int("levelRating")
+            s <- b.string("source")
+          yield cai.LadderBasis(r, g, lr, s)
     )

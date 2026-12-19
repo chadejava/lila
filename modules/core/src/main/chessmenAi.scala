@@ -134,12 +134,15 @@ object chessmenAi:
       rematchDepth: Int = 0, // 1 = first rematch, 2 = rematch of a rematch, ...
       event: Option[String] = None, // TASK #035: the event profile prefix this game plays with (pinned), None = normal
       // CM-P003: the human's hidden rating for this speed at game start (internal only, persona.log-rating); no identity
-      opponentRating: Option[Int] = None
+      opponentRating: Option[Int] = None,
+      // CM-P006: the member's strength-ladder level 1-7 (tbase profile member-L<n>), pinned; None = no ladder
+      ladder: Option[Int] = None,
+      ladderBasis: Option[LadderBasis] = None
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
-    // the difficulty sent to tbase: the event's hidden profile (e.g. pulung-expert) or the normal one
-    def difficulty: String = event.fold(profile)(_ + profile)
+    // the difficulty sent to tbase: the ladder level, the event's hidden profile (e.g. pulung-expert) or the normal one
+    def difficulty: String = ladder.fold(event.fold(profile)(_ + profile))(Ladder.key)
 
   object Persona:
     val baselinePlaying = "balanced@1"
@@ -198,6 +201,43 @@ object chessmenAi:
   def setEvent(e: Option[Event]): Unit = eventV = e
   def eventNow: Option[String] = eventV.filter(_.active(java.time.Instant.now)).map(_.prefix)
 
+  /* CM-P006 (lila-fork/docs/reports/CM-P006_STRENGTH_LADDER_DESIGN.md): the member strength ladder. A member's new
+   * Quick Pairing game against the AI Player, or an AI substitution for a member, plays the level whose rating is
+   * closest to (the member's hidden rating for the speed) - offset. A level's rating is its target until its own
+   * hidden rating (CM-P004, shared across speeds) is settled (deviation below settledDeviation), then the measured
+   * one. Config chessmen.ai-fallback.ladder; off unless configured; needs persona records. Guests never. */
+  case class Ladder(
+      enabled: Boolean = false,
+      offset: Int = 150,
+      targets: Vector[Int] = Ladder.defaultTargets,
+      settledDeviation: Double = 100
+  )
+  object Ladder:
+    val defaultTargets = Vector(300, 600, 900, 1200, 1500, 1800, 2100)
+    def key(n: Int): String = s"member-L$n"
+    def levelOf(key: String): Option[Int] = key.stripPrefix("member-L").toIntOption.filter(_ => key.startsWith("member-L"))
+  // how a level was chosen: the member's rating, the goal (rating - offset), the level's rating then and its source
+  case class LadderBasis(rating: Int, goal: Int, levelRating: Int, source: String) // source: "target" | "measured"
+  @volatile private var ladderV = Ladder()
+  def ladder: Ladder = ladderV
+  def setLadder(l: Ladder): Unit = ladderV = l
+  // the levels' own hidden ratings (key -> (rating, deviation)), kept up to date by lila.round.ChessmenInternalRating
+  @volatile private var ladderMeasuredV: Map[String, (Double, Double)] = Map.empty
+  def ladderMeasured: Map[String, (Double, Double)] = ladderMeasuredV
+  def setLadderMeasured(key: String, rating: Double, deviation: Double): Unit =
+    ladderMeasuredV = ladderMeasuredV.updated(key, rating -> deviation)
+  def ladderPick(rating: Int, l: Ladder = ladderV): Option[(Int, LadderBasis)] =
+    if !l.enabled || l.targets.isEmpty then None
+    else
+      val goal = rating - l.offset
+      val levels = l.targets.zipWithIndex.map: (target, i) =>
+        val n = i + 1
+        ladderMeasuredV.get(Ladder.key(n)).filter(_._2 < l.settledDeviation) match
+          case Some((r, _)) => (n, r.round.toInt, "measured")
+          case None => (n, target, "target")
+      val (n, lr, source) = levels.minBy((n, lr, _) => (math.abs(lr - goal), n)) // a tie: the lower level
+      Some(n -> LadderBasis(rating, goal, lr, source))
+
   @volatile private var personaSettingsV = PersonaSettings()
   def personaSettings: PersonaSettings = personaSettingsV
   def setPersonaSettings(s: PersonaSettings): Unit = personaSettingsV = s
@@ -249,6 +289,13 @@ object chessmenAi:
     if !s.enabled || !is(level) then Future.unit
     else
       val roll = java.util.concurrent.ThreadLocalRandom.current().nextDouble()
+      // CM-P006: a member's new game or substitution in standard play gets a ladder level from their hidden rating
+      val picked = opponentRating
+        .filter(_ =>
+          (origin == "new-game" || origin == "substitution") && strategy == Persona.baselineStrategy &&
+            startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
+        )
+        .flatMap(ladderPick(_))
       save:
         Persona(
           gameId = gameId,
@@ -270,7 +317,9 @@ object chessmenAi:
             origin == "new-game" && strategy == Persona.baselineStrategy && startFen.isEmpty &&
               opponentBand.exists(b => b >= 1 && b <= 5)
           ),
-          opponentRating = opponentRating.filter(_ => s.logRating)
+          opponentRating = opponentRating.filter(_ => s.logRating),
+          ladder = picked.map(_._1),
+          ladderBasis = picked.map(_._2)
         )
 
   /* A rematch keeps the previous AI: same strength and thinking personality (aiLevel, copied by the rematch as
@@ -321,7 +370,10 @@ object chessmenAi:
                 )
               ),
               // CM-P003: AI games are casual, so the rating is still the one the previous game started with
-              opponentRating = prev.flatMap(_.opponentRating).filter(_ => personaSettings.logRating)
+              opponentRating = prev.flatMap(_.opponentRating).filter(_ => personaSettings.logRating),
+              // CM-P006: a rematch keeps the level (as it keeps the strength)
+              ladder = prev.flatMap(_.ladder),
+              ladderBasis = prev.flatMap(_.ladderBasis)
             )
 
   /* TASK #027 (lila-fork/docs/QUEEN_ODDS.md): queen odds against the AI Player on /queen-odds (dev only). The

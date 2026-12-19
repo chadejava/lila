@@ -247,6 +247,20 @@ final class Env(
         if to.isAfter(from) && cai.personaSettings.enabled
       yield cai.Event(prefix, from, to)
     cai.event.foreach(e => lila.log("chessmenAi").info(s"AI event strength: $e"))
+    // CM-P006: the member strength ladder (chessmen.ai-fallback.ladder { enabled, offset, targets, settled-deviation })
+    val ladderConf = aiConf.getOptional[Configuration]("ladder") | Configuration.empty
+    cai.setLadder:
+      cai.Ladder(
+        enabled = cai.personaSettings.enabled && (ladderConf.getOptional[Boolean]("enabled") | false),
+        offset = (ladderConf.getOptional[Int]("offset") | 150).atLeast(0).atMost(600),
+        targets = ladderConf
+          .getOptional[Seq[Int]]("targets")
+          .map(_.toVector)
+          .filter(t => t.nonEmpty && t.sizeIs <= 9)
+          .getOrElse(cai.Ladder.defaultTargets),
+        settledDeviation = (ladderConf.getOptional[Int]("settled-deviation") | 100).toDouble
+      )
+    if cai.ladder.enabled then lila.log("chessmenAi").info(s"AI strength ladder: ${cai.ladder}")
     chessmenAi.foreach(p => cai.setCapacity(() => p.capacity()))
     // AI Player substitution for abandoned Quick Pairing games (TASK #020 phase 1); off unless configured
     val subConf = appConfig.getOptional[Configuration]("chessmen.ai-substitution") | Configuration.empty
