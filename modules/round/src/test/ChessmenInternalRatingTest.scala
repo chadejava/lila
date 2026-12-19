@@ -81,6 +81,15 @@ class ChessmenInternalRatingTest extends munit.FunSuite:
     assertEquals(decide(game(plies = 9), vsAi, None, false, 4, 10).map(_.white), Right(Side.Member(member.id)))
     assertEquals(Settings().aiMinPlies, 10)
 
+  test("CM-P023: an excluded member's game against master: the member counts, master's own rating does not"):
+    val master = persona().copy(master = true)
+    val ex = Set(member.id.value)
+    assertEquals(decide(game(), vsAi, master.some, false, 4, 0, ex).map(_.black), Right(Side.Ai("member-master", false)))
+    assertEquals(decide(game(), vsAi, master.some, false, 4, 0, ex).map(_.white), Right(Side.Member(member.id)))
+    assertEquals(decide(game(), vsAi, master.some, false, 4, 0, Set.empty).map(_.black), Right(Side.Ai("member-master", true)))
+    // other levels are never affected by the list
+    assertEquals(decide(game(), vsAi, persona().some, false, 4, 0, ex).map(_.black), Right(Side.Ai("casual", true)))
+
   test("relief game: the member counts, the AI does not"):
     assertEquals(decideAi(game(), persona(origin = "relief").some).map(_.black), Right(Side.Ai("casual", false)))
 

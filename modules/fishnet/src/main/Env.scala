@@ -287,7 +287,9 @@ final class Env(
         searchMs = masterDefaults.searchMs.map: (k, d) =>
           k -> (masterConf.getOptional[Int](s"search-ms.$k") | d).atLeast(50).atMost(10000),
         clockDivisor = (masterConf.getOptional[Int]("clock-divisor") | masterDefaults.clockDivisor).atLeast(5),
-        minSearchMs = (masterConf.getOptional[Int]("min-search-ms") | masterDefaults.minSearchMs).atLeast(20)
+        minSearchMs = (masterConf.getOptional[Int]("min-search-ms") | masterDefaults.minSearchMs).atLeast(20),
+        aiRatingExcluded =
+          (masterConf.getOptional[Seq[String]]("ai-rating-excluded") | Nil).map(_.trim.toLowerCase).filter(_.nonEmpty).toSet
       )
     if cai.master.enabled then lila.log("chessmenAi").info(s"AI master level on: ${cai.master}")
     chessmenAi.foreach(p => cai.setCapacity(() => p.capacity()))

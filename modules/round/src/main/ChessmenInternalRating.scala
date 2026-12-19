@@ -294,7 +294,8 @@ object ChessmenInternalRating:
       persona: Option[cai.Persona],
       technical: Boolean,
       minPlies: Int,
-      aiMinPlies: Int = 0
+      aiMinPlies: Int = 0,
+      masterExcluded: Set[String] = cai.master.aiRatingExcluded // CM-P023
   ): Either[String, ByColor[Side]] =
     val aiCounts = game.playedPlies.value >= aiMinPlies // shorter: the member counts, the AI does not
     if game.rated.yes then Left("rated")
@@ -328,7 +329,13 @@ object ChessmenInternalRating:
         _ <- (white, black) match
           case (Side.Ai(_, _), Side.Ai(_, _)) => Left("ai-vs-ai")
           case _ => Right(())
-      yield ByColor(white, black)
+      yield
+        // CM-P023: the master level's own rating ignores the games of the excluded accounts (the member still counts)
+        val member = List(white, black).collectFirst { case Side.Member(id) => id.value }
+        def keep(s: Side): Side = s match
+          case Side.Ai(key, true) if key == cai.Master.key && member.exists(masterExcluded) => Side.Ai(key, false)
+          case other => other
+        ByColor(keep(white), keep(black))
 
   /* lila's own Glicko-2 computation for one game, with its regulator (both sides are people for the regulator) */
   def compute(

@@ -237,7 +237,9 @@ object chessmenAi:
       nodes: Map[String, Int] = Master.defaultNodes,
       searchMs: Map[String, Int] = Master.defaultSearchMs,
       clockDivisor: Int = 40,
-      minSearchMs: Int = 100
+      minSearchMs: Int = 100,
+      // CM-P023: members whose games against master leave master's own AI rating unchanged (their own rating counts)
+      aiRatingExcluded: Set[String] = Set.empty
   ):
     def applies(userId: String, rating: Int): Boolean = enabled && (rating >= from || testers(userId))
     /* (nodes, movetime ms) of one search; clockMs: the AI's clock before the move (None = no clock) */
