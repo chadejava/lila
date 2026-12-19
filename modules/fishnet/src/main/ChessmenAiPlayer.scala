@@ -86,6 +86,7 @@ final class ChessmenAiPlayer(
       contexts.remove(game.id)
       personas.forget(game.id.value)
       val tech = Option(technical.remove(game.id))
+      chessmenAi.clearTechnical(game.id.value) // CM-P004
       val aiColor = game.players.find(_.isAi).map(_.color)
       val result = game.winnerColor match
         case None => "draw"
@@ -177,6 +178,7 @@ final class ChessmenAiPlayer(
         else
           val kind = ChessmenAiPlayer.failureKind(e)
           technical.put(game.id, s"technical-$kind")
+          chessmenAi.markTechnical(game.id.value) // chessmen: CM-P004, not counted by the internal rating
           log.warn(
             s"cmai t=${java.time.Instant.now} ev=technical game=${game.id} ply=${game.ply.value} " +
               s"aiColor=${aiColor.name} kind=$kind retries=${attempt - 1} error=${e.getMessage}: AI resigns"

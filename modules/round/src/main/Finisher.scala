@@ -21,7 +21,8 @@ final private class Finisher(
     notifier: RoundNotifier,
     crosstableApi: lila.game.CrosstableApi,
     getSocketStatus: Game => Fu[SocketStatus],
-    recentTvGames: RecentTvGames
+    recentTvGames: RecentTvGames,
+    chessmenRating: ChessmenInternalRating // chessmen: CM-P004
 )(using Executor, Translator):
 
   private given play.api.i18n.Lang = defaultLang
@@ -156,6 +157,7 @@ final private class Finisher(
   ): Fu[Option[ByColor[IntRatingDiff]]] =
     val isVsSelf = users.tupled.so((w, b) => w._1.is(b._1))
     (!isVsSelf && !game.aborted).so:
+      chessmenRating(game, users) // chessmen: CM-P004, hidden rating of casual games (off unless configured)
       users.sequence
         .so: users =>
           crosstableApi.add(game).zip(perfsUpdater.save(game, users)).dmap(_._2)

@@ -204,6 +204,19 @@ object chessmenAi:
 
   @volatile private var personaStore: Option[PersonaStore] = None
   def setPersonaStore(s: PersonaStore): Unit = personaStore = s.some
+  // CM-P004: the internal rating reads the persona (difficulty key, origin, strategy) when an AI game ends
+  def personaOf(gameId: String): Future[Option[Persona]] =
+    personaStore.fold(Future.successful(none[Persona]))(_.get(gameId))
+
+  /* CM-P004: games the AI resigned for a technical failure (set by lila.fishnet.ChessmenAiPlayer), so the
+   * internal rating does not count them. Cleared when the AI player sees the game end; old entries expire. */
+  private val technicalEnds = scala.collection.concurrent.TrieMap.empty[String, Long]
+  def markTechnical(gameId: String): Unit =
+    val now = System.currentTimeMillis
+    technicalEnds.filterInPlace((_, at) => now - at < 3600 * 1000)
+    technicalEnds.put(gameId, now)
+  def isTechnical(gameId: String): Boolean = technicalEnds.contains(gameId)
+  def clearTechnical(gameId: String): Unit = technicalEnds.remove(gameId)
 
   @volatile private var capabilitiesV: Option[Capabilities] = None
   def capabilities: Option[Capabilities] = capabilitiesV

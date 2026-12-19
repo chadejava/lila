@@ -137,6 +137,14 @@ final class Env(
 
   private lazy val notifier = RoundNotifier(isUserPresent, notifyApi)
 
+  // chessmen: CM-P004, hidden rating of casual games (chessmen.internal-rating, off by default)
+  private lazy val chessmenInternalRating = ChessmenInternalRating(
+    db(CollName("chessmen_ai_rating")),
+    db(CollName("chessmen_internal_rating")),
+    userApi,
+    ChessmenInternalRating.Settings.load(appConfig)
+  )
+
   private lazy val finisher = wire[Finisher]
 
   private lazy val rematcher: Rematcher = wire[Rematcher]
