@@ -370,12 +370,19 @@ object chessmenAi:
           picked.map(_._1)
         )
 
+  /* CM-P011b: without the ladder, relief plays one band lower: expert -> advanced -> intermediate -> casual ->
+   * member-easy (a tbase profile between member-beginner and member-casual); beginner stays member-beginner */
+  def reliefBand(level: Int): String = (level % 10) match
+    case 1 => "member-beginner"
+    case 2 => "member-easy"
+    case p => "member-" + profiles(p - 2)
+
   /* CM-P011: a member's new game or substitution in standard play, while relief is on for them */
   def withRelief(p: Persona, losses: Option[Int], normalLevel: Option[Int], r: Relief = reliefV): Persona =
     val eligible = r.enabled && (p.origin == "new-game" || p.origin == "substitution") &&
       p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.opponentBand.isDefined
     losses.filter(_ => eligible).fold(p): n =>
-      val played = normalLevel.fold("member-beginner")(l => Ladder.key(math.max(1, l - r.steps)))
+      val played = normalLevel.fold(reliefBand(p.level))(l => Ladder.key(math.max(1, l - r.steps)))
       p.copy(relief = ReliefInfo(n, p.normalDifficulty, played).some)
 
   /* A rematch keeps the previous AI: same strength and thinking personality (aiLevel, copied by the rematch as
