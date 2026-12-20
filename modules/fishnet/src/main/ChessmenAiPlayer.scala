@@ -141,12 +141,16 @@ final class ChessmenAiPlayer(
       startFen = ctx.persona.startFen.filter(_ => game.fromPosition)
       // chessmen: CM-P021, the master level searches deeper (a node limit, its own time and fewer lines)
       asked = ChessmenAiPlayer.searchFor(ctx.persona, speed, clockBefore, multiPv, movetime)
-      found <- pool.search(ChessmenAiPlayer.position(game, moves, startFen), asked.multiPv, asked.movetimeMs, asked.nodes)
+      position = ChessmenAiPlayer.position(game, moves, startFen)
+      searched <- pool.search(position, asked.multiPv, asked.movetimeMs, asked.nodes)
       ciStart = nowMillis
       fromStart = (game.variant.standard && !game.fromPosition || startFen.isDefined) && moves.size == game.sans.size
-      answer <- choose(game, level, speed, found, ChessmenAiPlayer.Context(std.lastOption, game.sans, previous), ctx, std, fromStart)
-    yield (sign, found, answer, nowMillis - ciStart, ctx, previous, asked))
-      .flatMap: (sign, found, answer, ciMs, ctx, previous, asked) =>
+      cctx = ChessmenAiPlayer.Context(std.lastOption, game.sans, previous)
+      first <- choose(game, level, speed, searched, cctx, ctx, std, fromStart)
+      // chessmen: CM-P022b, the book's move was not among Stockfish's lines: search it alone and ask again
+      checked <- checkBook(game, level, speed, searched, cctx, ctx, std, fromStart, position, asked, first)
+    yield (sign, checked._1, checked._2, nowMillis - ciStart, ctx, previous, asked, checked._3))
+      .flatMap: (sign, found, answer, ciMs, ctx, previous, asked, bookCheck) =>
         val waitMs = (answer.thinkingMs - (nowMillis - turnStart)).atLeast(0).atMost(120000)
         ctx.previous = Previous(
           answer.category,
@@ -170,7 +174,7 @@ final class ChessmenAiPlayer(
                 s"thinkMs=${answer.thinkingMs} queueMs=${found.queueMs} searchMs=${found.searchMs} ciMs=$ciMs " +
                 s"waitMs=$waitMs elapsedMs=${nowMillis - turnStart} retries=${attempt - 1}" + answer.defenseLog
             if diagnostics then log.info(line) else log.debug(line)
-            logDecision(game, level, found, answer, asked.movetimeMs, clockBefore, ciMs, waitMs, nowMillis - turnStart, attempt, ctx, previous, eval, asked.nodes)
+            logDecision(game, level, found, answer, asked.movetimeMs, clockBefore, ciMs, waitMs, nowMillis - turnStart, attempt, ctx, previous, eval, asked.nodes, bookCheck)
       .recoverWith { case e: Exception =>
         val badInput = e.isInstanceOf[ChessmenEnginePool.BadInput]
         if !badInput then failedUntil = nowMillis + 60 * 1000
@@ -210,6 +214,49 @@ final class ChessmenAiPlayer(
       fallbacks: List[String] // why the block was not sent or not used as asked (lila's and tbase's reasons)
   )
 
+  /* chessmen: CM-P022b. tbase's book chose a move that is not among Stockfish's lines (status check): search that
+   * move alone with the same budget, add it to the candidates and ask again. The second answer is used only when it
+   * plays the book move; otherwise the first answer stands (normal play exactly as without the check). */
+  private def checkBook(
+      game: Game,
+      level: Int,
+      speed: String,
+      found: ChessmenEnginePool.Result,
+      cctx: ChessmenAiPlayer.Context,
+      gctx: ChessmenCiContext.Game,
+      std: Seq[String],
+      fromStart: Boolean,
+      position: String,
+      asked: ChessmenAiPlayer.Search,
+      first: Answer
+  ): Fu[(ChessmenEnginePool.Result, Answer, Option[JsObject])] =
+    ChessmenAiPlayer.bookCheckMove(first.diag).filterNot(m => found.lines.exists(_.uci == m)) match
+      case None => fuccess((found, first, none))
+      case Some(m) =>
+        val t0 = nowMillis
+        pool
+          .search(position, 1, asked.movetimeMs, asked.nodes, List(m))
+          .flatMap: extra =>
+            extra.lines.find(_.uci == m) match
+              case None => fuccess((found, first, Json.obj("move" -> m, "result" -> "no-line").some))
+              case Some(line) =>
+                val merged = found.copy(lines = found.lines :+ line)
+                choose(game, level, speed, merged, cctx, gctx, std, fromStart, m.some).map: second =>
+                  val played = (second.diag \ "reason").asOpt[String].contains("book")
+                  val info = Json.obj(
+                    "move" -> m,
+                    "cp" -> line.cp,
+                    "mate" -> line.mate,
+                    "searchMs" -> extra.searchMs,
+                    "queueMs" -> extra.queueMs,
+                    "ms" -> (nowMillis - t0),
+                    "result" -> (if played then "played" else "rejected")
+                  )
+                  if played then (merged, second, info.some) else (found, first, info.some)
+          .recover { case e: Exception =>
+            (found, first, Json.obj("move" -> m, "result" -> "failed", "error" -> e.getMessage.take(80)).some)
+          }
+
   private def choose(
       game: Game,
       level: Int,
@@ -218,7 +265,8 @@ final class ChessmenAiPlayer(
       ctx: ChessmenAiPlayer.Context,
       gctx: ChessmenCiContext.Game,
       stdMoves: Seq[String],
-      fromStart: Boolean
+      fromStart: Boolean,
+      bookChecked: Option[String] = None // CM-P022b: the book move searched alone and added to the candidates
   ): Fu[Answer] =
     val settings = chessmenAi.personaSettings
     val decision = ChessmenCiContext.sendDecision(settings, chessmenAi.capabilities, gctx)
@@ -277,8 +325,11 @@ final class ChessmenAiPlayer(
                   "relief" -> gctx.persona.relief.isDefined,
                   "recentMoves" -> ctx.previous.fold(List.empty[String])(_.moves)
                 ) ++ gctx.persona.book.fold(Json.obj())(b =>
-                  // chessmen: CM-P022, the opening-book persona; tbase uses it only with personaBooks.enabled
+                  // chessmen: CM-P022, the opening-book persona; tbase uses it only with personaBooks.enabled.
+                  // CM-P022b: lila can search a book move Stockfish did not send (bookCheck), and says which it added
                   Json.obj("bookPersona" -> b)
+                ) ++ Json.obj("bookCheck" -> true) ++ bookChecked.fold(Json.obj())(m =>
+                  Json.obj("bookChecked" -> m)
                 ) ++ (if gctx.persona.difficulty == chessmenAi.Master.key then
                         // chessmen: CM-P021, the master level's cap on deliberate mistakes per game
                         Json.obj("mistakes" -> ctx.previous.fold(0)(_.mistakes))
@@ -473,7 +524,8 @@ final class ChessmenAiPlayer(
       ctx: ChessmenCiContext.Game,
       previous: Option[Previous], // the memory the decision was made with (ctx already holds this move)
       eval: Option[Eval],
-      nodes: Option[Int] // CM-P021: the node limit of the search (master level)
+      nodes: Option[Int], // CM-P021: the node limit of the search (master level)
+      bookCheck: Option[JsObject] = None // CM-P022b: the book move searched alone, its score and whether it played
   ): Unit =
     if ciLog.enabled then
       try
@@ -587,6 +639,7 @@ final class ChessmenAiPlayer(
               // chessmen: CM-P022, the opening book tbase looked at (kind master / persona, persona, status, depth)
               "book" -> (d \ "book").asOpt[JsObject].map(ChessmenCiLog.bson),
               "bookMove" -> (d \ "reason").asOpt[String].map(_ == "book"),
+              "bookCheck" -> bookCheck.map(ChessmenCiLog.bson),
               "serverMs" -> (d \ "serverMs").asOpt[Double]
             ),
             "timing" -> (ChessmenCiLog.bson(th) ++ BSONDocument(
@@ -644,6 +697,11 @@ object ChessmenAiPlayer:
 
   /* CM-P021: how one move is searched; the master level (persona difficulty member-master) has its own */
   case class Search(multiPv: Int, movetimeMs: Int, nodes: Option[Int])
+
+  // chessmen: CM-P022b, the book move tbase asks lila to search alone (one UCI move, else none)
+  private val UciMove = "^[a-h][1-8][a-h][1-8][qrbn]?$".r
+  def bookCheckMove(diag: JsObject): Option[String] =
+    (diag \ "book" \ "check").asOpt[String].filter(UciMove.matches)
   def searchFor(
       persona: chessmenAi.Persona,
       speed: String,

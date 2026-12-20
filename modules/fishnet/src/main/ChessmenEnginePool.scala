@@ -32,10 +32,18 @@ final class ChessmenEnginePool(
   @volatile private var engineId = "unknown"
 
   /* Candidate moves of a position. `position` is the UCI position command's argument: "startpos moves ..."
-   * (standard castling, e1g1) or "fen ...". CM-P021: with `nodes`, the search also stops after that many nodes. */
-  def search(position: String, multiPv: Int, movetimeMs: Int, nodes: Option[Int] = None): Fu[Result] =
+   * (standard castling, e1g1) or "fen ...". CM-P021: with `nodes`, the search also stops after that many nodes.
+   * chessmen: CM-P022b, with `searchMoves` only those moves are searched (UCI searchmoves). */
+  def search(
+      position: String,
+      multiPv: Int,
+      movetimeMs: Int,
+      nodes: Option[Int] = None,
+      searchMoves: List[String] = Nil
+  ): Fu[Result] =
     val p = Promise[Result]()
-    if !queue.offer(Job(position, multiPv, movetimeMs, nowMillis, p, nodes)) then fufail(Exception("engine queue full"))
+    if !queue.offer(Job(position, multiPv, movetimeMs, nowMillis, p, nodes, searchMoves)) then
+      fufail(Exception("engine queue full"))
     else p.future
 
   def queueLength: Int = queue.size
@@ -165,7 +173,13 @@ final class ChessmenEnginePool(
       send(s"setoption name MultiPV value ${job.multiPv.atLeast(1).atMost(20)}")
       send(s"position ${job.position}")
       // chessmen: CM-P021, a node limit as well (whichever comes first)
-      send(job.nodes.fold(s"go movetime ${job.movetimeMs.atLeast(10)}")(n => s"go nodes ${n.atLeast(1)} movetime ${job.movetimeMs.atLeast(10)}"))
+      // chessmen: CM-P022b, searchmoves: only the named moves
+      val only = if job.searchMoves.isEmpty then "" else job.searchMoves.mkString(" searchmoves ", " ", "")
+      send(
+        job.nodes.fold(s"go movetime ${job.movetimeMs.atLeast(10)}")(n =>
+          s"go nodes ${n.atLeast(1)} movetime ${job.movetimeMs.atLeast(10)}"
+        ) + only
+      )
       val end = System.currentTimeMillis + job.movetimeMs + 5000
       val best = scala.collection.mutable.Map.empty[Int, (Int, Line)] // multipv -> (depth, line)
       var done = false
@@ -202,7 +216,15 @@ object ChessmenEnginePool:
   case class Line(uci: String, cp: Option[Int], mate: Option[Int], reply: Option[String] = None)
   case class Lines(lines: List[Line], depth: Int)
   case class Result(lines: List[Line], depth: Int, searchMs: Int, queueMs: Int)
-  case class Job(position: String, multiPv: Int, movetimeMs: Int, queuedAt: Long, promise: Promise[Result], nodes: Option[Int] = None)
+  case class Job(
+      position: String,
+      multiPv: Int,
+      movetimeMs: Int,
+      queuedAt: Long,
+      promise: Promise[Result],
+      nodes: Option[Int] = None,
+      searchMoves: List[String] = Nil
+  )
 
   /* the input was wrong (the engine refused the position, CI refused the request): trying again cannot help */
   final class BadInput(msg: String) extends Exception(msg)

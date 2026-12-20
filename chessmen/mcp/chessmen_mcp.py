@@ -780,7 +780,9 @@ CI_CONVENTIONS = {
             "persona = the game's letter, depth = the profile's book plies, status hit / rejected (every book move more "
             "than personaBooks.maxLossCp behind Stockfish's best) / miss (position not in the book) / past-depth / "
             "no-persona / loading (books still loading after a tbase start: normal play) / unavailable / off; moves = "
-            "book moves there, usable = those within the limit, played.",
+            "book moves there, usable = those within the limit, played. CM-P022b: status check = the book's move was "
+            "not among Stockfish's lines; lila then searched it alone with the same budget (decision.bookCheck: move, "
+            "cp or mate, searchMs, result played / rejected / failed) and asked again (book.checked).",
 }
 
 
