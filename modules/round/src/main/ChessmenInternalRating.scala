@@ -52,16 +52,17 @@ final class ChessmenInternalRating(
   /* CM-P036 M2: a member's rating after each of these games, from the counted records (the server API's progress
    * history). Only the member's own side; the AI's numbers are never returned. */
   def memberAfter(games: List[(GameId, Color)]): Fu[Map[GameId, Int]] =
-    games.nonEmpty.so:
+    if games.isEmpty then fuccess(Map.empty)
+    else
       val colorOf = games.toMap
       logColl
-        .find(inIds(games.map(_._1)) ++ $doc("counted" -> true))
+        .find(inIds(games.map(_._1.value)) ++ bdoc("counted" -> true))
         .cursor[Bdoc]()
         .list(games.size)
         .map:
           _.flatMap: d =>
             for
-              id <- d.getAsOpt[GameId]("_id")
+              id <- d.string("_id").map(GameId(_))
               color <- colorOf.get(id)
               side <- d.getAsOpt[Bdoc](color.name)
               if side.string("kind").has("member")

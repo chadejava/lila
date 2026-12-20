@@ -340,7 +340,23 @@ final class ChessmenApi(env: Env) extends LilaController(env):
     env.user.repo
       .byId(UserName(number).id)
       .flatMap:
-        case None => fuccess(NotFound(jsonError("No such player.")))
+        case None => // never played on the playground: no rating changes and no games yet
+          fuccess(
+            JsonOk(
+              Json.obj(
+                "number" -> number,
+                "perfs" -> JsObject(seedPerfs.map: pk =>
+                  pk.value -> Json.obj(
+                    "rating" -> lila.rating.Glicko.default.rating.toInt,
+                    "deviation" -> lila.rating.Glicko.default.deviation.toInt,
+                    "games" -> 0,
+                    "provisional" -> true,
+                    "history" -> JsArray()
+                  )),
+                "games" -> JsArray()
+              )
+            )
+          )
         case Some(u) =>
           for
             perfs <- env.user.perfsRepo.perfsOf(u)
@@ -353,7 +369,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
               internal
                 .get(g.id)
                 .orElse(p.ratingAfter.map(_.value))
-                .map(r => (g.perfKey, Json.obj("at" -> g.createdAt, "gameId" -> g.id.value, "rating" -> r)))
+                .map(r => (g.perfKey, Json.obj("at" -> g.createdAt.toString, "gameId" -> g.id.value, "rating" -> r)))
             def ending(g: lila.core.game.Game): String =
               import _root_.chess.Status
               g.status match
@@ -384,7 +400,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                     Json
                       .obj(
                         "id" -> g.id.value,
-                        "at" -> g.createdAt,
+                        "at" -> g.createdAt.toString,
                         "speed" -> g.perfKey.value,
                         "color" -> p.color.name,
                         "result" -> g.winnerColor.fold("draw")(c => if c == p.color then "won" else "lost"),
