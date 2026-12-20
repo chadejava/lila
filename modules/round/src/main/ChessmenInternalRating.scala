@@ -55,7 +55,7 @@ final class ChessmenInternalRating(
     games.nonEmpty.so:
       val colorOf = games.toMap
       logColl
-        .find($inIds(games.map(_._1)) ++ $doc("counted" -> true))
+        .find(inIds(games.map(_._1)) ++ $doc("counted" -> true))
         .cursor[Bdoc]()
         .list(games.size)
         .map:
