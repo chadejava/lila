@@ -774,6 +774,12 @@ CI_CONVENTIONS = {
                        "hidden rating) or unknown (guests); opponentRating (CM-P003, where logged) = the human's hidden "
                        "rating for this speed when the game started: internal only, never shown to players, no identity.",
     "persona.eval": "the AI's evaluation when it decided: Stockfish's best line, from the AI's side (cp or mate n).",
+    "resign": "CM-P031b: a character with a resign rule (decision.resign, every AI move of such a game): thresholdCp, "
+              "movesInRow, minOpponentClockS (the rule, from the tbase profile); streak = the AI's own moves in a row "
+              "with its evaluation at or below thresholdCp (this move included), evalCp = this move's evaluation "
+              "(AI's side, a mate = +/-100000), opponentClockMs, moveNumber, decision: play, clock (lost long enough "
+              "but the opponent is under minOpponentClockS: plays on) or resign (the AI resigned instead of playing "
+              "this move; move.uci is the move it would have played). The game then ends Resign, reason ai-resigned.",
     "character": "CM-P028: a CHARACTER is a clone of a real player's style and strength (the first one: e4cool, "
                  "Chacha's Lichess games); a PERSONA (A-F, O) is a defined AI. persona.character = e4cool, the level "
                  "character-e4cool-<speed> (strength Lichess - 300: bullet 1200, blitz 1420, rapid 1600, classical "
@@ -859,6 +865,18 @@ def _ai_plies(g: dict, ci_game: dict | None) -> list[int]:
 
 def _logged_plies(gid: str) -> list[int]:
     return sorted(d["ply"] for d in DB.chessmen_ci_move.find({"_id": {"$regex": f"^{gid}:"}}, {"ply": 1}))
+
+
+def _resigned(gid: str):
+    """CM-P031b: the AI's resignation by its character's resign rule (None: it did not resign that way)"""
+    d = DB.chessmen_ci_move.find_one({"_id": {"$gte": f"{gid}:", "$lt": f"{gid};"}, "decision.resign.decision": "resign"},
+                                     {"ply": 1, "decision.resign": 1})
+    if not d:
+        return None
+    rs = (d.get("decision") or {}).get("resign") or {}
+    return {"ply": d.get("ply"), "moveNumber": rs.get("moveNumber"), "evalCp": rs.get("evalCp"), "streak": rs.get("streak"),
+            "thresholdCp": rs.get("thresholdCp"), "movesInRow": rs.get("movesInRow"),
+            "opponentClockMs": rs.get("opponentClockMs"), "minOpponentClockS": rs.get("minOpponentClockS")}
 
 
 def _move_doc(d: dict) -> dict:
@@ -980,6 +998,7 @@ def get_game(game_id: str) -> str:
     rel = (DB.chessmen_ci_persona.find_one({"_id": gid}, {"relief": 1}) or {}).get("relief")
     ci["relief"] = ({"active": True, "losses": rel.get("losses"), "normal": rel.get("normal"), "played": rel.get("played")}
                     if isinstance(rel, dict) else {"active": False})
+    ci["aiResigned"] = _resigned(gid)  # CM-P031b: by the character's resign rule (eval, move number), else None
     ci["contextRecoveries"] = cg.get("contextRecoveries", []) if cg else []
     ci["ciRequests"] = _fallback_counts(gid)
     missing = [p for p in expected if p not in set(logged)]
@@ -1023,6 +1042,7 @@ def get_ci_decisions(game_id: str, from_ply: int = 0, to_ply: int = 9999, limit:
         "missingPlies": missing,
         # CM-P011: whether the game was a relief game (after the member's losing streak), and its streak and levels
         "relief": (DB.chessmen_ci_persona.find_one({"_id": gid}, {"relief": 1}) or {}).get("relief"),
+        "aiResigned": _resigned(gid),  # CM-P031b
         "decisions": [_move_doc(d) for d in docs],
         "conventions": CI_CONVENTIONS,
     })

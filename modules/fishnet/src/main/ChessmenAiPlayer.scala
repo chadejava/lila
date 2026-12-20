@@ -162,9 +162,17 @@ final class ChessmenAiPlayer(
         ).some
         val eval = ChessmenAiPlayer.evalOf(found, game.ply.value)
         eval.foreach(ctx.addEval(_, chessmenAi.personaSettings.maxEvalHistory))
+        // chessmen: CM-P031b, a character resigns by its profile's rule (lost for movesInRow own moves, opponent's clock)
+        val opponentClock = game.clock.map(_.remainingTime(!aiColor).millis.toInt)
+        val resign = answer.resign.map(ChessmenAiPlayer.resignCheck(_, ctx.evals, game.ply.value, opponentClock))
         LilaFuture.delay(waitMs.millis):
           fuccess:
-            Bus.pub(Tell(game.id, RoundBus.FishnetPlay(chess.format.Uci(answer.move).get, sign)))
+            if resign.exists(_.resign) then
+              Bus.pub(Tell(game.id, RoundBus.ChessmenResignAi))
+              log.info:
+                s"cmai t=${java.time.Instant.now} ev=resign game=${game.id} ply=${game.ply.value} " +
+                  s"profile=${answer.played | chessmenAi.profileOf(level)} ${resign.so(_.logText)}"
+            else Bus.pub(Tell(game.id, RoundBus.FishnetPlay(chess.format.Uci(answer.move).get, sign)))
             val line =
               s"cmai t=${java.time.Instant.now} ev=move game=${game.id} ply=${game.ply.value} " +
                 s"tc=${game.clock.so(_.config.show)} profile=${chessmenAi.profileOf(level)} " +
@@ -174,7 +182,7 @@ final class ChessmenAiPlayer(
                 s"thinkMs=${answer.thinkingMs} queueMs=${found.queueMs} searchMs=${found.searchMs} ciMs=$ciMs " +
                 s"waitMs=$waitMs elapsedMs=${nowMillis - turnStart} retries=${attempt - 1}" + answer.defenseLog
             if diagnostics then log.info(line) else log.debug(line)
-            logDecision(game, level, found, answer, asked.movetimeMs, clockBefore, ciMs, waitMs, nowMillis - turnStart, attempt, ctx, previous, eval, asked.nodes, bookCheck)
+            logDecision(game, level, found, answer, asked.movetimeMs, clockBefore, ciMs, waitMs, nowMillis - turnStart, attempt, ctx, previous, eval, asked.nodes, bookCheck, resign)
       .recoverWith { case e: Exception =>
         val badInput = e.isInstanceOf[ChessmenEnginePool.BadInput]
         if !badInput then failedUntil = nowMillis + 60 * 1000
@@ -211,7 +219,8 @@ final class ChessmenAiPlayer(
       endpoint: String, // "direct" (local network) or "public" (through Cloudflare)
       algorithmVersion: Option[String], // top level of tbase's answer (TASK #022 logged it from the diagnostics: empty)
       ciSent: Boolean, // TASK #024 phase 2: the request carried the ci block
-      fallbacks: List[String] // why the block was not sent or not used as asked (lila's and tbase's reasons)
+      fallbacks: List[String], // why the block was not sent or not used as asked (lila's and tbase's reasons)
+      resign: Option[ChessmenAiPlayer.ResignRule] = None // chessmen: CM-P031b, the profile's resign rule (tbase)
   )
 
   /* chessmen: CM-P022b. tbase's book chose a move that is not among Stockfish's lines (status check): search that
@@ -390,7 +399,8 @@ final class ChessmenAiPlayer(
                   endpoint,
                   (js \ "algorithmVersion").asOpt[String],
                   withCi,
-                  fallbacks ++ tbaseFallbacks(game, gctx, d)
+                  fallbacks ++ tbaseFallbacks(game, gctx, d),
+                  ChessmenAiPlayer.resignRule(js \ "resign")
                 )
               )
             case _ => fufail(Exception(s"bad CI answer $js"))
@@ -528,7 +538,8 @@ final class ChessmenAiPlayer(
       previous: Option[Previous], // the memory the decision was made with (ctx already holds this move)
       eval: Option[Eval],
       nodes: Option[Int], // CM-P021: the node limit of the search (master level)
-      bookCheck: Option[JsObject] = None // CM-P022b: the book move searched alone, its score and whether it played
+      bookCheck: Option[JsObject] = None, // CM-P022b: the book move searched alone, its score and whether it played
+      resign: Option[ChessmenAiPlayer.ResignCheck] = None // CM-P031b: the resign rule's check (characters with a rule)
   ): Unit =
     if ciLog.enabled then
       try
@@ -647,6 +658,8 @@ final class ChessmenAiPlayer(
               // chessmen: CM-P028, a character's style rules (checks, queenMate, endgameTempo: which fired)
               "style" -> (d \ "style").asOpt[JsObject].map(ChessmenCiLog.bson),
               "character" -> ctx.persona.character,
+              // chessmen: CM-P031b, the resign check (rule, own moves in a row lost, opponent's clock, decision)
+              "resign" -> resign.map(r => ChessmenCiLog.bson(r.json(game.ply.value))),
               "serverMs" -> (d \ "serverMs").asOpt[Double]
             ),
             "timing" -> (ChessmenCiLog.bson(th) ++ BSONDocument(
@@ -701,6 +714,54 @@ final class ChessmenAiPlayer(
     if chessmenAi.personaSettings.enabled then refreshCapabilities()
 
 object ChessmenAiPlayer:
+
+  /* chessmen: CM-P031b. A profile's resign rule, from tbase's answer (any character with a "resign" block): resign when
+   * the AI's own evaluation is at or below thresholdCp for movesInRow of its own moves in a row (this move included),
+   * but never while the opponent's clock is under minOpponentClockS. */
+  case class ResignRule(thresholdCp: Int, movesInRow: Int, minOpponentClockS: Int)
+
+  /* decision: "resign", "clock" (lost long enough, but the opponent is short of time: play on) or "play" */
+  case class ResignCheck(rule: ResignRule, streak: Int, evalCp: Option[Int], opponentClockMs: Option[Int], decision: String):
+    def resign = decision == "resign"
+    def json(ply: Int): JsObject = Json.obj(
+      "thresholdCp" -> rule.thresholdCp,
+      "movesInRow" -> rule.movesInRow,
+      "minOpponentClockS" -> rule.minOpponentClockS,
+      "streak" -> streak,
+      "evalCp" -> evalCp,
+      "opponentClockMs" -> opponentClockMs,
+      "moveNumber" -> (ply / 2 + 1),
+      "decision" -> decision
+    )
+    def logText =
+      s"evalCp=${evalCp.fold("-")(_.toString)} streak=$streak/${rule.movesInRow} thresholdCp=${rule.thresholdCp} " +
+        s"opponentClockMs=${opponentClockMs.fold("-")(_.toString)} minOpponentClockS=${rule.minOpponentClockS}"
+
+  def resignRule(js: JsLookupResult): Option[ResignRule] =
+    js.asOpt[JsObject]
+      .filter(o => (o \ "enabled").asOpt[Boolean].forall(identity))
+      .flatMap: o =>
+        for
+          t <- (o \ "thresholdCp").asOpt[Int]
+          n <- (o \ "movesInRow").asOpt[Int]
+        yield ResignRule(t, n.atLeast(1), (o \ "minOpponentClockS").asOpt[Int].getOrElse(0).atLeast(0))
+
+  /* an evaluation in centipawns from the AI's side; a mate counts as +/- 100000 */
+  def evalCp(e: Eval): Option[Int] = e.mate.map(m => if m > 0 then 100000 else -100000).orElse(e.cp)
+
+  /* evals: the AI's own evaluations (this move's included), at its plies (2 apart); ply: this move's ply */
+  def resignCheck(rule: ResignRule, evals: Vector[Eval], ply: Int, opponentClockMs: Option[Int]): ResignCheck =
+    val byPly = evals.map(e => e.ply -> e).toMap
+    val streak = Iterator
+      .iterate(ply)(_ - 2)
+      .takeWhile(_ >= 0)
+      .map(byPly.get(_).flatMap(evalCp))
+      .takeWhile(_.exists(_ <= rule.thresholdCp))
+      .size
+    val lost = streak >= rule.movesInRow
+    val shortClock = opponentClockMs.exists(_ < rule.minOpponentClockS * 1000)
+    val decision = if !lost then "play" else if shortClock then "clock" else "resign"
+    ResignCheck(rule, streak, byPly.get(ply).flatMap(evalCp), opponentClockMs, decision)
 
   /* CM-P021: how one move is searched; the master level (persona difficulty member-master) has its own */
   case class Search(multiPv: Int, movetimeMs: Int, nodes: Option[Int])
