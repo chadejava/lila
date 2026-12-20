@@ -774,6 +774,13 @@ CI_CONVENTIONS = {
                        "hidden rating) or unknown (guests); opponentRating (CM-P003, where logged) = the human's hidden "
                        "rating for this speed when the game started: internal only, never shown to players, no identity.",
     "persona.eval": "the AI's evaluation when it decided: Stockfish's best line, from the AI's side (cp or mate n).",
+    "book": "CM-P022: persona.book = the game's opening persona A-F, drawn by lila per standard game (a rematch keeps "
+            "it). decision.bookMove = true when the move came from an opening book. decision.book = tbase's book step: "
+            "kind persona (CM-P017 books A-F, or O for the lower levels) or master (mainline-1), name = the book played, "
+            "persona = the game's letter, depth = the profile's book plies, status hit / rejected (every book move more "
+            "than personaBooks.maxLossCp behind Stockfish's best) / miss (position not in the book) / past-depth / "
+            "no-persona / loading (books still loading after a tbase start: normal play) / unavailable / off; moves = "
+            "book moves there, usable = those within the limit, played.",
 }
 
 
@@ -851,7 +858,8 @@ def _move_doc(d: dict) -> dict:
 PERSONA_FIELDS = ("strength", "thinking", "level", "aiColor", "playing", "strategy", "algorithm", "configVersion",
                   "artifacts", "origin", "from", "firstAiPly", "opponentBand", "start", "timeControl", "speed",
                   "rematchDepth", "v", "at", "event", "opponentRating", "ladder", "ladderBasis", "difficulty",
-                  "relief")  # CM-P011: {losses, normal, played} in relief games
+                  "relief",  # CM-P011: {losses, normal, played} in relief games
+                  "book")    # CM-P022: the game's opening-book persona letter A-F (standard games; a rematch keeps it)
 
 
 def _persona(gid: str) -> dict:

@@ -276,6 +276,9 @@ final class ChessmenAiPlayer(
                   // conversion.enabled on)
                   "relief" -> gctx.persona.relief.isDefined,
                   "recentMoves" -> ctx.previous.fold(List.empty[String])(_.moves)
+                ) ++ gctx.persona.book.fold(Json.obj())(b =>
+                  // chessmen: CM-P022, the opening-book persona; tbase uses it only with personaBooks.enabled
+                  Json.obj("bookPersona" -> b)
                 ) ++ (if gctx.persona.difficulty == chessmenAi.Master.key then
                         // chessmen: CM-P021, the master level's cap on deliberate mistakes per game
                         Json.obj("mistakes" -> ctx.previous.fold(0)(_.mistakes))
@@ -581,6 +584,9 @@ final class ChessmenAiPlayer(
               "defense" -> ChessmenCiLog.bson(df),
               // chessmen: CM-P018, conversion / back-and-forth / mate in 1 / relief generosity (only when tbase ran it)
               "conversion" -> (d \ "conversion").asOpt[JsObject].map(ChessmenCiLog.bson),
+              // chessmen: CM-P022, the opening book tbase looked at (kind master / persona, persona, status, depth)
+              "book" -> (d \ "book").asOpt[JsObject].map(ChessmenCiLog.bson),
+              "bookMove" -> (d \ "reason").asOpt[String].map(_ == "book"),
               "serverMs" -> (d \ "serverMs").asOpt[Double]
             ),
             "timing" -> (ChessmenCiLog.bson(th) ++ BSONDocument(

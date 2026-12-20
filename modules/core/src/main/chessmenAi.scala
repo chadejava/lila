@@ -141,7 +141,10 @@ object chessmenAi:
       // CM-P011: a relief game (after a losing streak): the streak, the difficulty it would have had, the one it plays
       relief: Option[ReliefInfo] = None,
       // CM-P021: the master level (tbase profile member-master), pinned; it replaces the ladder and the event profile
-      master: Boolean = false
+      master: Boolean = false,
+      // chessmen: CM-P022, the opening-book persona A-F, drawn once per game (standard start only) and kept by a
+      // rematch; tbase decides per AI level whether it plays that persona's book, book O or none (personaBooks.enabled)
+      book: Option[String] = None
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
@@ -151,6 +154,12 @@ object chessmenAi:
       if master then Master.key else ladder.fold(event.fold(profile)(_ + profile))(Ladder.key)
 
   object Persona:
+    // chessmen: CM-P022, the persona opening books (CM-P017 A-F; O is chosen by tbase for 500-1000 levels)
+    val books = Vector("A", "B", "C", "D", "E", "F")
+    def drawBook(roll: Double): String = books(math.min(books.size - 1, math.max(0, (roll * books.size).toInt)))
+    // a new game in standard play draws a persona; a rematch keeps the previous one (draws one if it had none)
+    def bookFor(standard: Boolean, previous: Option[String], roll: Double): Option[String] =
+      Option.when(standard)(previous.getOrElse(drawBook(roll)))
     val baselinePlaying = "balanced@1"
     val baselineStrategy = "standard@1"
     val baselineAlgorithm = "weighted@1"
@@ -406,7 +415,12 @@ object chessmenAi:
           opponentRating = opponentRating.filter(_ => s.logRating),
           ladder = picked.map(_._1),
           ladderBasis = picked.map(_._2),
-          master = isMaster
+          master = isMaster,
+          book = Persona.bookFor(
+            strategy == Persona.baselineStrategy && startFen.isEmpty,
+            none,
+            java.util.concurrent.ThreadLocalRandom.current().nextDouble()
+          )
           ),
           reliefLosses,
           picked.map(_._1)
@@ -486,7 +500,13 @@ object chessmenAi:
               // CM-P011: a rematch after a relief loss or draw stays relief; after the member's win it is a normal game
               relief = prev.flatMap(_.relief).filter(_ => reliefV.enabled && !memberWon),
               // CM-P021: a rematch keeps the master level (as it keeps the strength)
-              master = prev.exists(_.master)
+              master = prev.exists(_.master),
+              // chessmen: CM-P022, a rematch keeps the opening-book persona (standard play only)
+              book = Persona.bookFor(
+                startFen.isEmpty && prev.forall(p => p.strategy == Persona.baselineStrategy && p.startFen.isEmpty),
+                prev.flatMap(_.book),
+                java.util.concurrent.ThreadLocalRandom.current().nextDouble()
+              )
             )
 
   /* TASK #027 (lila-fork/docs/QUEEN_ODDS.md): queen odds against the AI Player on /queen-odds (dev only). The
