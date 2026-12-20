@@ -782,7 +782,10 @@ CI_CONVENTIONS = {
             "no-persona / loading (books still loading after a tbase start: normal play) / unavailable / off; moves = "
             "book moves there, usable = those within the limit, played. CM-P022b: status check = the book's move was "
             "not among Stockfish's lines; lila then searched it alone with the same budget (decision.bookCheck: move, "
-            "cp or mate, searchMs, result played / rejected / failed) and asked again (book.checked).",
+            "cp or mate, searchMs, result played / rejected / failed) and asked again (book.checked). CM-P022c: "
+            "result rejected with bookPlayed = the checked move was too far behind and another book move was played "
+            "instead (records before CM-P022c said played there). Master plays the game's persona book first (depth "
+            "13); book.fallbackFrom (e.g. F:miss) = the persona book had no entry and master's mainline-1 was used.",
 }
 
 

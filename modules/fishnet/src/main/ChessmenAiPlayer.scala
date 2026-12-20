@@ -242,17 +242,17 @@ final class ChessmenAiPlayer(
               case Some(line) =>
                 val merged = found.copy(lines = found.lines :+ line)
                 choose(game, level, speed, merged, cctx, gctx, std, fromStart, m.some).map: second =>
-                  val played = (second.diag \ "reason").asOpt[String].contains("book")
+                  val fromBook = (second.diag \ "reason").asOpt[String].contains("book")
                   val info = Json.obj(
                     "move" -> m,
                     "cp" -> line.cp,
                     "mate" -> line.mate,
                     "searchMs" -> extra.searchMs,
                     "queueMs" -> extra.queueMs,
-                    "ms" -> (nowMillis - t0),
-                    "result" -> (if played then "played" else "rejected")
-                  )
-                  if played then (merged, second, info.some) else (found, first, info.some)
+                    "ms" -> (nowMillis - t0)
+                  ) ++ ChessmenAiPlayer.bookCheckResult(m, fromBook, second.move)
+                  // a book answer is used: the checked move, or (CM-P022c) another book move when the checked one was rejected
+                  if fromBook then (merged, second, info.some) else (found, first, info.some)
           .recover { case e: Exception =>
             (found, first, Json.obj("move" -> m, "result" -> "failed", "error" -> e.getMessage.take(80)).some)
           }
@@ -702,6 +702,12 @@ object ChessmenAiPlayer:
   private val UciMove = "^[a-h][1-8][a-h][1-8][qrbn]?$".r
   def bookCheckMove(diag: JsObject): Option[String] =
     (diag \ "book" \ "check").asOpt[String].filter(UciMove.matches)
+  /* CM-P022c: the bookCheck record says what happened to the checked move: played; rejected (beyond the 50 cp rule)
+   * with another book move played instead (bookPlayed); or rejected with normal play */
+  def bookCheckResult(checked: String, fromBook: Boolean, playedMove: String): JsObject =
+    if fromBook && playedMove == checked then Json.obj("result" -> "played")
+    else if fromBook then Json.obj("result" -> "rejected", "bookPlayed" -> playedMove)
+    else Json.obj("result" -> "rejected")
   def searchFor(
       persona: chessmenAi.Persona,
       speed: String,
