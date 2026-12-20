@@ -778,8 +778,11 @@ CI_CONVENTIONS = {
               "movesInRow, minOpponentClockS (the rule, from the tbase profile); streak = the AI's own moves in a row "
               "with its evaluation at or below thresholdCp (this move included), evalCp = this move's evaluation "
               "(AI's side, a mate = +/-100000), opponentClockMs, moveNumber, decision: play, clock (lost long enough "
-              "but the opponent is under minOpponentClockS: plays on) or resign (the AI resigned instead of playing "
-              "this move; move.uci is the move it would have played). The game then ends Resign, reason ai-resigned.",
+              "but the opponent is under minOpponentClockS: plays on), roll (CM-P031b note: the rule fired but the "
+              "probability roll said play on) or resign (the AI resigned instead of playing this move; move.uci is the "
+              "move it would have played). probability = the chance to resign once the rule fires (per speed, rolled "
+              "again on each move), roll = that move's draw (resign when roll < probability). The game then ends "
+              "Resign, reason ai-resigned.",
     "linkErrors": "CM-P030 (tbase thinking.linkErrors, DEV only for now): errors where humans make them. Per decision in "
                   "timing: critical = {score 0-1 (gap to the 2nd move, moves within 50 cp, tactics, hanging pieces, eval "
                   "swing), critical (only one move within criticalGapCp, 100 cp), gapCp (2nd move's distance), close (moves "
@@ -885,7 +888,11 @@ def _resigned(gid: str):
     rs = (d.get("decision") or {}).get("resign") or {}
     return {"ply": d.get("ply"), "moveNumber": rs.get("moveNumber"), "evalCp": rs.get("evalCp"), "streak": rs.get("streak"),
             "thresholdCp": rs.get("thresholdCp"), "movesInRow": rs.get("movesInRow"),
-            "opponentClockMs": rs.get("opponentClockMs"), "minOpponentClockS": rs.get("minOpponentClockS")}
+            "opponentClockMs": rs.get("opponentClockMs"), "minOpponentClockS": rs.get("minOpponentClockS"),
+            "probability": rs.get("probability"), "roll": rs.get("roll"),
+            # CM-P031b note: moves where the rule fired but the roll said play on, before the resignation
+            "rolledOn": DB.chessmen_ci_move.count_documents({"_id": {"$gte": f"{gid}:", "$lt": f"{gid};"},
+                                                            "decision.resign.decision": "roll"})}
 
 
 def _link_errors(gid: str):

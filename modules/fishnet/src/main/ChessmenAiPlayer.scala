@@ -164,7 +164,9 @@ final class ChessmenAiPlayer(
         eval.foreach(ctx.addEval(_, chessmenAi.personaSettings.maxEvalHistory))
         // chessmen: CM-P031b, a character resigns by its profile's rule (lost for movesInRow own moves, opponent's clock)
         val opponentClock = game.clock.map(_.remainingTime(!aiColor).millis.toInt)
-        val resign = answer.resign.map(ChessmenAiPlayer.resignCheck(_, ctx.evals, game.ply.value, opponentClock))
+        val resign = answer.resign.map: rule =>
+          // CM-P031b note: once the rule fires, resign with the rule's probability, rolled again on each move
+          ChessmenAiPlayer.resignCheck(rule, ctx.evals, game.ply.value, opponentClock, java.util.concurrent.ThreadLocalRandom.current().nextDouble())
         LilaFuture.delay(waitMs.millis):
           fuccess:
             if resign.exists(_.resign) then
@@ -718,10 +720,18 @@ object ChessmenAiPlayer:
   /* chessmen: CM-P031b. A profile's resign rule, from tbase's answer (any character with a "resign" block): resign when
    * the AI's own evaluation is at or below thresholdCp for movesInRow of its own moves in a row (this move included),
    * but never while the opponent's clock is under minOpponentClockS. */
-  case class ResignRule(thresholdCp: Int, movesInRow: Int, minOpponentClockS: Int)
+  case class ResignRule(thresholdCp: Int, movesInRow: Int, minOpponentClockS: Int, probability: Double = 1.0)
 
-  /* decision: "resign", "clock" (lost long enough, but the opponent is short of time: play on) or "play" */
-  case class ResignCheck(rule: ResignRule, streak: Int, evalCp: Option[Int], opponentClockMs: Option[Int], decision: String):
+  /* decision: "resign", "clock" (lost long enough, but the opponent is short of time: play on), "roll" (the rule fired,
+   * but the probability roll says play on; CM-P031b note) or "play". roll: the move's draw, when the rule fired. */
+  case class ResignCheck(
+      rule: ResignRule,
+      streak: Int,
+      evalCp: Option[Int],
+      opponentClockMs: Option[Int],
+      decision: String,
+      roll: Option[Double] = None
+  ):
     def resign = decision == "resign"
     def json(ply: Int): JsObject = Json.obj(
       "thresholdCp" -> rule.thresholdCp,
@@ -731,11 +741,14 @@ object ChessmenAiPlayer:
       "evalCp" -> evalCp,
       "opponentClockMs" -> opponentClockMs,
       "moveNumber" -> (ply / 2 + 1),
-      "decision" -> decision
+      "decision" -> decision,
+      "probability" -> rule.probability,
+      "roll" -> roll.map(r => Math.round(r * 10000) / 10000d)
     )
     def logText =
       s"evalCp=${evalCp.fold("-")(_.toString)} streak=$streak/${rule.movesInRow} thresholdCp=${rule.thresholdCp} " +
-        s"opponentClockMs=${opponentClockMs.fold("-")(_.toString)} minOpponentClockS=${rule.minOpponentClockS}"
+        s"opponentClockMs=${opponentClockMs.fold("-")(_.toString)} minOpponentClockS=${rule.minOpponentClockS} " +
+        s"probability=${rule.probability} roll=${roll.fold("-")(r => f"$r%.4f")}"
 
   def resignRule(js: JsLookupResult): Option[ResignRule] =
     js.asOpt[JsObject]
@@ -744,13 +757,24 @@ object ChessmenAiPlayer:
         for
           t <- (o \ "thresholdCp").asOpt[Int]
           n <- (o \ "movesInRow").asOpt[Int]
-        yield ResignRule(t, n.atLeast(1), (o \ "minOpponentClockS").asOpt[Int].getOrElse(0).atLeast(0))
+        yield ResignRule(
+          t,
+          n.atLeast(1),
+          (o \ "minOpponentClockS").asOpt[Int].getOrElse(0).atLeast(0),
+          (o \ "probability").asOpt[Double].filter(p => p > 0 && p <= 1).getOrElse(1.0)
+        )
 
   /* an evaluation in centipawns from the AI's side; a mate counts as +/- 100000 */
   def evalCp(e: Eval): Option[Int] = e.mate.map(m => if m > 0 then 100000 else -100000).orElse(e.cp)
 
   /* evals: the AI's own evaluations (this move's included), at its plies (2 apart); ply: this move's ply */
-  def resignCheck(rule: ResignRule, evals: Vector[Eval], ply: Int, opponentClockMs: Option[Int]): ResignCheck =
+  def resignCheck(
+      rule: ResignRule,
+      evals: Vector[Eval],
+      ply: Int,
+      opponentClockMs: Option[Int],
+      roll: Double = 0d
+  ): ResignCheck =
     val byPly = evals.map(e => e.ply -> e).toMap
     val streak = Iterator
       .iterate(ply)(_ - 2)
@@ -760,8 +784,10 @@ object ChessmenAiPlayer:
       .size
     val lost = streak >= rule.movesInRow
     val shortClock = opponentClockMs.exists(_ < rule.minOpponentClockS * 1000)
-    val decision = if !lost then "play" else if shortClock then "clock" else "resign"
-    ResignCheck(rule, streak, byPly.get(ply).flatMap(evalCp), opponentClockMs, decision)
+    val fired = lost && !shortClock
+    val decision =
+      if !lost then "play" else if shortClock then "clock" else if roll < rule.probability then "resign" else "roll"
+    ResignCheck(rule, streak, byPly.get(ply).flatMap(evalCp), opponentClockMs, decision, Option.when(fired)(roll))
 
   /* CM-P021: how one move is searched; the master level (persona difficulty member-master) has its own */
   case class Search(multiPv: Int, movetimeMs: Int, nodes: Option[Int])

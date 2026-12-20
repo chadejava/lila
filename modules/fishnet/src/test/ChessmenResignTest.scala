@@ -49,3 +49,33 @@ final class ChessmenResignTest extends munit.FunSuite:
     assertEquals((j \ "moveNumber").as[Int], 21)
     assertEquals((j \ "decision").as[String], "resign")
     assertEquals((j \ "streak").as[Int], 2)
+
+  // CM-P031b note: once the rule fires, resign with the rule's probability (rolled on each move)
+  private val bullet = ChessmenAiPlayer.ResignRule(-650, 2, 20, 0.135)
+  private val lostEvals = Vector(cp(12, -800), cp(14, -800))
+
+  test("the probability is read; absent or out of range: 1 (always, as before)"):
+    val js = Json.obj("resign" -> Json.obj("thresholdCp" -> -650, "movesInRow" -> 2, "minOpponentClockS" -> 20, "probability" -> 0.135))
+    assertEquals(ChessmenAiPlayer.resignRule(js \ "resign"), Some(bullet))
+    assertEquals(ChessmenAiPlayer.resignRule(Json.obj("resign" -> Json.obj("thresholdCp" -> -650, "movesInRow" -> 2)) \ "resign").map(_.probability), Some(1.0))
+    assertEquals(ChessmenAiPlayer.resignRule(Json.obj("resign" -> Json.obj("thresholdCp" -> -650, "movesInRow" -> 2, "probability" -> 1.5)) \ "resign").map(_.probability), Some(1.0))
+
+  test("the rule fired: resign when the roll is under the probability, else play on (roll)"):
+    assertEquals(ChessmenAiPlayer.resignCheck(bullet, lostEvals, 14, Some(60000), 0.10).decision, "resign")
+    val on = ChessmenAiPlayer.resignCheck(bullet, lostEvals, 14, Some(60000), 0.50)
+    assertEquals((on.decision, on.resign, on.roll), ("roll", false, Some(0.50)))
+
+  test("no roll when the rule did not fire (not lost long enough, or the opponent short of time)"):
+    assertEquals(ChessmenAiPlayer.resignCheck(bullet, Vector(cp(14, -800)), 14, Some(60000), 0.0).roll, None)
+    val c = ChessmenAiPlayer.resignCheck(bullet, lostEvals, 14, Some(19000), 0.0)
+    assertEquals((c.decision, c.roll), ("clock", None))
+
+  test("the log record has the probability and the roll"):
+    val j = ChessmenAiPlayer.resignCheck(bullet, lostEvals, 14, Some(60000), 0.42).json(14)
+    assertEquals(((j \ "probability").as[Double], (j \ "roll").as[Double], (j \ "decision").as[String]), (0.135, 0.42, "roll"))
+
+  test("over many moves the share of resignations follows the probability"):
+    val rnd = new scala.util.Random(7)
+    val n = 20000
+    val resigned = (1 to n).count(_ => ChessmenAiPlayer.resignCheck(bullet, lostEvals, 14, Some(60000), rnd.nextDouble()).resign)
+    assert(math.abs(resigned.toDouble / n - 0.135) < 0.01, s"$resigned of $n")
