@@ -49,6 +49,26 @@ final class ChessmenInternalRating(
 
   def enabled = settings.enabled
 
+  /* CM-P036 M2: a member's rating after each of these games, from the counted records (the server API's progress
+   * history). Only the member's own side; the AI's numbers are never returned. */
+  def memberAfter(games: List[(GameId, Color)]): Fu[Map[GameId, Int]] =
+    games.nonEmpty.so:
+      val colorOf = games.toMap
+      logColl
+        .find($inIds(games.map(_._1)) ++ $doc("counted" -> true))
+        .cursor[Bdoc]()
+        .list(games.size)
+        .map:
+          _.flatMap: d =>
+            for
+              id <- d.getAsOpt[GameId]("_id")
+              color <- colorOf.get(id)
+              side <- d.getAsOpt[Bdoc](color.name)
+              if side.string("kind").has("member")
+              after <- side.int("after")
+            yield id -> after
+          .toMap
+
   // CM-P006: the ladder levels' ratings (shared across speeds) for the level choice in lila.core.chessmenAi
   private val ladderLoaded: Funit =
     if !settings.enabled then funit

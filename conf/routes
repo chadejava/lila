@@ -947,6 +947,7 @@ GET   /api/chessmen/study/$id<\w{8}>/pgn                   controllers.ChessmenA
 DELETE /api/chessmen/study/$id<\w{8}>                      controllers.ChessmenApi.studyDelete(id: StudyId)
 POST  /api/chessmen/rating/seed       controllers.ChessmenApi.ratingSeed
 GET   /api/chessmen/rating/$number<\d{6,15}> controllers.ChessmenApi.ratingGet(number: String)
+GET   /api/chessmen/player/$number<\d{6,15}>/progress controllers.ChessmenApi.playerProgress(number: String)
 POST  /api/chessmen/guest/handoff      controllers.ChessmenApi.guestHandoff
 GET   /api/chessmen/guest/card         controllers.ChessmenApi.guestCard(web: String ?= "", exclude: Int ?= 0)
 GET   /position/next                   controllers.Main.practiceNext(exclude: Int ?= 0, goal: String ?= "win", collection: Option[String])

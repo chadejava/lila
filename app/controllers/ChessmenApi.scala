@@ -325,3 +325,73 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                     ))
                 )
               )
+
+  /* ---- Player progress (CM-P036 M2, docs/reports/CM-P036_M2_REPORT.md) ----
+   * GET /api/chessmen/player/:number/progress?games=20
+   * Generic and read-only: one player's hidden rating per speed with its recent history, and the player's last
+   * finished games. Who may see it (a coach, after the student's consent) is decided in Chess Stream, never here.
+   * Signed requests only, like every action of this controller; never forwarded to a browser. Opponents are not
+   * described (no alias, no number, not whether it was an AI Player). */
+  private val progressScan = 300 // finished games read for the history
+  private val progressHistory = 30 // history points per speed
+
+  def playerProgress(number: String) = Signed: _ =>
+    val nbGames = getInt("games").fold(20)(_.atLeast(0).atMost(50))
+    env.user.repo
+      .byId(UserName(number).id)
+      .flatMap:
+        case None => fuccess(NotFound(jsonError("No such player.")))
+        case Some(u) =>
+          for
+            perfs <- env.user.perfsRepo.perfsOf(u)
+            games <- env.game.gameRepo.recentFinishedGamesFromSecondary(u, Max(progressScan))
+            mine = games.flatMap(g => g.player(u.id).map(p => (g, p)))
+            internal <- env.round.chessmenRatingAfter(mine.map((g, p) => g.id -> p.color))
+          yield
+            // newest first: the rating after each game that changed it (internal rating, else lila's rated diff)
+            val points = mine.flatMap: (g, p) =>
+              internal
+                .get(g.id)
+                .orElse(p.ratingAfter.map(_.value))
+                .map(r => (g.perfKey, Json.obj("at" -> g.createdAt, "gameId" -> g.id.value, "rating" -> r)))
+            def ending(g: lila.core.game.Game): String =
+              import _root_.chess.Status
+              g.status match
+                case Status.Mate => "mate"
+                case Status.Resign => "resign"
+                case Status.Outoftime => "time"
+                case Status.Timeout => "left"
+                case Status.Stalemate => "stalemate"
+                case Status.Draw => "agreed"
+                case Status.NoStart => "noStart"
+                case Status.InsufficientMaterialClaim => "insufficient"
+                case _ => "other"
+            JsonOk(
+              Json.obj(
+                "number" -> number,
+                "perfs" -> JsObject(seedPerfs.map: pk =>
+                  val pf = perfs(pk)
+                  pk.value -> Json.obj(
+                    "rating" -> pf.glicko.rating.toInt,
+                    "deviation" -> pf.glicko.deviation.toInt,
+                    "games" -> pf.nb,
+                    "provisional" -> pf.glicko.provisional.yes,
+                    "history" -> points.collect { case (k, o) if k == pk => o }.take(progressHistory)
+                  )),
+                "games" -> mine
+                  .take(nbGames)
+                  .map: (g, p) =>
+                    Json
+                      .obj(
+                        "id" -> g.id.value,
+                        "at" -> g.createdAt,
+                        "speed" -> g.perfKey.value,
+                        "color" -> p.color.name,
+                        "result" -> g.winnerColor.fold("draw")(c => if c == p.color then "won" else "lost"),
+                        "ending" -> ending(g),
+                        "moves" -> (g.playedPlies.value + 1) / 2,
+                        "url" -> s"/${g.id}/${p.color.name}"
+                      )
+                      .add("clock" -> g.clock.map(_.config.show))
+              )
+            )
