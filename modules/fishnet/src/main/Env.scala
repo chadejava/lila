@@ -292,6 +292,17 @@ final class Env(
           (masterConf.getOptional[Seq[String]]("ai-rating-excluded") | Nil).map(_.trim.toLowerCase).filter(_.nonEmpty).toSet
       )
     if cai.master.enabled then lila.log("chessmenAi").info(s"AI master level on: ${cai.master}")
+    // CM-P028: the characters (chessmen.ai-fallback.character.<id> { enabled, testers }); off unless configured
+    val charConf = aiConf.getOptional[Configuration]("character") | Configuration.empty
+    cai.setCharacters:
+      cai.Character.ids.map: id =>
+        val c = charConf.getOptional[Configuration](id) | Configuration.empty
+        cai.Character(
+          id = id,
+          enabled = cai.personaSettings.enabled && (c.getOptional[Boolean]("enabled") | false),
+          testers = (c.getOptional[Seq[String]]("testers") | Nil).map(_.trim.toLowerCase).filter(_.nonEmpty).toSet
+        )
+    cai.characters.values.filter(_.enabled).foreach(c => lila.log("chessmenAi").info(s"AI character on: $c"))
     chessmenAi.foreach(p => cai.setCapacity(() => p.capacity()))
     // AI Player substitution for abandoned Quick Pairing games (TASK #020 phase 1); off unless configured
     val subConf = appConfig.getOptional[Configuration]("chessmen.ai-substitution") | Configuration.empty

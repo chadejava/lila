@@ -225,7 +225,8 @@ object ChessmenInternalRating:
     "intermediate" -> 1900,
     "advanced" -> 2200,
     "expert" -> 2500
-  ) ++ cai.Ladder.defaultTargets.zipWithIndex.map((t, i) => cai.Ladder.key(i + 1) -> t) // CM-P006: seeds = targets
+  ) ++ cai.Ladder.defaultTargets.zipWithIndex.map((t, i) => cai.Ladder.key(i + 1) -> t) ++ // CM-P006: seeds = targets
+    cai.Character.seeds // CM-P028: a character's strength per speed (Lichess - 300)
 
   case class Settings(
       enabled: Boolean = false,

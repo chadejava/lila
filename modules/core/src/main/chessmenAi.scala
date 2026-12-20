@@ -144,14 +144,19 @@ object chessmenAi:
       master: Boolean = false,
       // chessmen: CM-P022, the opening-book persona A-F, drawn once per game (standard start only) and kept by a
       // rematch; tbase decides per AI level whether it plays that persona's book, book O or none (personaBooks.enabled)
-      book: Option[String] = None
+      book: Option[String] = None,
+      // chessmen: CM-P028, a CHARACTER (a clone of a real player's style and strength, e.g. e4cool), pinned; it
+      // replaces the ladder, master, the event profile and relief; a rematch keeps it
+      character: Option[String] = None
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
     // the difficulty sent to tbase: the ladder level, the event's hidden profile (e.g. pulung-expert) or the normal one
     def difficulty: String = relief.fold(normalDifficulty)(_.played)
     def normalDifficulty: String =
-      if master then Master.key else ladder.fold(event.fold(profile)(_ + profile))(Ladder.key)
+      character.fold(
+        if master then Master.key else ladder.fold(event.fold(profile)(_ + profile))(Ladder.key)
+      )(Character.key(_, speed))
 
   object Persona:
     // chessmen: CM-P022, the persona opening books (CM-P017 A-F; O is chosen by tbase for 500-1000 levels)
@@ -260,6 +265,29 @@ object chessmenAi:
     val key = "member-master"
     val defaultNodes = Map("bullet" -> 250000, "blitz" -> 400000, "rapid" -> 600000, "classical" -> 800000)
     val defaultSearchMs = Map("bullet" -> 600, "blitz" -> 900, "rapid" -> 1300, "classical" -> 1600)
+  /* CM-P028 (lila-fork/docs/reports/CM-P028_CHARACTER_E4COOL.md): a CHARACTER is a clone of a real player's style and
+   * strength (tbase profiles character-<id>-<speed>, with the player's own opening book and style rules). Testers only,
+   * started from /ai?character=<id>, at any speed: never in Quick Pairing, matchmaking, substitution or relief. The
+   * member's internal rating counts it like any AI game; the character has its own AI rating per speed.
+   * Config chessmen.ai-fallback.character.<id> { enabled, testers }; off unless configured. */
+  case class Character(id: String, enabled: Boolean = false, testers: Set[String] = Set.empty):
+    def allows(userId: String): Boolean = enabled && testers(userId)
+  object Character:
+    val ids = List("e4cool")
+    def key(id: String, speed: String): String = s"character-$id-$speed"
+    // the clocks of the test page (minutes, increment): bullet, blitz, rapid and classical
+    val clocks: List[(Int, Int)] = List(1 -> 0, 2 -> 1, 3 -> 0, 3 -> 2, 5 -> 0, 5 -> 3, 10 -> 0, 10 -> 5, 15 -> 10, 30 -> 0, 30 -> 20)
+    // CM-P028: e4cool's Lichess strengths (CM-P019) mapped Lichess - 300: the AI rating seeds and the aiLevel band
+    val strengths: Map[String, Map[String, Int]] =
+      Map("e4cool" -> Map("bullet" -> 1200, "blitz" -> 1420, "rapid" -> 1600, "classical" -> 1700))
+    def seeds: Map[String, Int] =
+      strengths.toList.flatMap((id, bySpeed) => bySpeed.map((speed, r) => key(id, speed) -> r)).toMap
+  @volatile private var charactersV: Map[String, Character] = Map.empty
+  def characters: Map[String, Character] = charactersV
+  def setCharacters(cs: List[Character]): Unit = charactersV = cs.map(c => c.id -> c).toMap
+  /* the character a member may play now (switch on, tester), None otherwise */
+  def characterFor(id: String, userId: String): Option[Character] = charactersV.get(id).filter(_.allows(userId))
+
   @volatile private var masterV = Master()
   def master: Master = masterV
   def setMaster(m: Master): Unit = masterV = m
@@ -373,18 +401,24 @@ object chessmenAi:
       startFen: Option[String] = None,
       opponentRating: Option[Int] = None,
       reliefLosses: Option[Int] = None, // CM-P011: the member's losses since the last win when relief is on (caller)
-      master: Boolean = false // CM-P021: the caller found the member plays the master level (Master.applies)
+      master: Boolean = false, // CM-P021: the caller found the member plays the master level (Master.applies)
+      character: Option[String] = None // CM-P028: a tester's character game (the caller checked characterFor)
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
     else
       val roll = java.util.concurrent.ThreadLocalRandom.current().nextDouble()
+      // CM-P028: a character only in a member's new game in standard play; it replaces master, ladder and event
+      val ch = character.filter(_ =>
+        origin == "new-game" && strategy == Persona.baselineStrategy && startFen.isEmpty &&
+          opponentBand.exists(b => b >= 1 && b <= 5)
+      )
       // CM-P021: the master level, only for a member's new game or substitution in standard play
-      val isMaster = master && (origin == "new-game" || origin == "substitution") &&
+      val isMaster = ch.isEmpty && master && (origin == "new-game" || origin == "substitution") &&
         strategy == Persona.baselineStrategy && startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
       // CM-P006: a member's new game or substitution in standard play gets a ladder level from their hidden rating
       val picked = opponentRating
-        .filter(_ => !isMaster)
+        .filter(_ => !isMaster && ch.isEmpty)
         .filter(_ =>
           (origin == "new-game" || origin == "substitution") && strategy == Persona.baselineStrategy &&
             startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
@@ -409,18 +443,20 @@ object chessmenAi:
             speed = clock.fold("rapid")(speedOf),
             // TASK #035: only a member's new Quick Pairing game in standard play (never guests, substitutions, queen odds)
             event = eventNow.filter(_ =>
-              !isMaster && origin == "new-game" && strategy == Persona.baselineStrategy && startFen.isEmpty &&
+              !isMaster && ch.isEmpty && origin == "new-game" && strategy == Persona.baselineStrategy && startFen.isEmpty &&
                 opponentBand.exists(b => b >= 1 && b <= 5)
           ),
           opponentRating = opponentRating.filter(_ => s.logRating),
           ladder = picked.map(_._1),
           ladderBasis = picked.map(_._2),
           master = isMaster,
+          // CM-P028: a character plays its own book (tbase profile), no persona letter
           book = Persona.bookFor(
-            strategy == Persona.baselineStrategy && startFen.isEmpty,
+            strategy == Persona.baselineStrategy && startFen.isEmpty && ch.isEmpty,
             none,
             java.util.concurrent.ThreadLocalRandom.current().nextDouble()
-          )
+          ),
+          character = ch
           ),
           reliefLosses,
           picked.map(_._1)
@@ -435,7 +471,7 @@ object chessmenAi:
 
   /* CM-P011: a member's new game or substitution in standard play, while relief is on for them */
   def withRelief(p: Persona, losses: Option[Int], normalLevel: Option[Int], r: Relief = reliefV): Persona =
-    val eligible = r.enabled && (p.origin == "new-game" || p.origin == "substitution") &&
+    val eligible = r.enabled && p.character.isEmpty && (p.origin == "new-game" || p.origin == "substitution") &&
       p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.opponentBand.isDefined
     losses.filter(_ => eligible).fold(p): n =>
       // CM-P021: from master one step down is expert (ladder off) or the top ladder level
@@ -489,7 +525,7 @@ object chessmenAi:
               event = eventNow.filter(_ =>
                 prev.exists(p =>
                   p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.origin != "substitution" &&
-                    p.opponentBand.isDefined
+                    p.opponentBand.isDefined && p.character.isEmpty
                 )
               ),
               // CM-P003: AI games are casual, so the rating is still the one the previous game started with
@@ -503,10 +539,14 @@ object chessmenAi:
               master = prev.exists(_.master),
               // chessmen: CM-P022, a rematch keeps the opening-book persona (standard play only)
               book = Persona.bookFor(
-                startFen.isEmpty && prev.forall(p => p.strategy == Persona.baselineStrategy && p.startFen.isEmpty),
+                startFen.isEmpty && prev.forall(p =>
+                  p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.character.isEmpty
+                ),
                 prev.flatMap(_.book),
                 java.util.concurrent.ThreadLocalRandom.current().nextDouble()
-              )
+              ),
+              // CM-P028: a rematch keeps the character (its tbase profile follows the rematch's speed)
+              character = prev.flatMap(_.character)
             )
 
   /* TASK #027 (lila-fork/docs/QUEEN_ODDS.md): queen odds against the AI Player on /queen-odds (dev only). The

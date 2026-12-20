@@ -774,6 +774,14 @@ CI_CONVENTIONS = {
                        "hidden rating) or unknown (guests); opponentRating (CM-P003, where logged) = the human's hidden "
                        "rating for this speed when the game started: internal only, never shown to players, no identity.",
     "persona.eval": "the AI's evaluation when it decided: Stockfish's best line, from the AI's side (cp or mate n).",
+    "character": "CM-P028: a CHARACTER is a clone of a real player's style and strength (the first one: e4cool, "
+                 "Chacha's Lichess games); a PERSONA (A-F, O) is a defined AI. persona.character = e4cool, the level "
+                 "character-e4cool-<speed> (strength Lichess - 300: bullet 1200, blitz 1420, rapid 1600, classical "
+                 "1700), its own book (book.name e4cool, 13 plies). decision.style = the style rules: checks (checking "
+                 "moves within 30 cp of the best get x1.3 weight; checkMoves), queenMate (in a won endgame with 10 or "
+                 "fewer pieces queen moves get x2; queenActive, queenMoves), endgameTempo (0.7x thinking time with 10 "
+                 "or fewer pieces; tempoApplied); fired = the rules the played move had. Testers only, never in "
+                 "matchmaking or relief; the character has its own AI rating per speed.",
     "book": "CM-P022: persona.book = the game's opening persona A-F, drawn by lila per standard game (a rematch keeps "
             "it). decision.bookMove = true when the move came from an opening book. decision.book = tbase's book step: "
             "kind persona (CM-P017 books A-F, or O for the lower levels) or master (mainline-1), name = the book played, "
@@ -864,7 +872,8 @@ PERSONA_FIELDS = ("strength", "thinking", "level", "aiColor", "playing", "strate
                   "artifacts", "origin", "from", "firstAiPly", "opponentBand", "start", "timeControl", "speed",
                   "rematchDepth", "v", "at", "event", "opponentRating", "ladder", "ladderBasis", "difficulty",
                   "relief",  # CM-P011: {losses, normal, played} in relief games
-                  "book")    # CM-P022: the game's opening-book persona letter A-F (standard games; a rematch keeps it)
+                  "book",    # CM-P022: the game's opening-book persona letter A-F (standard games; a rematch keeps it)
+                  "character")  # CM-P028: the CHARACTER the AI plays (e4cool), testers' games from /ai?character=
 
 
 def _persona(gid: str) -> dict:

@@ -277,7 +277,10 @@ final class ChessmenAiPlayer(
     lilaFallback.foreach(r => fallbackLog(game, gctx, r))
     // TASK #035 event profile or CM-P006 ladder level, pinned in the persona; None = the plain profile
     val eventDifficulty = Some(gctx.persona.difficulty).filter(_ != chessmenAi.profileOf(level))
-    val missingCode = if gctx.persona.ladder.isDefined then "ladder-profile-missing" else "event-profile-missing"
+    val missingCode =
+      if gctx.persona.character.isDefined then "character-profile-missing" // CM-P028
+      else if gctx.persona.ladder.isDefined then "ladder-profile-missing"
+      else "event-profile-missing"
     session(game.id).flatMap: (sid, token) =>
       val color = game.turnColor
       val clock = game.clock.map: c =>
@@ -641,6 +644,9 @@ final class ChessmenAiPlayer(
               "book" -> (d \ "book").asOpt[JsObject].map(ChessmenCiLog.bson),
               "bookMove" -> (d \ "reason").asOpt[String].map(_ == "book"),
               "bookCheck" -> bookCheck.map(ChessmenCiLog.bson),
+              // chessmen: CM-P028, a character's style rules (checks, queenMate, endgameTempo: which fired)
+              "style" -> (d \ "style").asOpt[JsObject].map(ChessmenCiLog.bson),
+              "character" -> ctx.persona.character,
               "serverMs" -> (d \ "serverMs").asOpt[Double]
             ),
             "timing" -> (ChessmenCiLog.bson(th) ++ BSONDocument(
@@ -745,7 +751,8 @@ object ChessmenAiPlayer:
       "event" -> p.event, // TASK #035
       "opponentRating" -> p.opponentRating, // CM-P003
       "difficulty" -> p.difficulty, // CM-P006: the resolved tbase profile key
-      "ladder" -> p.ladder
+      "ladder" -> p.ladder,
+      "character" -> p.character // CM-P028
     )
 
   /* the persona part of one move in the decision log (chessmen_ci_move): what was asked, what tbase applied, why not */

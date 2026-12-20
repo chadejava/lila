@@ -671,6 +671,38 @@ object ChessmenUi:
         p(cls := "cm-qo__dev")(em(t("qo.dev")))
       )
 
+  /* CM-P028: a CHARACTER game against the AI Player (/ai?character=<id>), testers only: the colour and the clock. English
+   * only (a test page for two testers); posts to Setup.character. */
+  def characterPage(id: String, busy: Boolean)(using Translate) =
+    def choice(group: String, v: String, label: String, checked: Boolean) =
+      st.label(cls := "cm-qo__choice")(
+        input(tpe := "radio", name := group, value := v, checked.option(st.checked)),
+        span(label)
+      )
+    Page(s"Play $id"):
+      main(cls := "page-small box box-pad cm-qo-page cm-character-page")(
+        p(cls := "cm-eyebrow")("Character test"),
+        h1(cls := "box__top")(s"Play $id"),
+        p(cls := "cm-qo__intro")(strong(s"An AI Player that plays like $id: the same openings, style and strength.")),
+        busy.option(p(cls := "cm-qo__busy", role := "alert")("The AI Player is busy. Please try again in a moment.")),
+        form(cls := "cm-qo__form", action := "/ai/character", method := "post")(
+          input(tpe := "hidden", name := "id", value := id),
+          st.fieldset(
+            st.legend("Your colour"),
+            choice("color", "white", "White", checked = false),
+            choice("color", "random", "Random", checked = true),
+            choice("color", "black", "Black", checked = false)
+          ),
+          st.fieldset(
+            st.legend("Time control"),
+            lila.core.chessmenAi.Character.clocks.map: (m, i) =>
+              choice("tc", s"$m+$i", s"$m+$i", checked = m == 3 && i == 2)
+          ),
+          button(cls := "button button-fat", tpe := "submit")("Play")
+        ),
+        p(cls := "cm-qo__dev")(em("Test page for testers only. The game counts for your hidden rating like any AI game."))
+      )
+
   /* ---------- Lesson page (/lesson/:key): a lesson's chapters, played against the lesson player in tbase ----------
    * docs/LESSON_PLAYER.md. The board is driven by ui/bits/src/bits.chessmenLesson.ts; moves go to lila
    * (/lesson/move), which forwards them to tbase. Only "play" chapters are played here so far. */

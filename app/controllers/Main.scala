@@ -179,8 +179,14 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
   /* chessmen: Play with Artificial Intelligence (/ai, TASK #011). Stockfish runs in the browser; lila forwards
    * the session request and the candidates to Chess Intelligence in tbase and holds nothing itself. */
   def aiPage = Open:
-    if !lila.web.Chessmen.aiPlay then Redirect("/")
-    else Ok.page(lila.web.ui.ChessmenUi.aiPage)
+    // chessmen: CM-P028, /ai?character=<id> starts a CHARACTER game, for its testers only (others get the normal page)
+    get("character")
+      .flatMap(id => ctx.me.flatMap(me => lila.core.chessmenAi.characterFor(id, me.userId.value)))
+      .match
+        case Some(c) => Ok.page(lila.web.ui.ChessmenUi.characterPage(c.id, busy = get("busy").contains("1")))
+        case None =>
+          if !lila.web.Chessmen.aiPlay then Redirect("/")
+          else Ok.page(lila.web.ui.ChessmenUi.aiPage)
 
   /* chessmen: queen odds against the AI Player (TASK #027, dev only); the form posts to Setup.queenOdds */
   def queenOddsPage = Open:

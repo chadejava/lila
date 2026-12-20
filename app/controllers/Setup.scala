@@ -86,6 +86,48 @@ final class Setup(
       case (Some(_), Some(_)) => Redirect("/queen-odds?busy=1")
       case _ => Redirect("/queen-odds")
 
+  /* chessmen: CM-P028, a CHARACTER game against the AI Player (/ai?character=<id>), for its testers only: colour and
+   * clock from the form, standard play, casual; the character's strength picks the aiLevel band for the speed */
+  def character = AuthBody { ctx ?=> me ?=>
+    import lila.core.chessmenAi as cai
+    limit.setupPost.use(rateLimited):
+      bindForm(characterForm)(
+        _ => Redirect("/ai"),
+        (idField, colorField, tcField) =>
+          val clock = cai.Character.clocks.find((t, i) => tcField.trim == s"$t+$i")
+          val white = colorField.trim match
+            case "white" => true.some
+            case "black" => false.some
+            case "random" => scala.util.Random.nextBoolean().some
+            case _ => none
+          (cai.characterFor(idField.trim, me.userId.value), clock, white) match
+            case (Some(c), Some((time, inc)), Some(w)) if cai.canStartGame =>
+              val speed = cai.speedOf(chess.Clock.Config(chess.Clock.LimitSeconds(time * 60), chess.Clock.IncrementSeconds(inc)))
+              val strength = cai.Character.strengths.get(c.id).flatMap(_.get(speed)) | 1500
+              val config = lila.setup.AiConfig(
+                variant = chess.variant.Standard,
+                timeMode = lila.setup.TimeMode.RealTime,
+                time = time.toDouble,
+                increment = chess.Clock.IncrementSeconds(inc),
+                days = scalalib.model.Days(2),
+                level = cai.level(cai.settings.profileForRating(strength), cai.settings.drawPersonality),
+                color = if w then lila.lobby.TriColor.White else lila.lobby.TriColor.Black
+              )
+              processor.character(config, c.id).map(redirectPov)
+            case (Some(c), Some(_), Some(_)) => Redirect(s"/ai?character=${c.id}&busy=1")
+            case (Some(c), _, _) => Redirect(s"/ai?character=${c.id}")
+            case _ => Redirect("/ai")
+      )
+  }
+
+  private val characterForm = play.api.data.Form(
+    play.api.data.Forms.tuple(
+      "id" -> play.api.data.Forms.text,
+      "color" -> play.api.data.Forms.text,
+      "tc" -> play.api.data.Forms.text
+    )
+  )
+
   def friend(userId: Option[UserStr]) =
     OpenBody: ctx ?=>
       limit.setupPost.use(rateLimited):

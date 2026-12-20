@@ -44,6 +44,35 @@ final private[setup] class Processor(
       _ = onStart.exec(pov.gameId)
     yield pov
 
+  /* chessmen: CM-P028, a tester's CHARACTER game (e.g. e4cool) against the AI Player in standard play: casual, the
+   * member's opponent band and hidden rating as in Quick Pairing, the character pinned in the persona before the AI's
+   * first move (tbase profile character-<id>-<speed>). The caller checked chessmenAi.characterFor. */
+  def character(config: AiConfig, id: String)(using me: Me): Fu[Pov] =
+    import lila.core.chessmenAi as cai
+    for
+      me <- userApi.withPerf(me.value, config.perfType)
+      pov <- config.pov(me.some)
+      _ <- gameRepo.insertDenormalized(pov.game)
+      rating = me.perf.intRating.value
+      _ <- cai.newPersona(
+        pov.gameId.value,
+        config.level,
+        aiWhite = pov.color.black,
+        origin = "new-game",
+        from = none,
+        startPly = pov.game.ply.value,
+        opponentBand = cai.strengthBand(rating).some,
+        clock = pov.game.clock.map(_.config),
+        opponentRating = rating.some, // CM-P003: kept only with persona.log-rating
+        character = id.some
+      )
+      _ = onStart.exec(pov.gameId)
+    yield
+      lila.log("chessmenAi").info:
+        s"cmai t=${java.time.Instant.now} ev=start game=${pov.gameId} who=member character=$id " +
+          s"tc=${pov.game.clock.fold("-")(_.config.show)} profile=${cai.profileOf(config.level)}"
+      pov
+
   def apiAi(config: ApiAiConfig)(using me: Me): Fu[Pov] = for
     me <- userApi.withPerf(me, config.perfType)
     pov <- config.pov(me.some)

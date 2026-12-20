@@ -960,6 +960,7 @@ POST  /lesson/move                     controllers.Main.lessonMove
 GET   /ai                              controllers.Main.aiPage
 GET   /queen-odds                      controllers.Main.queenOddsPage
 POST  /queen-odds                      controllers.Setup.queenOdds
+POST  /ai/character                    controllers.Setup.character
 # chessmen: the signed-in player's own games (Chacha 2026-12-15)
 GET   /my-games                        controllers.Main.myGames(page: Int ?= 1)
 POST  /ai/session                      controllers.Main.aiSession
