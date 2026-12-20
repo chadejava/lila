@@ -386,6 +386,12 @@ def c5():
           and last.get("moveNumber") == rs[-1][0] // 2 + 1, json.dumps(last))
     earlier = [x.get("decision") for _, x in rs[:-1]]
     check(rec, "no earlier decision resigned", "resign" not in earlier, str(earlier[-6:]))
+    # CM-P031b note: once the rule fires, the AI resigns only when the move's roll is under the probability
+    rolls = [x for _, x in rs if x.get("decision") in ("roll", "resign")]
+    check(rec, "each fired decision has the probability and its roll (roll: at or above, resign: under)",
+          bool(rolls) and all(isinstance(x.get("roll"), (int, float)) and x.get("probability") is not None
+                              and ((x["roll"] < x["probability"]) == (x["decision"] == "resign")) for x in rolls),
+          json.dumps([(x.get("decision"), x.get("roll"), x.get("probability")) for x in rolls][-6:]))
     lines = log_lines("ev=resign", g.gid)
     check(rec, "lila log: ev=resign", len(lines) == 1, lines[-1][:200] if lines else "none")
     g.sock.close()
