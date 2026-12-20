@@ -573,7 +573,8 @@ final class ChessmenAiPlayer(
           BSONDocument(
             "aiColor" -> game.turnColor.name,
             "level" -> level,
-            "profile" -> chessmenAi.profileOf(level),
+            // chessmen: CM-P029b, the profile actually played (member-master, not the level number's "expert")
+            "profile" -> answer.played.getOrElse(ctx.persona.difficulty),
             "personality" -> chessmenAi.personalityOf(level),
             "timeControl" -> game.clock.map(_.config.show),
             "speed" -> game.clock.fold("rapid")(c => chessmenAi.speedOf(c.config)),
@@ -608,7 +609,7 @@ final class ChessmenAiPlayer(
               "algorithmVersion" -> algorithmVersion,
               "configVersion" -> configVersion,
               "selector" -> (d \ "selector").asOpt[String],
-              "profile" -> chessmenAi.profileOf(level),
+              "profile" -> answer.played.getOrElse(ctx.persona.difficulty), // CM-P029b: as played, like "played"
               "personality" -> chessmenAi.personalityOf(level),
               // CM-P006: the resolved profile key asked for (ladder / event / plain) and the one tbase played
               "difficulty" -> ctx.persona.difficulty,
