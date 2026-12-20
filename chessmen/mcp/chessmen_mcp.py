@@ -780,6 +780,15 @@ CI_CONVENTIONS = {
               "(AI's side, a mate = +/-100000), opponentClockMs, moveNumber, decision: play, clock (lost long enough "
               "but the opponent is under minOpponentClockS: plays on) or resign (the AI resigned instead of playing "
               "this move; move.uci is the move it would have played). The game then ends Resign, reason ai-resigned.",
+    "linkErrors": "CM-P030 (tbase thinking.linkErrors, DEV only for now): errors where humans make them. Per decision in "
+                  "timing: critical = {score 0-1 (gap to the 2nd move, moves within 50 cp, tactics, hanging pieces, eval "
+                  "swing), critical (only one move within criticalGapCp, 100 cp), gapCp (2nd move's distance), close (moves "
+                  "within 50 cp), missRate (critical: the miss chance used), quietMistakeRate (quiet: the deliberate-mistake "
+                  "rate used), missDrawn (the miss roll hit), missSkipped (no other move within mistakeMaxLossCp)}; "
+                  "criticalMiss = in a critical position the played move was not the critical one; clockPressure = the AI's "
+                  "own clock under 15 s bullet, 30 s blitz, 60 s rapid (misses x1.5, more snaps); thinkMode = snap, normal "
+                  "or long. A drawn miss has decision.reason mistake (it counts for the per-game mistake cap). Absent = the "
+                  "step did not run (switch off, a mate, relief generosity, or a profile without a linkErrors block).",
     "character": "CM-P028: a CHARACTER is a clone of a real player's style and strength (the first one: e4cool, "
                  "Chacha's Lichess games); a PERSONA (A-F, O) is a defined AI. persona.character = e4cool, the level "
                  "character-e4cool-<speed> (strength Lichess - 300: bullet 1200, blitz 1420, rapid 1600, classical "
@@ -877,6 +886,30 @@ def _resigned(gid: str):
     return {"ply": d.get("ply"), "moveNumber": rs.get("moveNumber"), "evalCp": rs.get("evalCp"), "streak": rs.get("streak"),
             "thresholdCp": rs.get("thresholdCp"), "movesInRow": rs.get("movesInRow"),
             "opponentClockMs": rs.get("opponentClockMs"), "minOpponentClockS": rs.get("minOpponentClockS")}
+
+
+def _link_errors(gid: str):
+    """CM-P030: critical positions and misses of the game (None: the step never ran)"""
+    out = {"decisions": 0, "critical": 0, "criticalMissed": 0, "missDrawn": 0, "clockPressure": 0,
+           "thinkMode": {}, "missedThinkMode": {}, "foundThinkMode": {}}
+    for d in DB.chessmen_ci_move.find({"_id": {"$gte": f"{gid}:", "$lt": f"{gid};"}, "timing.critical": {"$exists": True}},
+                                      {"timing.critical": 1, "timing.criticalMiss": 1, "timing.thinkMode": 1, "timing.clockPressure": 1}):
+        t = d.get("timing") or {}
+        c = t.get("critical") or {}
+        mode = t.get("thinkMode") or "none"
+        out["decisions"] += 1
+        out["thinkMode"][mode] = out["thinkMode"].get(mode, 0) + 1
+        if t.get("clockPressure"):
+            out["clockPressure"] += 1
+        if c.get("missDrawn"):
+            out["missDrawn"] += 1
+        if c.get("critical"):
+            out["critical"] += 1
+            key = "missedThinkMode" if t.get("criticalMiss") else "foundThinkMode"
+            if t.get("criticalMiss"):
+                out["criticalMissed"] += 1
+            out[key][mode] = out[key].get(mode, 0) + 1
+    return out if out["decisions"] else None
 
 
 def _move_doc(d: dict) -> dict:
@@ -999,6 +1032,7 @@ def get_game(game_id: str) -> str:
     ci["relief"] = ({"active": True, "losses": rel.get("losses"), "normal": rel.get("normal"), "played": rel.get("played")}
                     if isinstance(rel, dict) else {"active": False})
     ci["aiResigned"] = _resigned(gid)  # CM-P031b: by the character's resign rule (eval, move number), else None
+    ci["linkErrors"] = _link_errors(gid)  # CM-P030: critical positions, misses, think modes (None: step off)
     ci["contextRecoveries"] = cg.get("contextRecoveries", []) if cg else []
     ci["ciRequests"] = _fallback_counts(gid)
     missing = [p for p in expected if p not in set(logged)]
@@ -1043,6 +1077,7 @@ def get_ci_decisions(game_id: str, from_ply: int = 0, to_ply: int = 9999, limit:
         # CM-P011: whether the game was a relief game (after the member's losing streak), and its streak and levels
         "relief": (DB.chessmen_ci_persona.find_one({"_id": gid}, {"relief": 1}) or {}).get("relief"),
         "aiResigned": _resigned(gid),  # CM-P031b
+        "linkErrors": _link_errors(gid),  # CM-P030
         "decisions": [_move_doc(d) for d in docs],
         "conventions": CI_CONVENTIONS,
     })
