@@ -386,12 +386,17 @@ def c5():
           and last.get("moveNumber") == rs[-1][0] // 2 + 1, json.dumps(last))
     earlier = [x.get("decision") for _, x in rs[:-1]]
     check(rec, "no earlier decision resigned", "resign" not in earlier, str(earlier[-6:]))
-    # CM-P031b note: once the rule fires, the AI resigns only when the move's roll is under the probability
+    # CM-P031b note: once the rule fires, the AI resigns only when the streak roll is under the probability (CM-P031c: one roll per streak)
     rolls = [x for _, x in rs if x.get("decision") in ("roll", "resign")]
     check(rec, "each fired decision has the probability and its roll (roll: at or above, resign: under)",
           bool(rolls) and all(isinstance(x.get("roll"), (int, float)) and x.get("probability") is not None
                               and ((x["roll"] < x["probability"]) == (x["decision"] == "resign")) for x in rolls),
           json.dumps([(x.get("decision"), x.get("roll"), x.get("probability")) for x in rolls][-6:]))
+    by_streak = {}
+    for x in rolls:
+        by_streak.setdefault(x.get("streakStartPly"), set()).add(x.get("roll"))
+    check(rec, "CM-P031c: one roll per lost streak (every move of a streak has the same roll)",
+          bool(by_streak) and all(len(v) == 1 for v in by_streak.values()), json.dumps({str(k): sorted(v) for k, v in by_streak.items()}))
     lines = log_lines("ev=resign", g.gid)
     check(rec, "lila log: ev=resign", len(lines) == 1, lines[-1][:200] if lines else "none")
     g.sock.close()

@@ -165,8 +165,9 @@ final class ChessmenAiPlayer(
         // chessmen: CM-P031b, a character resigns by its profile's rule (lost for movesInRow own moves, opponent's clock)
         val opponentClock = game.clock.map(_.remainingTime(!aiColor).millis.toInt)
         val resign = answer.resign.map: rule =>
-          // CM-P031b note: once the rule fires, resign with the rule's probability, rolled again on each move
-          ChessmenAiPlayer.resignCheck(rule, ctx.evals, game.ply.value, opponentClock, java.util.concurrent.ThreadLocalRandom.current().nextDouble())
+          // CM-P031c: once the rule fires, resign with the rule's probability, rolled ONCE per lost streak (the roll is
+          // fixed by the game and the streak's first ply, so a failed roll stays failed until a new streak starts)
+          ChessmenAiPlayer.resignCheck(rule, ctx.evals, game.ply.value, opponentClock, ChessmenAiPlayer.streakRoll(game.id.value, _))
         LilaFuture.delay(waitMs.millis):
           fuccess:
             if resign.exists(_.resign) then
@@ -723,14 +724,16 @@ object ChessmenAiPlayer:
   case class ResignRule(thresholdCp: Int, movesInRow: Int, minOpponentClockS: Int, probability: Double = 1.0)
 
   /* decision: "resign", "clock" (lost long enough, but the opponent is short of time: play on), "roll" (the rule fired,
-   * but the probability roll says play on; CM-P031b note) or "play". roll: the move's draw, when the rule fired. */
+   * but the streak's probability roll says play on; CM-P031b note, CM-P031c) or "play". roll: the streak's draw, when
+   * the rule fired; streakStartPly: the first ply of the lost streak (CM-P031c: one roll per streak). */
   case class ResignCheck(
       rule: ResignRule,
       streak: Int,
       evalCp: Option[Int],
       opponentClockMs: Option[Int],
       decision: String,
-      roll: Option[Double] = None
+      roll: Option[Double] = None,
+      streakStartPly: Option[Int] = None
   ):
     def resign = decision == "resign"
     def json(ply: Int): JsObject = Json.obj(
@@ -743,12 +746,13 @@ object ChessmenAiPlayer:
       "moveNumber" -> (ply / 2 + 1),
       "decision" -> decision,
       "probability" -> rule.probability,
-      "roll" -> roll.map(r => Math.round(r * 10000) / 10000d)
+      "roll" -> roll.map(r => Math.round(r * 10000) / 10000d),
+      "streakStartPly" -> streakStartPly
     )
     def logText =
       s"evalCp=${evalCp.fold("-")(_.toString)} streak=$streak/${rule.movesInRow} thresholdCp=${rule.thresholdCp} " +
         s"opponentClockMs=${opponentClockMs.fold("-")(_.toString)} minOpponentClockS=${rule.minOpponentClockS} " +
-        s"probability=${rule.probability} roll=${roll.fold("-")(r => f"$r%.4f")}"
+        s"probability=${rule.probability} roll=${roll.fold("-")(r => f"$r%.4f")} streakStartPly=${streakStartPly.fold("-")(_.toString)}"
 
   def resignRule(js: JsLookupResult): Option[ResignRule] =
     js.asOpt[JsObject]
@@ -767,13 +771,20 @@ object ChessmenAiPlayer:
   /* an evaluation in centipawns from the AI's side; a mate counts as +/- 100000 */
   def evalCp(e: Eval): Option[Int] = e.mate.map(m => if m > 0 then 100000 else -100000).orElse(e.cp)
 
-  /* evals: the AI's own evaluations (this move's included), at its plies (2 apart); ply: this move's ply */
+  /* CM-P031c: the roll of one lost streak, in [0, 1): the same for every move of the streak (game id and the streak's
+   * first ply), so it is drawn once per streak, needs no state and survives a restart. */
+  def streakRoll(gameId: String, streakStartPly: Int): Double =
+    val h = java.security.MessageDigest.getInstance("SHA-256").digest(s"cm-resign:$gameId:$streakStartPly".getBytes("UTF-8"))
+    (java.nio.ByteBuffer.wrap(h).getLong >>> 11).toDouble / (1L << 53).toDouble
+
+  /* evals: the AI's own evaluations (this move's included), at its plies (2 apart); ply: this move's ply;
+   * rollFor: the streak's roll, from its first ply (CM-P031c) */
   def resignCheck(
       rule: ResignRule,
       evals: Vector[Eval],
       ply: Int,
       opponentClockMs: Option[Int],
-      roll: Double = 0d
+      rollFor: Int => Double = _ => 0d
   ): ResignCheck =
     val byPly = evals.map(e => e.ply -> e).toMap
     val streak = Iterator
@@ -785,9 +796,14 @@ object ChessmenAiPlayer:
     val lost = streak >= rule.movesInRow
     val shortClock = opponentClockMs.exists(_ < rule.minOpponentClockS * 1000)
     val fired = lost && !shortClock
+    val start = ply - 2 * (streak - 1)
+    val roll = Option.when(fired)(rollFor(start))
     val decision =
-      if !lost then "play" else if shortClock then "clock" else if roll < rule.probability then "resign" else "roll"
-    ResignCheck(rule, streak, byPly.get(ply).flatMap(evalCp), opponentClockMs, decision, Option.when(fired)(roll))
+      if !lost then "play"
+      else if shortClock then "clock"
+      else if roll.exists(_ < rule.probability) then "resign"
+      else "roll"
+    ResignCheck(rule, streak, byPly.get(ply).flatMap(evalCp), opponentClockMs, decision, roll, Option.when(fired)(start))
 
   /* CM-P021: how one move is searched; the master level (persona difficulty member-master) has its own */
   case class Search(multiPv: Int, movetimeMs: Int, nodes: Option[Int])
