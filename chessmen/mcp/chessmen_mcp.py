@@ -812,7 +812,11 @@ CI_CONVENTIONS = {
             "cp or mate, searchMs, result played / rejected / failed) and asked again (book.checked). CM-P022c: "
             "result rejected with bookPlayed = the checked move was too far behind and another book move was played "
             "instead (records before CM-P022c said played there). Master plays the game's persona book first (depth "
-            "13); book.fallbackFrom (e.g. F:miss) = the persona book had no entry and master's mainline-1 was used.",
+            "13); book.fallbackFrom (e.g. F:miss) = the persona book had no entry and master's mainline-1 was used. "
+            "CM-P035 (memory books, e.g. e4cool's CM-P034 book): book.confidence low / normal and book.count = times "
+            "the position was reached in the player's games; in a low-confidence position tbase rolls once: "
+            "book.lowRoll < book.lowChance (the book's suggested chance, e4cool 0.64) plays the book as usual (still "
+            "within 50 cp), else status low-skip and the normal steps decide. game.memoryBook sums this per game.",
 }
 
 
@@ -896,6 +900,28 @@ def _resigned(gid: str):
             "streaksRolledOn": len([x for x in DB.chessmen_ci_move.distinct(
                 "decision.resign.streakStartPly", {"_id": {"$gte": f"{gid}:", "$lt": f"{gid};"},
                                                    "decision.resign.decision": "roll"}) if x != rs.get("streakStartPly")])}
+
+
+def _memory_book(gid: str):
+    """CM-P035: the memory book's positions in this game (None: no decision had book confidence)"""
+    out = {"bookDecisions": 0, "hits": 0, "normal": 0, "low": 0, "lowPlayed": 0, "lowSkipped": 0, "lowRejected": 0}
+    for d in DB.chessmen_ci_move.find({"_id": {"$gte": f"{gid}:", "$lt": f"{gid};"}, "decision.book.confidence": {"$exists": True}},
+                                      {"decision.book": 1}):
+        b = (d.get("decision") or {}).get("book") or {}
+        out["bookDecisions"] += 1
+        hit = b.get("status") == "hit"
+        out["hits"] += 1 if hit else 0
+        if b.get("confidence") == "low":
+            out["low"] += 1
+            if hit:
+                out["lowPlayed"] += 1
+            elif b.get("status") == "low-skip":
+                out["lowSkipped"] += 1
+            elif b.get("lowRoll") is not None:
+                out["lowRejected"] += 1  # the roll said play, but no book move was within 50 cp
+        else:
+            out["normal"] += 1
+    return out if out["bookDecisions"] else None
 
 
 def _link_errors(gid: str):
@@ -1043,6 +1069,7 @@ def get_game(game_id: str) -> str:
                     if isinstance(rel, dict) else {"active": False})
     ci["aiResigned"] = _resigned(gid)  # CM-P031b: by the character's resign rule (eval, move number), else None
     ci["linkErrors"] = _link_errors(gid)  # CM-P030: critical positions, misses, think modes (None: step off)
+    ci["memoryBook"] = _memory_book(gid)  # CM-P035: memory book positions, low-confidence rolls (None: no such book)
     ci["contextRecoveries"] = cg.get("contextRecoveries", []) if cg else []
     ci["ciRequests"] = _fallback_counts(gid)
     missing = [p for p in expected if p not in set(logged)]
@@ -1088,6 +1115,7 @@ def get_ci_decisions(game_id: str, from_ply: int = 0, to_ply: int = 9999, limit:
         "relief": (DB.chessmen_ci_persona.find_one({"_id": gid}, {"relief": 1}) or {}).get("relief"),
         "aiResigned": _resigned(gid),  # CM-P031b
         "linkErrors": _link_errors(gid),  # CM-P030
+        "memoryBook": _memory_book(gid),  # CM-P035
         "decisions": [_move_doc(d) for d in docs],
         "conventions": CI_CONVENTIONS,
     })
