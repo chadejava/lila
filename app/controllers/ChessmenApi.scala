@@ -371,16 +371,16 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                 .orElse(p.ratingAfter.map(_.value))
                 .map(r => (g.perfKey, Json.obj("at" -> g.createdAt.toString, "gameId" -> g.id.value, "rating" -> r)))
             def ending(g: lila.core.game.Game): String =
-              import _root_.chess.Status
+              import _root_.chess.Status as GS
               g.status match
-                case Status.Mate => "mate"
-                case Status.Resign => "resign"
-                case Status.Outoftime => "time"
-                case Status.Timeout => "left"
-                case Status.Stalemate => "stalemate"
-                case Status.Draw => "agreed"
-                case Status.NoStart => "noStart"
-                case Status.InsufficientMaterialClaim => "insufficient"
+                case GS.Mate => "mate"
+                case GS.Resign => "resign"
+                case GS.Outoftime => "time"
+                case GS.Timeout => "left"
+                case GS.Stalemate => "stalemate"
+                case GS.Draw => "agreed"
+                case GS.NoStart => "noStart"
+                case GS.InsufficientMaterialClaim => "insufficient"
                 case _ => "other"
             JsonOk(
               Json.obj(
