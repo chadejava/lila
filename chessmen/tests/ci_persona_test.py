@@ -71,7 +71,10 @@ AI_WAIT = 150
 BASELINE = ("balanced@1", "standard@1", "weighted@1")
 PERSONA_KEYS = {"_id", "v", "at", "level", "strength", "thinking", "aiColor", "playing", "strategy", "algorithm",
                 "configVersion", "artifacts", "origin", "from", "firstAiPly", "opponentBand", "start", "timeControl",
-                "speed", "rematchDepth"}
+                "speed", "rematchDepth",
+                # later approved fields: CM-P006 difficulty/ladder, PULUNG event, CM-P003 opponentRating (the hidden
+                # rating, internal only), CM-P011 relief, CM-P021 master, CM-P022 book (the opening persona letter)
+                "difficulty", "event", "ladder", "ladderBasis", "opponentRating", "relief", "master", "book"}
 
 results, records, dropped = [], [], []
 started = datetime.datetime.now(datetime.timezone.utc)
