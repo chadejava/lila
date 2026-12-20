@@ -8,6 +8,9 @@ Plays a real game on dev through /ai?character=e4cool and the round websocket, t
       profile character-e4cool-bullet; every AI decision logged with that profile, a style block and the book flag;
       the first AI moves come from the e4cool book; the game ends (mate, resign, time or draw).
   C4  rating: the game's internal-rating record, and the AI rating character-e4cool-bullet:bullet.
+  C5  (--resign, CM-P031b) a blitz game (3+2) where the tester plays Stockfish's moves: the AI resigns by its rule
+      (-650 cp or worse for 2 of its moves in a row; blitz has no clock exception); every decision logs
+      decision.resign; the resigning one says decision resign with the move number; the game ends Resign.
 The tester must be in chessmen.ai-fallback.character.e4cool.testers on dev (the run adds nobody by itself). Afterwards,
 undo the game's rating effects (memory rule for CM test games): restore the tester's user_perf, delete
 chessmen_ai_rating character-e4cool-bullet:bullet, mark the chessmen_internal_rating record testGame: true.
@@ -40,6 +43,7 @@ ap.add_argument("base")
 ap.add_argument("passwords")
 ap.add_argument("tester")
 ap.add_argument("other")
+ap.add_argument("--resign", action="store_true", help="CM-P031b: only the resign scenario (C5): the tester plays Stockfish")
 ap.add_argument("--end", default="", help="only abort or resign this earlier test game of the tester, then stop")
 args = ap.parse_args()
 
@@ -295,8 +299,19 @@ class AiGame:
 
 
 
-def finish(g, max_plies=400):
-    """the tester plays random legal moves until the game ends; returns the end reason"""
+ENGINE = None
+
+
+def strong_move(board):
+    global ENGINE
+    import chess.engine
+    if ENGINE is None:
+        ENGINE = chess.engine.SimpleEngine.popen_uci("/usr/games/stockfish")
+    return ENGINE.play(board, chess.engine.Limit(time=0.15)).move.uci()
+
+
+def finish(g, max_plies=400, strong=False):
+    """the tester plays random legal moves (or Stockfish's) until the game ends; returns the end reason"""
     while g.board.ply() < max_plies:
         if g.board.is_game_over():
             return "board: " + g.board.result()
@@ -304,7 +319,7 @@ def finish(g, max_plies=400):
             return "endData"
         target = g.board.ply() + 1
         if g.board.turn == g.white:
-            mv = legal_move(g.board)
+            mv = strong_move(g.board) if strong else legal_move(g.board)
             t0 = time.time()
             g.sock.send("move", {"u": mv})
             if not g.sock.wait("move", 15, lambda d, p=target: d.get("ply") == p, since=t0 - 0.2):
@@ -343,6 +358,45 @@ if args.end:
     g.resign()
     time.sleep(2)
     print("ended", args.end, "status", (game_doc(args.end) or {}).get("s"))
+    sys.exit(0)
+
+def c5():
+    rec = new_rec("C5 resign 3+2")
+    t = login(args.tester)
+    r = t.post(f"{BASE}/ai/character", data={"id": "e4cool", "color": "white", "tc": "3+2"}, allow_redirects=False)
+    lm = re.match(r"^/(?:game/)?([A-Za-z0-9]{8})", r.headers.get("Location", ""))
+    check(rec, "tester POST: a game", bool(lm), f"{r.status_code} {r.headers.get('Location', '')}")
+    if not lm:
+        return
+    g = AiGame(t, full_id(lm.group(1), args.tester.lower()))
+    rec["game"] = g.gid
+    print("game", g.gid, "tester white:", g.white, flush=True)
+    end = finish(g, strong=True)
+    time.sleep(4)
+    doc = game_doc(g.gid) or {}
+    ai_white = not g.white
+    check(rec, "the game ended Resign, the AI lost", doc.get("s") == 31 and doc.get("w") == g.white,
+          f"{end}; status {doc.get('s')}, winner white {doc.get('w')}, plies {g.board.ply()}")
+    ds = decisions(g.gid)
+    rs = [(d.get("ply"), (d.get("decision") or {}).get("resign")) for d in ds]
+    check(rec, "every AI decision logs decision.resign", bool(ds) and all(isinstance(x, dict) for _, x in rs), str(len(ds)))
+    last = rs[-1][1] if rs else {}
+    check(rec, "the last decision: resign, 2 lost moves in a row, eval at or below -650, with the move number",
+          last.get("decision") == "resign" and last.get("streak", 0) >= 2 and (last.get("evalCp") or 0) <= -650
+          and last.get("moveNumber") == rs[-1][0] // 2 + 1, json.dumps(last))
+    earlier = [x.get("decision") for _, x in rs[:-1]]
+    check(rec, "no earlier decision resigned", "resign" not in earlier, str(earlier[-6:]))
+    lines = log_lines("ev=resign", g.gid)
+    check(rec, "lila log: ev=resign", len(lines) == 1, lines[-1][:200] if lines else "none")
+    g.sock.close()
+    if ENGINE:
+        ENGINE.quit()
+
+
+if args.resign:
+    c5()
+    passed = sum(1 for x in results if x[2])
+    print(f"\n{passed} passed, {len(results) - passed} failed")
     sys.exit(0)
 
 # C1 page
