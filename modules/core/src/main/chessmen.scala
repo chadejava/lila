@@ -44,6 +44,44 @@ object chessmen:
   def serverAnalysis: Boolean = serverAnalysisOn
   def setServerAnalysis(value: Boolean): Unit = serverAnalysisOn = value
 
+  /* CM-P051: drain mode for a safe restart. While on, no new game starts (Quick Pairing, AI, friend, rematch,
+   * assignments: HttpFilter, PoolActor, Rematcher); running games go on, and every page shows a short note
+   * (key drain.note). The switch is a flag file (config chessmen.drain.file), so the update scripts and the admin
+   * page (/chessmen/drain) share it and it outlives a restart: the scripts remove it once lila is back. Without
+   * the config the admin page keeps it in memory. The file is looked at once per 2 seconds at most. */
+  object drain:
+    @volatile private var file: Option[java.nio.file.Path] = None
+    @volatile private var manual = false
+    @volatile private var fileOn = false
+    @volatile private var checkedAt = 0L
+
+    def setFile(path: Option[String]): Unit =
+      file = path.map(_.trim).filter(_.nonEmpty).map(java.nio.file.Paths.get(_))
+      checkedAt = 0L
+
+    def filePath: Option[String] = file.map(_.toString)
+
+    def on: Boolean = manual || file.exists: f =>
+      val now = System.currentTimeMillis
+      if now - checkedAt > 2000 then
+        fileOn = java.nio.file.Files.exists(f)
+        checkedAt = now
+      fileOn
+
+    /* the admin switch: writes or removes the flag file (or the in-memory flag without one) */
+    def set(value: Boolean): Unit =
+      file match
+        case Some(f) =>
+          if value then java.nio.file.Files.write(f, s"admin ${java.time.Instant.now}\n".getBytes("UTF-8"))
+          else java.nio.file.Files.deleteIfExists(f)
+          checkedAt = 0L
+        case None => manual = value
+
+    def note(language: String): String =
+      val t = text(language, "drain.note")
+      if t == "drain.note" then "Server update in a moment: new games start again in a few minutes. Running games go on."
+      else t
+
   private def newMac(secret: String) =
     val m = javax.crypto.Mac.getInstance("HmacSHA256")
     m.init(javax.crypto.spec.SecretKeySpec(secret.getBytes("UTF-8"), "HmacSHA256"))

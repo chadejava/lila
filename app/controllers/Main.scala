@@ -188,6 +188,29 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
           if !lila.web.Chessmen.aiPlay then Redirect("/")
           else Ok.page(lila.web.ui.ChessmenUi.aiPage)
 
+  /* chessmen: CM-P051, drain mode (safe restart): the switch and the running games, for admins (Settings);
+   * ?format=json gives {"drain": bool, "running": n} */
+  // the update scripts count the same way (mongosh): created or started, and moved in the last hour
+  private def runningGames: Fu[Int] =
+    import lila.db.dsl.{ *, given }
+    env.game.gameRepo.coll.countSel(
+      $doc("s".$lt(chess.Status.Aborted.id), "ua".$gt(nowInstant.minusSeconds(3600)))
+    )
+
+  def drainPage = Secure(_.Settings) { ctx ?=> _ ?=>
+    runningGames.flatMap: n =>
+      val on = lila.core.chessmen.drain.on
+      if get("format").contains("json") then JsonOk(Json.obj("drain" -> on, "running" -> n))
+      else Ok.page(lila.web.ui.ChessmenUi.drainPage(on, n, lila.core.chessmen.drain.filePath))
+  }
+
+  def drainSet = SecureBody(_.Settings) { ctx ?=> me ?=>
+    val on = ctx.body.body.asFormUrlEncoded.flatMap(_.get("on")).flatMap(_.headOption).contains("1")
+    lila.core.chessmen.drain.set(on)
+    lila.log("chessmen").info(s"drain ${if on then "on" else "off"} by ${me.username}")
+    Redirect("/chessmen/drain")
+  }
+
   /* chessmen: queen odds against the AI Player (TASK #027, dev only); the form posts to Setup.queenOdds */
   def queenOddsPage = Open:
     if !lila.web.Chessmen.queenOdds then Redirect("/")

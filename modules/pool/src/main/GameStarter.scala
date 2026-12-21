@@ -89,6 +89,7 @@ final private class GameStarter(
           game.clock.map(_.config),
           opponentRating = perf.intRating.value.some, // CM-P003: kept only with persona.log-rating
           reliefLosses = reliefLosses,
+          member = member.userId.value.some, // chessmen: CM-P051
           master = master,
           character = roam.map(_._1), // CM-P047
           roam = roam.isDefined

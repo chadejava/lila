@@ -94,7 +94,7 @@ final class Challenge(env: Env) extends LilaController(env):
       !challenge.challengerUserId.so(orig => me.exists(_.is(orig)))
 
   import cats.mtl.Handle.*
-  def accept(id: ChallengeId, color: Option[Color]) = Open:
+  def accept(id: ChallengeId, color: Option[Color]) = OpenGame: // chessmen: CM-P051
     Found(api.byId(id)): c =>
       isForMe(c).so:
         allow:
@@ -371,7 +371,8 @@ final class Challenge(env: Env) extends LilaController(env):
                 )
     )
 
-  def offerRematchForGame(gameId: GameId) = AuthOrScoped(_.Web.Mobile) { _ ?=> me ?=>
+  // chessmen: CM-P051, AuthOrScopedGame (not while viewing as the player)
+  def offerRematchForGame(gameId: GameId) = AuthOrScopedGame(_.Web.Mobile) { _ ?=> me ?=>
     NoBot:
       Found(env.game.gameRepo.game(gameId)): g =>
         g.opponentOf(me).flatMap(_.userId).so(env.user.repo.byId).orNotFound { opponent =>

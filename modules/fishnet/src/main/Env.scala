@@ -278,7 +278,9 @@ final class Env(
       cai.Chance(
         enabled = cai.personaSettings.enabled && (chanceConf.getOptional[Boolean]("enabled") | false),
         reliefFrom = (chanceConf.getOptional[Int]("relief-from") | 2000).atLeast(0),
-        maxRounds = (chanceConf.getOptional[Int]("max-rounds") | 3).atLeast(1).atMost(4)
+        maxRounds = (chanceConf.getOptional[Int]("max-rounds") | 3).atLeast(1).atMost(4),
+        // CM-P051: only these members get chances (empty: everyone)
+        testers = (chanceConf.getOptional[Seq[String]]("testers") | Nil).map(_.trim.toLowerCase).filter(_.nonEmpty).toSet
       )
     if cai.chance.enabled then lila.log("chessmenAi").info(s"AI chances on: ${cai.chance}")
     // CM-P021: the master level (chessmen.ai-fallback.master { enabled, from, testers, multipv, nodes {..}, search-ms {..},

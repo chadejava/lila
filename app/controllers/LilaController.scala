@@ -72,6 +72,17 @@ abstract private[controllers] class LilaController(val env: Env)
   def OpenBody(f: BodyContext[?] ?=> Fu[Result]): EssentialAction =
     OpenBodyOf(parse.anyContent)(f)
 
+  // chessmen: CM-P051, the same builders for actions that start a game or a challenge: refused while an admin views
+  // as the player (CtrlFilters.NoImpersonatedGame)
+  def OpenGame(f: Context ?=> Fu[Result]): EssentialAction = Open(NoImpersonatedGame(f))
+  def OpenBodyGame(f: BodyContext[?] ?=> Fu[Result]): EssentialAction = OpenBody(NoImpersonatedGame(f))
+  def OpenOrScopedBodyGame[A](parser: BodyParser[A])(selectors: OAuthScope.Selector*)(
+      f: BodyContext[A] ?=> Fu[Result]
+  ): EssentialAction = OpenOrScopedBody(parser)(selectors*)(NoImpersonatedGame(f))
+  def AuthBodyGame(f: BodyContext[?] ?=> Me ?=> Fu[Result]): EssentialAction = AuthBody(NoImpersonatedGame(f))
+  def AuthOrScopedGame(selectors: OAuthScope.Selector*)(f: Context ?=> Me ?=> Fu[Result]): EssentialAction =
+    AuthOrScoped(selectors*)(NoImpersonatedGame(f))
+
   /* Anonymous and authenticated requests, with a body */
   def OpenBodyOf[A](parser: BodyParser[A])(f: BodyContext[A] ?=> Fu[Result]): EssentialAction =
     action(parser)(handleOpenBody(f))

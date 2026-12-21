@@ -8,6 +8,8 @@
   "footer.aria": "Footer",
   "nav.aria": "Main",
   "nav.soon": "Soon",
+  "drain.note": "Server update in a moment: new games start again in a few minutes. Running games go on.",
+  "drain.title": "No new games (server update)",
   "nav.practice.winning": "Winning position of the day",
   "nav.practice.save": "Save a losing position",
   "nav.practice.draw": "Hold a drawn position",

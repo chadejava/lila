@@ -115,8 +115,11 @@ final private class PoolActor(
 
     case RunWave =>
       nextWave.cancel()
-      // #TODO #FIXME race condition.
-      hookThieve.candidates(config.clock).pipeTo(self)
+      // chessmen: CM-P051, drain mode: no pairing (people or AI); the searches stay and wait for the reopening
+      if lila.core.chessmen.drain.on then scheduleWave()
+      else
+        // #TODO #FIXME race condition.
+        hookThieve.candidates(config.clock).pipeTo(self)
 
     case HookThieve.PoolHooks(hooks) =>
       monitor.withRange(monId).record(members.count(_.hasRange))

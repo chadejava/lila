@@ -671,6 +671,40 @@ object ChessmenUi:
         p(cls := "cm-qo__dev")(em(t("qo.dev")))
       )
 
+  /* CM-P051: drain mode's note on every page (no new games for a moment) */
+  def drainBanner(using Translate): Frag =
+    div(
+      cls := "cm-drain",
+      role := "status",
+      style := "background:#fff4ce;color:#4a3800;padding:.6em 1em;text-align:center;font-weight:600"
+    )(t("drain.note"))
+
+  /* CM-P051: the admin page of drain mode (/chessmen/drain): the switch and the running games. English (admins). */
+  def drainPage(on: Boolean, running: Int, file: Option[String])(using Translate) =
+    Page("Drain mode"):
+      main(cls := "page-small box box-pad")(
+        h1(cls := "box__top")("Drain mode (safe restart)"),
+        p(
+          "Now: ",
+          strong(if on then "ON: no new games" else "off: games start normally"),
+          ". Running games: ",
+          strong(running.toString),
+          "."
+        ),
+        p(
+          "While on, Quick Pairing, AI games, friend challenges, rematches and assignments do not start; running games ",
+          "go on and every page shows a short note. The update scripts switch it on, wait for 0 running games, ",
+          "restart and switch it off."
+        ),
+        file.fold(p(em("No flag file configured (chessmen.drain.file): this switch lasts until the next restart.")))(f =>
+          p(em(s"Flag file: $f"))
+        ),
+        form(action := "/chessmen/drain", method := "post")(
+          input(tpe := "hidden", name := "on", value := (if on then "0" else "1")),
+          button(cls := "button", tpe := "submit")(if on then "Reopen: games start again" else "Drain: no new games")
+        )
+      )
+
   /* CM-P028: a CHARACTER game against the AI Player (/ai?character=<id>), testers only: the colour and the
    * clock. Posts to Setup.character. Texts: character.* and ai.color.* (CM-P050); the character's name (id)
    * is not translated. */

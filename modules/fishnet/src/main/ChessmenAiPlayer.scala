@@ -422,7 +422,8 @@ final class ChessmenAiPlayer(
                         // chessmen: CM-P037 A4, a coach's thematic opening: its line and the game so far, only while
                         // the game can still be inside it; tbase decides whether the AI plays the line's move
                         Json.obj("steer" -> gctx.persona.steer, "gameMoves" -> stdMoves)
-                      else Json.obj()) ++ (if ChessmenAiPlayer.chanceEligible(gctx.persona, fromStart, game.variant.standard) then
+                      else Json.obj()) ++ (if ChessmenAiPlayer.chanceEligible(gctx.persona, fromStart, game.variant.standard,
+                          game.players.find(!_.isAi).flatMap(_.userId).map(_.value)) then
                         // chessmen: CM-P039, the chance state; tbase decides per level whether and when to plant
                         Json.obj("chance" -> ChessmenAiPlayer.chanceBlock(gctx, stdMoves.lastOption, chanceResults))
                       else Json.obj()) ++ (if gctx.persona.difficulty == chessmenAi.Master.key then
@@ -928,8 +929,9 @@ object ChessmenAiPlayer:
     )
 
   /* a member's or guest's standard game from the start: not a character, an assignment, a thematic opening or queen odds */
-  def chanceEligible(p: chessmenAi.Persona, fromStart: Boolean, standard: Boolean): Boolean =
-    chessmenAi.chance.enabled && fromStart && standard && p.startFen.isEmpty && p.character.isEmpty && p.assignment.isEmpty &&
+  // CM-P051: member = the human player's user id (chance testers)
+  def chanceEligible(p: chessmenAi.Persona, fromStart: Boolean, standard: Boolean, member: Option[String] = None): Boolean =
+    chessmenAi.chance.allows(member) && fromStart && standard && p.startFen.isEmpty && p.character.isEmpty && p.assignment.isEmpty &&
       p.steer.isEmpty && p.strategy == chessmenAi.Persona.baselineStrategy
 
   def chanceBlock(g: ChessmenCiContext.Game, reply: Option[String], results: List[JsObject]): JsObject =

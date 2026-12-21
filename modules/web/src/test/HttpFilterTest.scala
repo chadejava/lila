@@ -34,3 +34,33 @@ class HttpFilterTest extends munit.FunSuite:
     agent("38298", "-")
     agent("...", "-")
     agent("""{"u":"something","t":"abc","d":true}""", "u")
+
+  // chessmen: CM-P051, the routes drain mode refuses
+  test("drain mode: game start routes"):
+    List(
+      "/setup/ai",
+      "/setup/friend",
+      "/setup/hook/abc123",
+      "/setup/hook/abc123/like/abcd1234",
+      "/challenge/abcd1234/accept",
+      "/api/challenge/abcd1234/accept",
+      "/challenge/rematch-of/abcd1234",
+      "/api/challenge/ai",
+      "/api/challenge/open",
+      "/api/challenge/someone",
+      "/api/board/seek",
+      "/queen-odds",
+      "/ai/character",
+      "/api/chessmen/assignment/game"
+    ).foreach(p => assert(HttpFilter.startsGame(p), p))
+    List(
+      "/",
+      "/challenge/abcd1234/decline",
+      "/api/challenge/abcd1234/cancel",
+      "/abcd1234",
+      "/ai/move",
+      "/position/move",
+      "/lesson/move",
+      "/chessmen/drain",
+      "/api/chessmen/assignment/result"
+    ).foreach(p => assert(!HttpFilter.startsGame(p), p))

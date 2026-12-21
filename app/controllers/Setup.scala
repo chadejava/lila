@@ -20,7 +20,7 @@ final class Setup(
 
   import env.setup.{ forms, processor }
 
-  def ai = OpenBody:
+  def ai = OpenBodyGame: // chessmen: CM-P051 (not while viewing as the player)
     limit.setupBotAi(ctx.userId | UserId(""), () => rateLimited): () =>
       limit.setupPost.use(rateLimited()):
         bindForm(forms.ai)(
@@ -36,7 +36,7 @@ final class Setup(
 
   /* chessmen: queen odds against the AI Player (TASK #027, dev only): the player's colour (white, random, black) and
    * one of the clocks 2+1, 5+3, 10+5. The computer always starts without its queen. */
-  def queenOdds = OpenBody:
+  def queenOdds = OpenBodyGame: // chessmen: CM-P051
     if !lila.web.Chessmen.queenOdds then Redirect("/")
     else
       limit.setupPost.use(rateLimited):
@@ -88,7 +88,7 @@ final class Setup(
 
   /* chessmen: CM-P028, a CHARACTER game against the AI Player (/ai?character=<id>), for its testers only: colour and
    * clock from the form, standard play, casual; the character's strength picks the aiLevel band for the speed */
-  def character = AuthBody { ctx ?=> me ?=>
+  def character = AuthBodyGame { ctx ?=> me ?=> // chessmen: CM-P051
     import lila.core.chessmenAi as cai
     limit.setupPost.use(rateLimited):
       bindForm(characterForm)(
@@ -129,7 +129,7 @@ final class Setup(
   )
 
   def friend(userId: Option[UserStr]) =
-    OpenBody: ctx ?=>
+    OpenBodyGame: ctx ?=> // chessmen: CM-P051
       limit.setupPost.use(rateLimited):
         bindForm(forms.friend)(
           doubleJsonFormError,
@@ -200,7 +200,8 @@ final class Setup(
         )
     case HookResult.Refused => JsonBadRequest(("Game was not created"))
 
-  def hook(sri: Sri) = OpenOrScopedBody(parse.anyContent)(_.Web.Mobile, _.Web.Takex3): ctx ?=>
+  // chessmen: CM-P051, OpenOrScopedBodyGame (not while viewing as the player)
+  def hook(sri: Sri) = OpenOrScopedBodyGame(parse.anyContent)(_.Web.Mobile, _.Web.Takex3): ctx ?=>
     NoBot:
       NoPlaybanOrCurrent:
         bindForm(forms.hook)(
@@ -227,7 +228,7 @@ final class Setup(
                 yield hookResponse(res)
         )
 
-  def like(sri: Sri, gameId: GameId) = Open:
+  def like(sri: Sri, gameId: GameId) = OpenGame: // chessmen: CM-P051
     NoBot:
       limit.setupPost.use(rateLimited()):
         NoPlaybanOrCurrent:

@@ -963,6 +963,9 @@ POST  /lesson/move                     controllers.Main.lessonMove
 # chessmen: Play with Artificial Intelligence (Chess Intelligence in tbase, TASK #011)
 GET   /ai                              controllers.Main.aiPage
 GET   /queen-odds                      controllers.Main.queenOddsPage
+# chessmen: CM-P051, drain mode (admins)
+GET   /chessmen/drain                  controllers.Main.drainPage
+POST  /chessmen/drain                  controllers.Main.drainSet
 POST  /queen-odds                      controllers.Setup.queenOdds
 POST  /ai/character                    controllers.Setup.character
 # chessmen: the signed-in player's own games (Chacha 2026-12-15)

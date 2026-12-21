@@ -454,8 +454,12 @@ object chessmenAi:
    * level whether and when a chance is planted (its chance.enabled and the profile's chance block). A relief game of a
    * member whose hidden rating for the speed is at least `reliefFrom` keeps the level and gets chances instead of a
    * weaker AI (ReliefInfo.chance). At most `maxRounds` search rounds per AI move. Off unless configured.
-   * Config chessmen.ai-fallback.chance { enabled, relief-from, max-rounds }. */
-  case class Chance(enabled: Boolean = false, reliefFrom: Int = 2000, maxRounds: Int = 3)
+   * Config chessmen.ai-fallback.chance { enabled, relief-from, max-rounds, testers }.
+   * CM-P051: testers = the members (chess.men numbers) who get chances; empty = every member and guest, as before;
+   * with testers, nobody else (no guest either) gets chances or the strong player's relief with chances. */
+  case class Chance(enabled: Boolean = false, reliefFrom: Int = 2000, maxRounds: Int = 3, testers: Set[String] = Set.empty):
+    def allows(member: Option[String]): Boolean =
+      enabled && (testers.isEmpty || member.exists(m => testers(m.toLowerCase)))
   @volatile private var chanceV = Chance()
   def chance: Chance = chanceV
   def setChance(c: Chance): Unit = chanceV = c
@@ -555,7 +559,8 @@ object chessmenAi:
       roam: Boolean = false, // CM-P047: `character` was picked by roamFor (also allowed in a substitution)
       theme: Option[String] = None, // CM-P049 T1: the site's theme id (an assignment game from Practice)
       down: Int = 0, // CM-P049 T1: levels below the usual one (ladder level - down; master: the top ladder level)
-      counted: Boolean = true // CM-P049 correction: false = unrated (not in the internal rating)
+      counted: Boolean = true, // CM-P049 correction: false = unrated (not in the internal rating)
+      member: Option[String] = None // CM-P051: the member (user id), for the chance testers in relief
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
@@ -632,7 +637,8 @@ object chessmenAi:
           ),
           reliefLosses,
           picked.map(_._1),
-          rating = opponentRating
+          rating = opponentRating,
+          member = member
         )
 
   /* CM-P011b: without the ladder, relief plays one band lower: expert -> advanced -> intermediate -> casual ->
@@ -649,7 +655,8 @@ object chessmenAi:
       normalLevel: Option[Int],
       r: Relief = reliefV,
       rating: Option[Int] = None, // CM-P039: the member's hidden rating for the speed
-      c: Chance = chanceV
+      c: Chance = chanceV,
+      member: Option[String] = None // CM-P051: the member, for the chance testers
   ): Persona =
     val eligible = r.enabled && p.character.isEmpty && (p.origin == "new-game" || p.origin == "substitution") &&
       p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.opponentBand.isDefined
@@ -659,7 +666,7 @@ object chessmenAi:
         if p.master then (if ladderV.enabled && ladderV.targets.nonEmpty then Ladder.key(ladderV.targets.size) else "member-expert")
         else normalLevel.fold(reliefBand(p.level))(l => Ladder.key(math.max(1, l - r.steps)))
       // CM-P039: a strong player keeps the level; tbase plants chances instead
-      if c.enabled && rating.exists(_ >= c.reliefFrom) then
+      if c.allows(member) && rating.exists(_ >= c.reliefFrom) then
         p.copy(relief = ReliefInfo(n, p.normalDifficulty, p.normalDifficulty, chance = true).some)
       else p.copy(relief = ReliefInfo(n, p.normalDifficulty, played).some)
 

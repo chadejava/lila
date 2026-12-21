@@ -130,6 +130,8 @@ object Chessmen:
     // anonymous playground (lila.core.chessmen): players never see each other's identity
     lila.core.chessmen.setAnonymous(config.getOptional[Boolean]("chessmen.anonymous").getOrElse(true))
     lila.core.chessmen.setText(ChessmenText.get)
+    // CM-P051: drain mode's flag file (the update scripts create it before a restart)
+    lila.core.chessmen.drain.setFile(config.getOptional[String]("chessmen.drain.file"))
     // server-side game analysis off unless switched on (TASK #019)
     lila.core.chessmen.setServerAnalysis(config.getOptional[Boolean]("chessmen.server-analysis").getOrElse(false))
     // challenges and rematches never change ratings (TASK #005 phase 2a)

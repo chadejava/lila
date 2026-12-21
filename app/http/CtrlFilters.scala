@@ -55,6 +55,16 @@ trait CtrlFilters(using Executor) extends ControllerHelpers with ResponseBuilder
     if ctx.isBot then notForBotAccounts
     else a
 
+  // chessmen: CM-P051, an admin viewing as a player (impersonation) never starts a game or a challenge for them
+  def NoImpersonatedGame(a: => Fu[Result])(using ctx: Context): Fu[Result] =
+    if ctx.impersonatedBy.isEmpty then a
+    else
+      val msg = "Only the player can start a game, not while you view as them."
+      negotiate(
+        Forbidden.page(views.site.message("Not while you view as this player")(scalatags.Text.all.stringFrag(msg))),
+        forbiddenJson(msg)
+      )
+
   def NoLameOrBotOpt[A <: Result](a: => Fu[A])(using Context): Fu[Result] =
     NoLame(NoBot(a))
 

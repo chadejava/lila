@@ -49,6 +49,10 @@ final private class Rematcher(
 
   def yes(pov: Pov): Fu[Events] =
     pov match
+      // chessmen: CM-P051, drain mode: no new game; the note in the game's chat
+      case Pov(game, _) if lila.core.chessmen.drain.on && couldRematch(game) =>
+        messenger.volatile(game, lila.core.chessmen.drain.note("en"))
+        fuccess(List(Event.RematchOffer(by = none)))
       case Pov(game, color) if couldRematch(game) =>
         if isOffering(!pov.ref) || game.opponent(color).isAi
         then

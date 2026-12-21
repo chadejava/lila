@@ -24,6 +24,7 @@ final class HttpFilter(
       val startTime = nowMillis
       redirectWrongDomain(req)
         .orElse(hiddenFeature(req)) // chessmen
+        .orElse(draining(req)) // chessmen: CM-P051
         .map(fuccess)
         .getOrElse:
           val lilaReq = toLilaReq(using req)
@@ -113,6 +114,15 @@ final class HttpFilter(
         then Results.Redirect("/")
         else Results.NotFound("Not found")
 
+  // chessmen: CM-P051, drain mode: no new game; a page's form goes back to the home page (its note explains),
+  // a script or the API gets 503 with the note
+  private def draining(req: Req): Option[Result] =
+    (req.method == "POST" && startsGame(req.path) && lila.core.chessmen.drain.on).option:
+      val note = lila.core.chessmen.drain.note("en")
+      if HTTPRequest.isXhr(req) || req.path.startsWith("/api/") || !HTTPRequest.isRedirectable(using req)
+      then Results.ServiceUnavailable(play.api.libs.json.Json.obj("error" -> note))
+      else Results.Redirect("/")
+
   private def redirectWrongDomain(req: Req): Option[Result] = {
     req.host != net.domain.value &&
     HTTPRequest.isRedirectable(using req) &&
@@ -140,6 +150,23 @@ private object HttpFilter:
   import scalalib.net.UserAgent
 
   private def logger = lila.log("http")
+
+  // chessmen: CM-P051, the POST routes that start a game or a challenge (conf/routes); refused in drain mode
+  private val gameStartPaths = Set(
+    "/setup/ai",
+    "/setup/friend",
+    "/api/challenge/ai",
+    "/api/challenge/open",
+    "/api/board/seek",
+    "/queen-odds",
+    "/ai/character",
+    "/api/chessmen/assignment/game"
+  )
+  private val gameStartRegex =
+    """/setup/hook/.+|/challenge/rematch-of/\w{8}|(/api)?/challenge/\w{8}/accept|/api/challenge/[^/]+""".r
+
+  def startsGame(path: String): Boolean =
+    gameStartPaths(path) || gameStartRegex.matches(path)
 
   def apiAgent(req: Req, client: ClientName): Option[String] =
     val isApiAgent = !client.isMobile && !client.isLichobile && {

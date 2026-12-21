@@ -113,6 +113,7 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
         clock.map(_.config),
         opponentRating = game.player(!gone).rating.map(_.value), // CM-P003: kept only with persona.log-rating
         reliefLosses = reliefLosses,
+        member = game.player(!gone).userId.map(_.value), // chessmen: CM-P051, chance testers
         // chessmen: CM-P021, the master level for the remaining member
         master = roam.isEmpty &&
           game.player(!gone).userId.exists(u => cai.master.applies(u.value, game.player(!gone).rating.so(_.value))),

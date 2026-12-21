@@ -171,6 +171,8 @@ object page:
           for in <- ctx.data.inquiry; me <- ctx.me yield views.mod.inquiryUi(in)(using ctx, me),
           ctx.me.ifTrue(ctx.impersonatedBy.isDefined).map(views.mod.ui.impersonate(_)),
           netConfig.stageBanner.option(views.bits.stage),
+          // chessmen: CM-P051, drain mode: no new games for a moment (server update)
+          lila.core.chessmen.drain.on.option(lila.web.ui.ChessmenUi.drainBanner),
           anonOnboarding.map: u =>
             frag(cssTag("bits.email-confirm"), views.auth.checkYourEmailBanner(u.username, u.email)),
           zenable.option(zenZone),
