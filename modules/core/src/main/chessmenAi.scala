@@ -150,7 +150,10 @@ object chessmenAi:
       character: Option[String] = None,
       // chessmen: CM-P037, the attempt ticket of a coach's assignment game (origin "assignment"): the level is fixed at
       // the start and relief never applies; a rematch does not copy it (lila-fork/docs/reports/CM-P037_A1_REPORT.md)
-      assignment: Option[String] = None
+      assignment: Option[String] = None,
+      // chessmen: CM-P037 A4, a coach's thematic opening: its line (UCI from the start, at most 40 plies); tbase plays
+      // it on the AI's turns while the game follows it (CM-P037_A4_REPORT.md); Nil = none
+      steer: List[String] = Nil
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
@@ -408,7 +411,8 @@ object chessmenAi:
       character: Option[String] = None, // CM-P028: a tester's character game (the caller checked characterFor)
       assignment: Option[String] = None, // CM-P037: the attempt ticket of a coach's assignment game
       fixedBook: Option[String] = None, // CM-P037: the assignment's opening-book persona (A-F), else drawn
-      pinned: Boolean = false // CM-P037: the coach fixed the level: no ladder pick
+      pinned: Boolean = false, // CM-P037: the coach fixed the level: no ladder pick
+      steer: List[String] = Nil // CM-P037 A4: the thematic opening's line
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
@@ -465,7 +469,8 @@ object chessmenAi:
             java.util.concurrent.ThreadLocalRandom.current().nextDouble()
           ),
           character = ch,
-          assignment = assignment.filter(_ => origin == "assignment") // CM-P037
+          assignment = assignment.filter(_ => origin == "assignment"), // CM-P037
+          steer = steer.filter(_ => origin == "assignment" && startFen.isEmpty).take(40) // CM-P037 A4
           ),
           reliefLosses,
           picked.map(_._1)

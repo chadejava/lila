@@ -76,8 +76,15 @@ final private[setup] class Processor(
   /* chessmen: CM-P037, a coach's assignment game, started by Chess Stream (ChessmenApi.assignmentGame): an AI game
    * whose persona carries the attempt ticket. fixed: the coach's level (1-5 = beginner..expert, 6 = master), else the
    * member's usual level (master or their band, ladder as in Quick Pairing). Relief never applies (origin
-   * "assignment"); lila reports the result to Chess Stream (ChessmenAssignment). No assignment rules in lila. */
-  def assignment(config: AiConfig, ticket: String, fixed: Option[Int], book: Option[String])(using
+   * "assignment"); lila reports the result to Chess Stream (ChessmenAssignment). No assignment rules in lila.
+   * CM-P037 A4: steer = a coach's thematic opening line (UCI), kept on the persona for tbase. */
+  def assignment(
+      config: AiConfig,
+      ticket: String,
+      fixed: Option[Int],
+      book: Option[String],
+      steer: List[String] = Nil
+  )(using
       me: Me
   ): Fu[Pov] =
     import lila.core.chessmenAi as cai
@@ -105,13 +112,14 @@ final private[setup] class Processor(
         master = master,
         assignment = ticket.some,
         fixedBook = book,
-        pinned = fixed.isDefined
+        pinned = fixed.isDefined,
+        steer = steer
       )
       _ = onStart.exec(pov.gameId)
     yield
       lila.log("chessmenAi").info:
         s"cmai t=${java.time.Instant.now} ev=start game=${pov.gameId} who=member origin=assignment " +
-          s"tc=${pov.game.clock.fold("-")(_.config.show)} fixed=${fixed.fold("-")(_.toString)} master=$master"
+          s"tc=${pov.game.clock.fold("-")(_.config.show)} fixed=${fixed.fold("-")(_.toString)} master=$master steer=${steer.size}"
       pov
 
   def apiAi(config: ApiAiConfig)(using me: Me): Fu[Pov] = for

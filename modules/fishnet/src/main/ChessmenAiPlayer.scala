@@ -345,7 +345,11 @@ final class ChessmenAiPlayer(
                   Json.obj("bookPersona" -> b)
                 ) ++ Json.obj("bookCheck" -> true) ++ bookChecked.fold(Json.obj())(m =>
                   Json.obj("bookChecked" -> m)
-                ) ++ (if gctx.persona.difficulty == chessmenAi.Master.key then
+                ) ++ (if gctx.persona.steer.nonEmpty && fromStart && stdMoves.sizeIs < gctx.persona.steer.size then
+                        // chessmen: CM-P037 A4, a coach's thematic opening: its line and the game so far, only while
+                        // the game can still be inside it; tbase decides whether the AI plays the line's move
+                        Json.obj("steer" -> gctx.persona.steer, "gameMoves" -> stdMoves)
+                      else Json.obj()) ++ (if gctx.persona.difficulty == chessmenAi.Master.key then
                         // chessmen: CM-P021, the master level's cap on deliberate mistakes per game
                         Json.obj("mistakes" -> ctx.previous.fold(0)(_.mistakes))
                       else Json.obj()))

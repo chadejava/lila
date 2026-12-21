@@ -10,7 +10,9 @@ import lila.common.Bus
  * When a game whose persona carries an assignment ticket ends, lila tells Chess Stream: a pass signed with lila's
  * hand-over key (act "assignment-result") with the ticket, the game, the member's result and the plies, POSTed to
  * <chessmen.site-url>/api/coach/assignment-result. Chess Stream decides whether it counts; lila keeps no count.
- * A lost report is not a loss: Chess Stream also reconciles open attempts from the progress API. */
+ * A lost report is not a loss: Chess Stream also reconciles open attempts from the progress API.
+ * CM-P037 A4: for a thematic opening (the persona has a steer line) also "m", the game's first 40 plies in UCI
+ * (castling as e1g1), so Chess Stream can tell whether the game reached the opening and where it left the line. */
 final class ChessmenAssignmentReport(ws: StandaloneWSClient, direct: Option[(String, String)])(using
     ec: Executor,
     scheduler: Scheduler
@@ -38,7 +40,12 @@ final class ChessmenAssignmentReport(ws: StandaloneWSClient, direct: Option[(Str
                 "r" -> result,
                 "p" -> game.playedPlies.value,
                 "s" -> game.status.name
-              )
+              ) ++ (if p.steer.isEmpty then Json.obj()
+                    else
+                      chess.format
+                        .UciDump(game.sans.take(40), none, game.variant, legacyStandardCastling = true)
+                        .toOption
+                        .fold(Json.obj())(ms => Json.obj("m" -> ms.mkString(" "))))
               send(number, fields, game.id.value, retries)
 
   /* CM-P037 A3: a chapter of a coach's lesson assignment was solved (tbase said so in its answer to lila). */

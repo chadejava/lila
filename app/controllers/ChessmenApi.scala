@@ -335,7 +335,8 @@ final class ChessmenApi(env: Env) extends LilaController(env):
   /* CM-P037: a coach's assignment game for a member. Chess Stream has checked the assignment, the link and the
    * consent; lila starts the AI game it is told to start and remembers the attempt ticket on the game's persona.
    * Body {number, ticket, clock (minutes), increment (s), color white|black|random, level 0 = the member's usual level
-   * or 1-6 = beginner..master, book "" or A-F}. Answers {gameId, path} (path: the member's game page), 409 busy when
+   * or 1-6 = beginner..master, book "" or A-F, CM-P037 A4: steer = optional list of UCI moves from the start, at most
+   * 40, the coach's thematic opening}. Answers {gameId, path} (path: the member's game page), 409 busy when
    * the member already plays a game, 503 when the AI Player cannot start a game now. */
   def assignmentGame = Signed: body =>
     import lila.core.chessmenAi as cai
@@ -353,8 +354,12 @@ final class ChessmenApi(env: Env) extends LilaController(env):
           case _ => none
         val level = (js \ "level").asOpt[Int].filter(l => l >= 0 && l <= cai.profiles.size + 1)
         val book = (js \ "book").asOpt[String].getOrElse("")
+        // chessmen: CM-P037 A4, the thematic opening line (Chess Stream checked it); lila only keeps it for tbase
+        val steer = (js \ "steer").asOpt[List[String]].getOrElse(Nil)
+        val steerOk = steer.sizeIs <= 40 && steer.forall(_.matches("[a-h][1-8][a-h][1-8][qrbn]?"))
         (number, ticket, clock, inc, white, level) match
-          case (Some(n), Some(t), Some(c), Some(i), Some(w), Some(l)) if book.isEmpty || cai.Persona.books.contains(book) =>
+          case (Some(n), Some(t), Some(c), Some(i), Some(w), Some(l))
+              if steerOk && (book.isEmpty || cai.Persona.books.contains(book)) =>
             if !cai.canStartGame then fuccess(ServiceUnavailable(jsonError("The AI Player cannot start a game now.")))
             else
               ensurePlayer(n).flatMap:
@@ -375,7 +380,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                           color = if w then lila.lobby.TriColor.White else lila.lobby.TriColor.Black
                         )
                         env.setup.processor
-                          .assignment(config, t, Option.when(l > 0)(l), Option.when(book.nonEmpty)(book))(using
+                          .assignment(config, t, Option.when(l > 0)(l), Option.when(book.nonEmpty)(book), steer)(using
                             Me(user)
                           )
                           .map: pov =>
