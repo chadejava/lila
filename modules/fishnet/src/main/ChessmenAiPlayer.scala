@@ -665,6 +665,8 @@ final class ChessmenAiPlayer(
               // chessmen: CM-P028, a character's style rules (checks, queenMate, endgameTempo: which fired)
               "style" -> (d \ "style").asOpt[JsObject].map(ChessmenCiLog.bson),
               "character" -> ctx.persona.character,
+              // chessmen: CM-P037 A4, a coach's thematic opening (status hit/check/rejected/left/end, ply, move)
+              "steer" -> (d \ "steer").asOpt[JsObject].map(ChessmenCiLog.bson),
               // chessmen: CM-P031b, the resign check (rule, own moves in a row lost, opponent's clock, decision)
               "resign" -> resign.map(r => ChessmenCiLog.bson(r.json(game.ply.value))),
               "serverMs" -> (d \ "serverMs").asOpt[Double]
