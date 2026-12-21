@@ -35,7 +35,8 @@ final class ChessmenInternalRating(
     aiColl: Coll,
     logColl: Coll,
     userApi: UserApi,
-    settings: ChessmenInternalRating.Settings
+    settings: ChessmenInternalRating.Settings,
+    memberCounted: UserId => Funit = _ => funit // chessmen: legal-move dots follow the rating (ChessmenBoardDots)
 )(using Executor, Scheduler):
 
   import ChessmenInternalRating.*
@@ -150,6 +151,10 @@ final class ChessmenInternalRating(
                 "reliefLosses" -> relief.map(_.losses)
               )
             )
+            // chessmen: an "auto" member's legal-move dots follow the new rating (never fails the record)
+            _ <- List(sides.white, sides.black)
+              .collect { case Side.Member(id) => id }
+              .sequentiallyVoid(id => memberCounted(id).recover { case e: Exception => cmLog.warn(s"board dots $id", e) })
           yield cmLog.info(
             s"chessmen internal rating ${game.id} ${pk.value} " +
               s"white ${saved.white.string("kind").orZero} ${saved.white.int("before").orZero}->${saved.white.int("after").orZero} " +

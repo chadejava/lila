@@ -43,10 +43,12 @@ final class AccountPref(helpers: Helpers, helper: PrefHelper, bits: AccountUi):
               radios(form("display.highlight"), booleanChoices),
               "boardHighlights"
             ),
-            setting(
-              trp.pieceDestinations(),
-              radios(form("display.destination"), booleanChoices),
-              "pieceDestinations"
+            // chessmen: legal-move dots are set in chess.men (member, coach, or automatic by rating:
+            // lila.round.ChessmenBoardDots); kept as a hidden field so the form keeps the current value
+            input(
+              tpe := "hidden",
+              name := "display.destination",
+              value := form("display.destination").value.getOrElse("1")
             ),
             setting(
               trp.boardCoordinates(),

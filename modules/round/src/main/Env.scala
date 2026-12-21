@@ -142,7 +142,16 @@ final class Env(
     db(CollName("chessmen_ai_rating")),
     db(CollName("chessmen_internal_rating")),
     userApi,
-    ChessmenInternalRating.Settings.load(appConfig)
+    ChessmenInternalRating.Settings.load(appConfig),
+    chessmenBoardDots.recheck
+  )
+
+  // chessmen: legal-move dots per member, set by chess.men (server API), "auto" follows the hidden rating
+  lazy val chessmenBoardDots = ChessmenBoardDots(
+    db(CollName("chessmen_board_dots")),
+    userApi,
+    prefApi,
+    ChessmenBoardDots.autoFrom(appConfig)
   )
 
   // chessmen: CM-P036 M2, read-only, for the server API's progress history

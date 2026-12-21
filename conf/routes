@@ -948,6 +948,8 @@ DELETE /api/chessmen/study/$id<\w{8}>                      controllers.ChessmenA
 POST  /api/chessmen/rating/seed       controllers.ChessmenApi.ratingSeed
 GET   /api/chessmen/rating/$number<\d{6,15}> controllers.ChessmenApi.ratingGet(number: String)
 GET   /api/chessmen/player/$number<\d{6,15}>/progress controllers.ChessmenApi.playerProgress(number: String)
+GET   /api/chessmen/player/$number<\d{6,15}>/board-dots controllers.ChessmenApi.boardDotsGet(number: String)
+PUT   /api/chessmen/player/$number<\d{6,15}>/board-dots controllers.ChessmenApi.boardDotsPut(number: String)
 POST  /api/chessmen/assignment/game  controllers.ChessmenApi.assignmentGame
 POST  /api/chessmen/guest/handoff      controllers.ChessmenApi.guestHandoff
 GET   /api/chessmen/guest/card         controllers.ChessmenApi.guestCard(web: String ?= "", exclude: Int ?= 0)

@@ -326,6 +326,36 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                 )
               )
 
+  /* ---- Legal-move dots (chessmen: lila.round.ChessmenBoardDots) ----
+   * GET /api/chessmen/player/:number/board-dots: the mode chess.men set (auto, on, off; null = never set), whether the
+   *   dots are shown now, and the rating "auto" uses (the highest known speed rating; null = none).
+   * PUT /api/chessmen/player/:number/board-dots {"mode": "auto"|"on"|"off"}: stores and applies it (creates the
+   *   playground account like the rating seed). Who may change it (member, coach) is decided in chess.men, never here. */
+  private def boardDotsJson(number: String, mode: Option[lila.round.ChessmenBoardDots.Mode], shown: Boolean, rating: Option[Int]) =
+    JsonOk(Json.obj("number" -> number, "mode" -> mode.map(_.key), "shown" -> shown, "rating" -> rating))
+
+  def boardDotsGet(number: String) = Signed: _ =>
+    env.round.chessmenBoardDots
+      .state(UserName(number).id)
+      .map:
+        case None => NotFound(jsonError("No such player."))
+        case Some((m, a)) => boardDotsJson(number, m, a.shown, a.rating)
+
+  def boardDotsPut(number: String) = Signed: body =>
+    jsonBody(body).flatMap(js => (js \ "mode").asOpt[String]).flatMap(lila.round.ChessmenBoardDots.Mode.apply) match
+      case None => bad("mode expected: auto, on or off.")
+      case Some(m) =>
+        ensurePlayer(number).flatMap:
+          case None => fuccess(NotFound(jsonError("Account closed.")))
+          case Some(u) =>
+            env.round.chessmenBoardDots
+              .set(u.id, m)
+              .map:
+                case None => NotFound(jsonError("No such player."))
+                case Some(a) =>
+                  lila.log("chessmen").info(s"Server API: board dots $number ${m.key} shown=${a.shown}")
+                  boardDotsJson(number, m.some, a.shown, a.rating)
+
   /* ---- Player progress (CM-P036 M2, docs/reports/CM-P036_M2_REPORT.md) ----
    * GET /api/chessmen/player/:number/progress?games=20
    * Generic and read-only: one player's hidden rating per speed with its recent history, and the player's last
