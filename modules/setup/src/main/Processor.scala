@@ -73,6 +73,47 @@ final private[setup] class Processor(
           s"tc=${pov.game.clock.fold("-")(_.config.show)} profile=${cai.profileOf(config.level)}"
       pov
 
+  /* chessmen: CM-P037, a coach's assignment game, started by Chess Stream (ChessmenApi.assignmentGame): an AI game
+   * whose persona carries the attempt ticket. fixed: the coach's level (1-5 = beginner..expert, 6 = master), else the
+   * member's usual level (master or their band, ladder as in Quick Pairing). Relief never applies (origin
+   * "assignment"); lila reports the result to Chess Stream (ChessmenAssignment). No assignment rules in lila. */
+  def assignment(config: AiConfig, ticket: String, fixed: Option[Int], book: Option[String])(using
+      me: Me
+  ): Fu[Pov] =
+    import lila.core.chessmenAi as cai
+    for
+      me <- userApi.withPerf(me.value, config.perfType)
+      rating = me.perf.intRating.value
+      settings = cai.settings
+      master = fixed.fold(cai.master.applies(me.user.id.value, rating))(_ > cai.profiles.size)
+      profile = fixed.fold(if master then cai.profiles.size else settings.profileForRating(rating))(f =>
+        math.min(cai.profiles.size, math.max(1, f))
+      )
+      level = cai.level(profile, settings.drawPersonality)
+      pov <- config.copy(level = level).pov(me.some)
+      _ <- gameRepo.insertDenormalized(pov.game)
+      _ <- cai.newPersona(
+        pov.gameId.value,
+        level,
+        aiWhite = pov.color.black,
+        origin = "assignment",
+        from = none,
+        startPly = pov.game.ply.value,
+        opponentBand = cai.strengthBand(rating).some,
+        clock = pov.game.clock.map(_.config),
+        opponentRating = rating.some,
+        master = master,
+        assignment = ticket.some,
+        fixedBook = book,
+        pinned = fixed.isDefined
+      )
+      _ = onStart.exec(pov.gameId)
+    yield
+      lila.log("chessmenAi").info:
+        s"cmai t=${java.time.Instant.now} ev=start game=${pov.gameId} who=member origin=assignment " +
+          s"tc=${pov.game.clock.fold("-")(_.config.show)} fixed=${fixed.fold("-")(_.toString)} master=$master"
+      pov
+
   def apiAi(config: ApiAiConfig)(using me: Me): Fu[Pov] = for
     me <- userApi.withPerf(me, config.perfType)
     pov <- config.pov(me.some)

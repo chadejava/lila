@@ -332,6 +332,56 @@ final class ChessmenApi(env: Env) extends LilaController(env):
    * finished games. Who may see it (a coach, after the student's consent) is decided in Chess Stream, never here.
    * Signed requests only, like every action of this controller; never forwarded to a browser. Opponents are not
    * described (no alias, no number, not whether it was an AI Player). */
+  /* CM-P037: a coach's assignment game for a member. Chess Stream has checked the assignment, the link and the
+   * consent; lila starts the AI game it is told to start and remembers the attempt ticket on the game's persona.
+   * Body {number, ticket, clock (minutes), increment (s), color white|black|random, level 0 = the member's usual level
+   * or 1-6 = beginner..master, book "" or A-F}. Answers {gameId, path} (path: the member's game page), 409 busy when
+   * the member already plays a game, 503 when the AI Player cannot start a game now. */
+  def assignmentGame = Signed: body =>
+    import lila.core.chessmenAi as cai
+    jsonBody(body) match
+      case None => bad("Invalid JSON.")
+      case Some(js) =>
+        val number = (js \ "number").asOpt[String].filter(_.matches(numberRegex))
+        val ticket = (js \ "ticket").asOpt[String].filter(_.matches("[A-Za-z0-9_-]{32,64}"))
+        val clock = (js \ "clock").asOpt[Int].filter(c => c >= 1 && c <= 60)
+        val inc = (js \ "increment").asOpt[Int].filter(i => i >= 0 && i <= 60)
+        val white = (js \ "color").asOpt[String] match
+          case Some("white") => true.some
+          case Some("black") => false.some
+          case Some("random") | None => scala.util.Random.nextBoolean().some
+          case _ => none
+        val level = (js \ "level").asOpt[Int].filter(l => l >= 0 && l <= cai.profiles.size + 1)
+        val book = (js \ "book").asOpt[String].getOrElse("")
+        (number, ticket, clock, inc, white, level) match
+          case (Some(n), Some(t), Some(c), Some(i), Some(w), Some(l)) if book.isEmpty || cai.Persona.books.contains(book) =>
+            if !cai.canStartGame then fuccess(ServiceUnavailable(jsonError("The AI Player cannot start a game now.")))
+            else
+              ensurePlayer(n).flatMap:
+                case None => fuccess(NotFound(jsonError("No such player.")))
+                case Some(user) =>
+                  env.game.gameRepo
+                    .countNowPlaying(user.id)
+                    .flatMap: playing =>
+                      if playing > 0 then fuccess(Conflict(jsonError("busy")))
+                      else
+                        val config = lila.setup.AiConfig(
+                          variant = chess.variant.Standard,
+                          timeMode = lila.setup.TimeMode.RealTime,
+                          time = c.toDouble,
+                          increment = chess.Clock.IncrementSeconds(i),
+                          days = scalalib.model.Days(2),
+                          level = cai.level(1, cai.settings.drawPersonality), // replaced by the processor
+                          color = if w then lila.lobby.TriColor.White else lila.lobby.TriColor.Black
+                        )
+                        env.setup.processor
+                          .assignment(config, t, Option.when(l > 0)(l), Option.when(book.nonEmpty)(book))(using
+                            Me(user)
+                          )
+                          .map: pov =>
+                            JsonOk(Json.obj("gameId" -> pov.gameId.value, "path" -> s"/${pov.fullId}"))
+          case _ => bad("Invalid assignment game.")
+
   private val progressScan = 300 // finished games read for the history
   private val progressHistory = 30 // history points per speed
 
@@ -406,6 +456,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                         "result" -> g.winnerColor.fold("draw")(c => if c == p.color then "won" else "lost"),
                         "ending" -> ending(g),
                         "moves" -> (g.playedPlies.value + 1) / 2,
+                        "plies" -> g.playedPlies.value, // CM-P037: the site counts assignment games by plies
                         "url" -> s"/${g.id}/${p.color.name}"
                       )
                       .add("clock" -> g.clock.map(_.config.show))

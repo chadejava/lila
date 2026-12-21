@@ -52,6 +52,16 @@ final class Env(
       .flatMap(_.split(',').toList.map(_.trim.toLowerCase).filter(_.matches("[a-z0-9-]{1,50}")))
   )
 
+  // chessmen: CM-P037, the result of a coach's assignment game to the chess.men site (chessmen.site-url; optional
+  // chessmen.site-direct + site-direct-host: the same site on the local network, tried first)
+  val chessmenAssignmentReport = ChessmenAssignmentReport(
+    ws,
+    for
+      url <- appConfig.getOptional[String]("chessmen.site-direct").filter(_.startsWith("http"))
+      host <- appConfig.getOptional[String]("chessmen.site-direct-host").filter(_.nonEmpty)
+    yield url -> host
+  )
+
   // chessmen: anonymous visitor memory and the hidden guest estimate (TASK #026 phase 2B, dev only:
   // chessmen.guest.enabled; docs/GUEST_PERSONALIZATION.md)
   val chessmenGuest = ChessmenGuest(

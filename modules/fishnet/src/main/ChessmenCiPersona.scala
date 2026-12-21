@@ -93,7 +93,8 @@ object ChessmenCiPersona:
       "relief" -> p.relief.map(r => bdoc("losses" -> r.losses, "normal" -> r.normal, "played" -> r.played)),
       "master" -> Option.when(p.master)(true), // CM-P021: only on master games
       "book" -> p.book, // chessmen: CM-P022, the opening-book persona A-F
-      "character" -> p.character // chessmen: CM-P028
+      "character" -> p.character, // chessmen: CM-P028
+      "assignment" -> p.assignment // chessmen: CM-P037
     )
 
   def read(d: Bdoc): Option[Persona] =
@@ -143,5 +144,6 @@ object ChessmenCiPersona:
           yield cai.ReliefInfo(n, normal, played),
       master = d.getAsOpt[Boolean]("master") | false, // CM-P021
       book = d.getAsOpt[String]("book"), // chessmen: CM-P022
-      character = d.getAsOpt[String]("character").filter(cai.Character.ids.contains) // chessmen: CM-P028
+      character = d.getAsOpt[String]("character").filter(cai.Character.ids.contains), // chessmen: CM-P028
+      assignment = d.getAsOpt[String]("assignment") // chessmen: CM-P037
     )

@@ -84,7 +84,9 @@ object ChessmenHandover:
 
   /* A pass for the C# site, for the signed-in player with this chess.men number;
    * act = Some("signout") for a sign-out pass. */
-  def make(number: String, act: Option[String] = None): Option[String] =
+  private val reserved = Set("n", "iat", "exp", "nonce", "kid", "aud", "act")
+
+  def make(number: String, act: Option[String] = None, extra: JsObject = Json.obj()): Option[String] =
     for
       (kid, key) <- own
       aud <- siteName
@@ -93,7 +95,8 @@ object ChessmenHandover:
       val iat = nowSeconds
       val json =
         Json.obj("n" -> number, "iat" -> iat, "exp" -> (iat + lifetime), "nonce" -> newNonce, "kid" -> kid, "aud" -> aud) ++
-          act.fold(Json.obj())(a => Json.obj("act" -> a))
+          act.fold(Json.obj())(a => Json.obj("act" -> a)) ++
+          JsObject(extra.fields.filterNot(f => reserved(f._1))) // CM-P037: an assignment result's fields
       val head = b64(Json.stringify(json).getBytes("UTF-8"))
       val s = Signature.getInstance("SHA256withRSA")
       s.initSign(key)

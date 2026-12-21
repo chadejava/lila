@@ -1,0 +1,78 @@
+package lila.web
+
+import play.api.libs.json.*
+import play.api.libs.ws.DefaultBodyWritables.*
+import play.api.libs.ws.StandaloneWSClient
+
+import lila.common.Bus
+
+/* chessmen: CM-P037 (lila-fork/docs/reports/CM-P037_A1_REPORT.md), the end of a coach's assignment game.
+ * When a game whose persona carries an assignment ticket ends, lila tells Chess Stream: a pass signed with lila's
+ * hand-over key (act "assignment-result") with the ticket, the game, the member's result and the plies, POSTed to
+ * <chessmen.site-url>/api/coach/assignment-result. Chess Stream decides whether it counts; lila keeps no count.
+ * A lost report is not a loss: Chess Stream also reconciles open attempts from the progress API. */
+final class ChessmenAssignmentReport(ws: StandaloneWSClient, direct: Option[(String, String)])(using
+    ec: Executor,
+    scheduler: Scheduler
+):
+  private val retries = List(5.seconds, 30.seconds, 2.minutes)
+  private val logger = lila.log("chessmen")
+
+  Bus.sub[lila.core.game.FinishGame]:
+    case lila.core.game.FinishGame(game, _) => onEnd(game)
+
+  private def onEnd(game: lila.core.game.Game): Unit =
+    if game.aiLevel.isDefined && ChessmenHandover.canSend then
+      lila.core.chessmenAi
+        .personaOf(game.id.value)
+        .foreach:
+          _.flatMap(p => p.assignment.map(p -> _)).foreach: (p, ticket) =>
+            val memberColor = if p.aiColor == "white" then chess.Color.Black else chess.Color.White
+            game.player(memberColor).userId.map(_.value).filter(_.matches("[0-9]{6,15}")).foreach: number =>
+              val result =
+                if game.aborted then "aborted"
+                else game.winnerColor.fold("draw")(c => if c == memberColor then "won" else "lost")
+              val fields = Json.obj(
+                "t" -> ticket,
+                "g" -> game.id.value,
+                "r" -> result,
+                "p" -> game.playedPlies.value,
+                "s" -> game.status.name
+              )
+              send(number, fields, game.id.value, retries)
+
+  private def send(number: String, fields: JsObject, gameId: String, left: List[FiniteDuration]): Unit =
+    ChessmenHandover.make(number, Some("assignment-result"), fields) match
+      case None => logger.warn(s"Assignment result of $gameId not sent: no hand-over key")
+      case Some(pass) =>
+        post(pass)
+          .map(_ => logger.info(s"Assignment result of $gameId sent"))
+          .recover { case e: Exception =>
+            left match
+              case next :: rest =>
+                logger.info(s"Assignment result of $gameId not sent (${e.getMessage}), again in $next")
+                scheduler.scheduleOnce(next)(send(number, fields, gameId, rest))
+              case Nil => logger.warn(s"Assignment result of $gameId not sent (${e.getMessage}), given up")
+          }
+
+  private val path = "/api/coach/assignment-result"
+
+  private def post(pass: String): Funit =
+    val body = Map("pass" -> Seq(pass))
+    val viaDirect = direct.map((url, host) => ws.url(s"${url.stripSuffix("/")}$path").withVirtualHost(host))
+    val viaSite = Chessmen.siteUrl.map(u => ws.url(s"${u.stripSuffix("/")}$path"))
+    (viaDirect.toList ::: viaSite.toList) match
+      case Nil => fufail("no chess.men site address")
+      case first :: rest =>
+        def attempt(r: play.api.libs.ws.StandaloneWSRequest, others: List[play.api.libs.ws.StandaloneWSRequest]): Funit =
+          r.withRequestTimeout(10.seconds)
+            .post(body)
+            .flatMap: res =>
+              if res.status == 200 then funit
+              else fufail(s"status ${res.status}")
+            .recoverWith { case e: Exception =>
+              others match
+                case next :: more => attempt(next, more)
+                case Nil => fufail(e.getMessage)
+            }
+        attempt(first, rest)

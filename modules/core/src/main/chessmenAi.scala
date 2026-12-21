@@ -147,7 +147,10 @@ object chessmenAi:
       book: Option[String] = None,
       // chessmen: CM-P028, a CHARACTER (a clone of a real player's style and strength, e.g. e4cool), pinned; it
       // replaces the ladder, master, the event profile and relief; a rematch keeps it
-      character: Option[String] = None
+      character: Option[String] = None,
+      // chessmen: CM-P037, the attempt ticket of a coach's assignment game (origin "assignment"): the level is fixed at
+      // the start and relief never applies; a rematch does not copy it (lila-fork/docs/reports/CM-P037_A1_REPORT.md)
+      assignment: Option[String] = None
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
@@ -402,7 +405,10 @@ object chessmenAi:
       opponentRating: Option[Int] = None,
       reliefLosses: Option[Int] = None, // CM-P011: the member's losses since the last win when relief is on (caller)
       master: Boolean = false, // CM-P021: the caller found the member plays the master level (Master.applies)
-      character: Option[String] = None // CM-P028: a tester's character game (the caller checked characterFor)
+      character: Option[String] = None, // CM-P028: a tester's character game (the caller checked characterFor)
+      assignment: Option[String] = None, // CM-P037: the attempt ticket of a coach's assignment game
+      fixedBook: Option[String] = None, // CM-P037: the assignment's opening-book persona (A-F), else drawn
+      pinned: Boolean = false // CM-P037: the coach fixed the level: no ladder pick
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
@@ -414,13 +420,15 @@ object chessmenAi:
           opponentBand.exists(b => b >= 1 && b <= 5)
       )
       // CM-P021: the master level, only for a member's new game or substitution in standard play
-      val isMaster = ch.isEmpty && master && (origin == "new-game" || origin == "substitution") &&
+      // (CM-P037: or a coach's assignment game)
+      val memberGame = origin == "new-game" || origin == "substitution" || origin == "assignment"
+      val isMaster = ch.isEmpty && master && memberGame &&
         strategy == Persona.baselineStrategy && startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
       // CM-P006: a member's new game or substitution in standard play gets a ladder level from their hidden rating
       val picked = opponentRating
-        .filter(_ => !isMaster && ch.isEmpty)
+        .filter(_ => !isMaster && ch.isEmpty && !pinned)
         .filter(_ =>
-          (origin == "new-game" || origin == "substitution") && strategy == Persona.baselineStrategy &&
+          memberGame && strategy == Persona.baselineStrategy &&
             startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
         )
         .flatMap(ladderPick(_))
@@ -453,10 +461,11 @@ object chessmenAi:
           // CM-P028: a character plays its own book (tbase profile), no persona letter
           book = Persona.bookFor(
             strategy == Persona.baselineStrategy && startFen.isEmpty && ch.isEmpty,
-            none,
+            fixedBook.filter(Persona.books.contains), // CM-P037: the coach's choice, else drawn
             java.util.concurrent.ThreadLocalRandom.current().nextDouble()
           ),
-          character = ch
+          character = ch,
+          assignment = assignment.filter(_ => origin == "assignment") // CM-P037
           ),
           reliefLosses,
           picked.map(_._1)
