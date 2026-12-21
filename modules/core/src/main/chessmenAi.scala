@@ -156,7 +156,9 @@ object chessmenAi:
       steer: List[String] = Nil,
       // chessmen: CM-P039, chances tbase planted in this game (counted by lila as they happen; the AI's rating is then
       // not updated)
-      chances: Int = 0
+      chances: Int = 0,
+      // chessmen: CM-P047, the character came by roaming (Quick Pairing or substitution), not from a tester's /ai link
+      roam: Boolean = false
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
@@ -318,6 +320,82 @@ object chessmenAi:
   /* the character a member may play now (switch on, tester), None otherwise */
   def characterFor(id: String, userId: String): Option[Character] = charactersV.get(id).filter(_.allows(userId))
 
+  /* chessmen: CM-P047 (lila-fork/docs/reports/CM-P047_REPORT.md): ROAMING characters. In a member's Quick Pairing AI
+   * game or AI substitution (standard play, never in relief), a character of `characters` may be the opponent when its
+   * own AI rating for the speed (chessmen_ai_rating, else its seed) is within `range` of the member's hidden rating,
+   * it has its own strength for that speed (no fallback speed), it is switched on, and the member is not the person
+   * behind it (`self`: id -> member numbers). At most `share` x `window` of the member's last `window` AI games
+   * (this one included) are character games; within that a character is drawn with probability `share`. lila only
+   * picks: the character plays its tbase profile; the game shows the usual anonymous alias.
+   * Config chessmen.character.roam { enabled, share, window, range, characters, self }; off unless configured. */
+  case class Roam(
+      enabled: Boolean = false,
+      share: Double = 0.25,
+      window: Int = 10,
+      range: Int = 150,
+      characters: List[String] = Nil,
+      self: Map[String, Set[String]] = Map.empty
+  ):
+    // character games allowed in a window, the new game included
+    def maxInWindow: Int = math.floor(share * window + 1e-9).toInt
+  @volatile private var roamV = Roam()
+  def roam: Roam = roamV
+  def setRoam(r: Roam): Unit = roamV = r
+  // the characters' own AI ratings ("character-<id>-<speed>" -> rating), kept up to date by lila.round.ChessmenInternalRating
+  @volatile private var characterRatingsV: Map[String, Double] = Map.empty
+  def characterRatings: Map[String, Double] = characterRatingsV
+  def setCharacterRating(key: String, rating: Double): Unit = characterRatingsV = characterRatingsV.updated(key, rating)
+  /* the characters a member may meet now at this speed: (id, the character's rating), closest first */
+  def roamCandidates(userId: String, speed: String, rating: Int, r: Roam = roamV): List[(String, Int)] =
+    if !r.enabled then Nil
+    else
+      r.characters.distinct
+        .flatMap: id =>
+          charactersV
+            .get(id)
+            .filter(c => c.enabled && !r.self.get(id).exists(_(userId)))
+            .flatMap(_.strengths.get(speed)) // its own strength for this speed only
+            .map(seed => id -> characterRatingsV.get(Character.key(id, speed)).fold(seed)(_.round.toInt))
+        .filter((_, cr) => math.abs(cr - rating) <= r.range)
+        .sortBy((id, cr) => (math.abs(cr - rating), id))
+  /* the share rule: recent = the member's previous AI games, newest first (true = a character game) */
+  def roamAllowed(recent: List[Boolean], r: Roam = roamV): Boolean =
+    r.enabled && r.window > 0 && recent.take(r.window - 1).count(identity) + 1 <= r.maxInWindow
+  /* the pure choice: Some((id, rating)) when this game gets a character */
+  def roamPick(
+      candidates: List[(String, Int)],
+      recent: List[Boolean],
+      roll: Double,
+      pickRoll: Double,
+      r: Roam = roamV
+  ): Option[(String, Int)] =
+    Option
+      .when(candidates.nonEmpty && roamAllowed(recent, r) && roll < r.share)(
+        candidates(math.min(candidates.size - 1, (pickRoll * candidates.size).toInt))
+      )
+  /* a member's character for a new Quick Pairing AI game or substitution, None when not (relief, off, none in range,
+   * share used up, not drawn, or a read error) */
+  def roamFor(
+      repo: lila.core.game.GameRepo,
+      user: lila.core.userId.UserId,
+      speed: String,
+      rating: Int,
+      reliefLosses: Option[Int]
+  )(using Executor): Future[Option[(String, Int)]] =
+    val r = roamV
+    val candidates = if reliefLosses.isDefined then Nil else roamCandidates(user.value, speed, rating, r)
+    if candidates.isEmpty then Future.successful(none)
+    else
+      repo
+        .chessmenRecentFinished(user, java.time.Instant.now.minusSeconds(90L * 24 * 3600), 4 * r.window)
+        .flatMap: games =>
+          Future.traverse(games.filter(g => isCi(g.aiLevel)).take(r.window - 1)): g =>
+            personaOf(g.id.value).map(_.exists(_.character.isDefined)).recover { case _: Exception => false }
+        .map: recent =>
+          val rnd = java.util.concurrent.ThreadLocalRandom.current()
+          roamPick(candidates, recent, rnd.nextDouble(), rnd.nextDouble(), r)
+        .recover { case _: Exception => none }
+
   @volatile private var masterV = Master()
   def master: Master = masterV
   def setMaster(m: Master): Unit = masterV = m
@@ -449,15 +527,17 @@ object chessmenAi:
       assignment: Option[String] = None, // CM-P037: the attempt ticket of a coach's assignment game
       fixedBook: Option[String] = None, // CM-P037: the assignment's opening-book persona (A-F), else drawn
       pinned: Boolean = false, // CM-P037: the coach fixed the level: no ladder pick
-      steer: List[String] = Nil // CM-P037 A4: the thematic opening's line
+      steer: List[String] = Nil, // CM-P037 A4: the thematic opening's line
+      roam: Boolean = false // CM-P047: `character` was picked by roamFor (also allowed in a substitution)
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
     else
       val roll = java.util.concurrent.ThreadLocalRandom.current().nextDouble()
       // CM-P028: a character only in a member's new game in standard play; it replaces master, ladder and event
+      // CM-P047: a roaming character also in a substitution
       val ch = character.filter(_ =>
-        origin == "new-game" && strategy == Persona.baselineStrategy && startFen.isEmpty &&
+        (origin == "new-game" || (roam && origin == "substitution")) && strategy == Persona.baselineStrategy && startFen.isEmpty &&
           opponentBand.exists(b => b >= 1 && b <= 5)
       )
       // CM-P021: the master level, only for a member's new game or substitution in standard play
@@ -506,6 +586,7 @@ object chessmenAi:
             java.util.concurrent.ThreadLocalRandom.current().nextDouble()
           ),
           character = ch,
+          roam = roam && ch.isDefined, // CM-P047
           assignment = assignment.filter(_ => origin == "assignment"), // CM-P037
           steer = steer.filter(_ => origin == "assignment" && startFen.isEmpty).take(40) // CM-P037 A4
           ),
@@ -608,7 +689,8 @@ object chessmenAi:
                 java.util.concurrent.ThreadLocalRandom.current().nextDouble()
               ),
               // CM-P028: a rematch keeps the character (its tbase profile follows the rematch's speed)
-              character = prev.flatMap(_.character)
+              character = prev.flatMap(_.character),
+              roam = prev.exists(p => p.roam && p.character.isDefined) // CM-P047: the rematch of a roaming game
             )
 
   /* TASK #027 (lila-fork/docs/QUEEN_ODDS.md): queen odds against the AI Player on /queen-odds (dev only). The

@@ -321,6 +321,28 @@ final class Env(
               if configured.nonEmpty then configured else cai.Character.defaultStrengths.getOrElse(id, Map.empty)
           )
     cai.characters.values.filter(_.enabled).foreach(c => lila.log("chessmenAi").info(s"AI character on: $c"))
+    // CM-P047: roaming characters in Quick Pairing and substitution (chessmen.character.roam); off unless configured
+    val roamConf = appConfig.getOptional[Configuration]("chessmen.character.roam") | Configuration.empty
+    val roamDefaults = cai.Roam()
+    val selfConf = roamConf.getOptional[Configuration]("self") | Configuration.empty
+    cai.setRoam(
+      cai.Roam(
+        enabled = cai.personaSettings.enabled && (roamConf.getOptional[Boolean]("enabled") | false),
+        share = (roamConf.getOptional[Double]("share") | roamDefaults.share).atLeast(0d).atMost(1d),
+        window = (roamConf.getOptional[Int]("window") | roamDefaults.window).atLeast(1).atMost(100),
+        range = (roamConf.getOptional[Int]("range") | roamDefaults.range).atLeast(0).atMost(1000),
+        characters = (roamConf.getOptional[Seq[String]]("characters") | Nil).map(_.trim).filter(cai.Character.validId).toList,
+        // id -> the member numbers of the real person behind it ("1001004574" or ["1001004574", ...])
+        self = selfConf.subKeys.toList.map: id =>
+          val v = selfConf.underlying.getValue(id).unwrapped
+          val numbers = v match
+            case l: java.util.List[?] => l.toArray.toList.map(_.toString)
+            case x => List(x.toString)
+          id -> numbers.map(_.trim.toLowerCase).filter(_.nonEmpty).toSet
+        .toMap
+      )
+    )
+    if cai.roam.enabled then lila.log("chessmenAi").info(s"AI character roaming on: ${cai.roam}")
     chessmenAi.foreach(p => cai.setCapacity(() => p.capacity()))
     // AI Player substitution for abandoned Quick Pairing games (TASK #020 phase 1); off unless configured
     val subConf = appConfig.getOptional[Configuration]("chessmen.ai-substitution") | Configuration.empty

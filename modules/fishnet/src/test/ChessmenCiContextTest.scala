@@ -125,6 +125,27 @@ final class ChessmenCiContextTest extends munit.FunSuite:
     assertEquals((c.origin, c.from, c.strategy), ("substitution", Some("ORIGINAL"), "standard@1"))
     assertEquals((c.firstAiPly, store.m("CONT0002").firstAiPly), (10, 12))
 
+  // chessmen: CM-P047
+  test("roaming character: in a new game and a substitution, marked roam, kept by a rematch; no relief, no book"):
+    await(cai.newPersona("ROAMNEW1", 123, aiWhite = true, "new-game", None, 0, Some(3), Some(clock), character = Some("isnusun"), roam = true))
+    await(cai.newPersona("ROAMSUB1", 123, aiWhite = true, "substitution", Some("ORIG0003"), 10, Some(3), Some(clock), character = Some("isnusun"), roam = true))
+    // a tester's character (no roam) is never placed in a substitution
+    await(cai.newPersona("ROAMSUB2", 123, aiWhite = true, "substitution", Some("ORIG0004"), 10, Some(3), Some(clock), character = Some("isnusun")))
+    // never with queen odds or from a position
+    await(cai.newPersona("ROAMQO01", 125, aiWhite = false, "new-game", None, 0, Some(3), Some(clock), strategy = "queenOdds@1", character = Some("isnusun"), roam = true))
+    val n = store.m("ROAMNEW1")
+    assertEquals((n.character, n.roam, n.book, n.master, n.ladder), (Some("isnusun"), true, None, false, None))
+    assertEquals(n.difficulty, "character-isnusun-blitz")
+    val sub = store.m("ROAMSUB1")
+    assertEquals((sub.character, sub.roam, sub.difficulty), (Some("isnusun"), true, "character-isnusun-blitz"))
+    assertEquals((store.m("ROAMSUB2").character, store.m("ROAMSUB2").roam), (None, false))
+    assertEquals((store.m("ROAMQO01").character, store.m("ROAMQO01").roam), (None, false))
+    // relief never applies to a character game
+    await(cai.newPersona("ROAMREL1", 123, aiWhite = true, "new-game", None, 0, Some(3), Some(clock), reliefLosses = Some(2), character = Some("isnusun"), roam = true))
+    assertEquals(store.m("ROAMREL1").relief, None)
+    await(cai.rematchPersona("ROAMNEW1", "ROAMREM1", 123, aiWhite = false, 0, Some(clock)))
+    assertEquals((store.m("ROAMREM1").character, store.m("ROAMREM1").roam), (Some("isnusun"), true))
+
   test("playing mix: drawn per strength profile; missing or invalid mix = balanced@1"):
     val s = PersonaSettings(enabled = true, playingMix = Map(5 -> Vector("balanced@1" -> 1.0, "other@1" -> 3.0)))
     assertEquals(s.drawPlaying(5, 0.1), "balanced@1")

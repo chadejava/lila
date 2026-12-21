@@ -55,8 +55,7 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
   def continuation(game: Game, gone: Color): Fu[Game] =
     val departed = game.player(gone)
     val settings = cai.settings
-    val profile = departed.rating.fold(settings.guestProfile)(r => settings.profileForRating(r.value))
-    val level = cai.level(profile, settings.drawPersonality)
+    val remaining = game.player(!gone)
     // the clocks as they are now: the running side's thinking time so far is taken off (Clock.stop: no
     // increment), then the clock runs again from now. The old timer must not be copied: it is stored relative
     // to createdAt, and createdAt is new (QA 2026-12-16: game 1VTNgals gave White 5:01 instead of 4:15).
@@ -64,6 +63,16 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
     val created = nowInstant.minusSeconds(1)
     val clock = game.clock.map(_.stop.start)
     for
+      // CM-P011: relief for the remaining member after a losing streak
+      reliefLosses <- remaining.userId.fold(fuccess(none[Int]))(cai.reliefFor(gameRepo, _))
+      // chessmen: CM-P047, a roaming character for the remaining member (never in relief); its rating picks the band
+      roam <- (remaining.userId, remaining.rating, clock) match
+        case (Some(u), Some(r), Some(c)) => cai.roamFor(gameRepo, u, cai.speedOf(c.config), r.value, reliefLosses)
+        case _ => fuccess(none)
+      profile = roam.fold(departed.rating.fold(settings.guestProfile)(r => settings.profileForRating(r.value)))(r =>
+        settings.profileForRating(r._2)
+      )
+      level = cai.level(profile, settings.drawPersonality)
       id <- idGenerator.game
       next = game.copy(
         id = id,
@@ -88,8 +97,6 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
         createdAt = created
       )
       _ <- gameRepo.insertDenormalized(next)
-      // CM-P011: relief for the remaining member after a losing streak
-      reliefLosses <- game.player(!gone).userId.fold(fuccess(none[Int]))(cai.reliefFor(gameRepo, _))
       // TASK #024 phase 2: a new persona (new playing personality, standard strategy), stored with the original game
       // and the first AI ply, so the link survives a restart; opponent band from the remaining player's hidden rating
       _ <- cai.newPersona(
@@ -104,7 +111,10 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
         opponentRating = game.player(!gone).rating.map(_.value), // CM-P003: kept only with persona.log-rating
         reliefLosses = reliefLosses,
         // chessmen: CM-P021, the master level for the remaining member
-        master = game.player(!gone).userId.exists(u => cai.master.applies(u.value, game.player(!gone).rating.so(_.value)))
+        master = roam.isEmpty &&
+          game.player(!gone).userId.exists(u => cai.master.applies(u.value, game.player(!gone).rating.so(_.value))),
+        character = roam.map(_._1), // CM-P047
+        roam = roam.isDefined
       )
     yield
       // TASK #022 phase 0: the decision log names the original game and the first AI ply
@@ -114,6 +124,7 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
         s"cmai t=${java.time.Instant.now} ev=substitute game=${game.id} cont=${next.id} " +
           s"tc=${game.clock.so(_.config.show)} plies=${game.playedPlies} gone=${gone.name} " +
           s"profile=${cai.profileOf(level)} personality=${cai.personalityOf(level)} " +
+          roam.fold("")((id, r) => s"character=$id roam=1 characterRating=$r ") + // CM-P047, server log only
           s"clocks=${clock.so(c => s"${c.remainingTime(Color.White).roundSeconds}/${c.remainingTime(Color.Black).roundSeconds}")}"
       next
 

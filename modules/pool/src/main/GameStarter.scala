@@ -46,10 +46,14 @@ final private class GameStarter(
         id <- idGenerator.game
         perf <- perfs.get(member.userId).fold(fufail(s"No perf for ${member.userId}"))(fuccess)
         settings = cai.settings
+        reliefLosses <- cai.reliefFor(gameRepo, member.userId) // chessmen: CM-P011
+        // chessmen: CM-P047, a roaming character (never in relief); its own rating picks the aiLevel band
+        roam <- cai.roamFor(gameRepo, member.userId, cai.speedOf(pool.clock), perf.intRating.value, reliefLosses)
         // chessmen: CM-P021, the master level (strength expert in aiLevel, tbase profile member-master)
-        master = cai.master.applies(member.userId.value, perf.intRating.value)
+        master = roam.isEmpty && cai.master.applies(member.userId.value, perf.intRating.value)
         level = cai.level(
-          if master then cai.profiles.size else settings.profileForRating(perf.intRating.value),
+          if master then cai.profiles.size
+          else settings.profileForRating(roam.fold(perf.intRating.value)(_._2)),
           settings.drawPersonality
         )
         humanColor = Color.fromWhite(java.util.concurrent.ThreadLocalRandom.current().nextBoolean())
@@ -67,7 +71,6 @@ final private class GameStarter(
           metadata = lila.core.game.newMetadata(Source.Pool)
         ).start
         _ <- gameRepo.insertDenormalized(game)
-        reliefLosses <- cai.reliefFor(gameRepo, member.userId) // chessmen: CM-P011
         // TASK #024 phase 2: the AI's persona, before its first move (opponent band: from the hidden rating, 1-5)
         _ <- cai.newPersona(
           game.id.value,
@@ -80,13 +83,16 @@ final private class GameStarter(
           game.clock.map(_.config),
           opponentRating = perf.intRating.value.some, // CM-P003: kept only with persona.log-rating
           reliefLosses = reliefLosses,
-          master = master
+          master = master,
+          character = roam.map(_._1), // CM-P047
+          roam = roam.isDefined
         )
       yield
         onStart(game.id)
         lila.log("chessmenAi").info:
           s"cmai t=${java.time.Instant.now} ev=start game=${game.id} who=member tc=${pool.id.value} " +
-            s"profile=${cai.profileOf(level)} personality=${cai.personalityOf(level)}"
+            s"profile=${cai.profileOf(level)} personality=${cai.personalityOf(level)}" +
+            roam.fold("")((id, r) => s" character=$id roam=1 characterRating=$r") // CM-P047, server log only
         Bus.pub:
           Pairings(
             List(

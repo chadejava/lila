@@ -107,6 +107,7 @@ object ChessmenCiPersona:
       "master" -> Option.when(p.master)(true), // CM-P021: only on master games
       "book" -> p.book, // chessmen: CM-P022, the opening-book persona A-F
       "character" -> p.character, // chessmen: CM-P028
+      "roam" -> Option.when(p.roam)(true), // chessmen: CM-P047, a roaming character (not a tester's /ai link)
       "assignment" -> p.assignment, // chessmen: CM-P037
       "steer" -> Option.when(p.steer.nonEmpty)(p.steer) // chessmen: CM-P037 A4
     )
@@ -159,6 +160,7 @@ object ChessmenCiPersona:
       master = d.getAsOpt[Boolean]("master") | false, // CM-P021
       book = d.getAsOpt[String]("book"), // chessmen: CM-P022
       character = d.getAsOpt[String]("character").filter(cai.Character.ids.contains), // chessmen: CM-P028
+      roam = d.getAsOpt[Boolean]("roam") | false, // chessmen: CM-P047
       assignment = d.getAsOpt[String]("assignment"), // chessmen: CM-P037
       steer = d.getAsOpt[List[String]]("steer") | Nil, // chessmen: CM-P037 A4
       chances = d.int("chances") | 0 // chessmen: CM-P039, written by addChance

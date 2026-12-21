@@ -86,6 +86,20 @@ final class ChessmenInternalRating(
             do cai.setLadderMeasured(k, r, dev)
         .recover { case e: Exception => cmLog.warn("chessmen internal rating: ladder ratings not loaded", e) }
 
+  // chessmen: CM-P047, the characters' own ratings per speed, for the roaming choice in lila.core.chessmenAi
+  private val charactersLoaded: Funit =
+    if !settings.enabled then funit
+    else
+      aiColl
+        .list[Bdoc](bdoc("key" -> bdoc("$regex" -> "^character-")))
+        .map:
+          _.foreach: d =>
+            for
+              k <- d.string("key")
+              r <- d.getAsOpt[Double]("r")
+            do cai.setCharacterRating(k, r)
+        .recover { case e: Exception => cmLog.warn("chessmen internal rating: character ratings not loaded", e) }
+
   /* called by the Finisher for every finished, non-aborted game; never fails the game's end */
   def apply(game: Game, users: ByColor[Option[UserWithPerfs]]): Unit =
     if settings.enabled && game.rated.no then
@@ -207,6 +221,7 @@ final class ChessmenInternalRating(
                 s"replaces target ${settings.seedOf(key)} after game ${game.id}"
             )
           if isLadder(key) then cai.setLadderMeasured(key, next.rating, next.deviation)
+          if key.startsWith("character-") then cai.setCharacterRating(key, next.rating) // CM-P047
           aiColl.update
             .one(
               bid(aiId(key, pk)),
