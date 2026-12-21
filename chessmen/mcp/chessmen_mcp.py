@@ -609,6 +609,18 @@ def ai_game_analysis(game_id: str) -> str:
     for m in moves:
         kinds[m.get("category", "-")] = kinds.get(m.get("category", "-"), 0) + 1
     out.append("Kinds of decision: " + ", ".join(f"{k} {v}" for k, v in sorted(kinds.items(), key=lambda kv: -kv[1])))
+    ch = _chances(gid)  # CM-P039
+    if ch:
+        out.append(f"\nPlanted chances [recorded, CM-P039]: {ch['planted']}; probe moments with engine searches "
+                   f"{ch['searchMoments']}, extra engine time {ch['extraEngineMs'] / 1000:.1f}s")
+        for c in ch["chances"]:
+            sol = " ".join(c.get("solution") or [])
+            out.append(f"  ply {c['ply']} AI {c.get('san') or c.get('move')}: solution {sol}; length {c.get('length')}, "
+                       f"first move {c.get('firstKind')}, shallow search {'finds' if c.get('shallowFound') else 'misses'} it, "
+                       f"difficulty {c.get('difficulty')} (band {c.get('band')}){' relief' if c.get('relief') else ''}; "
+                       f"player gain {c.get('playerGainCp')} cp, gap {c.get('gapCp')} cp -> {c['result']}"
+                       + (f", plies to find {c['pliesToFind']}" if c.get("pliesToFind") else ""))
+        out.append("  Statuses per AI move: " + ", ".join(f"{k} {v}" for k, v in sorted(ch["decisionStatuses"].items())))
     if end:
         out.append(f"[recorded] End: {end.get('result', '?')} by {end.get('reason', '?')} after {end.get('plies', '?')} half-moves; "
                    f"clocks left: AI {_mmss(int(end.get('aiClockMs', 0)) / 1000)}, human {_mmss(int(end.get('humanClockMs', 0)) / 1000)}")
@@ -924,6 +936,54 @@ def _memory_book(gid: str):
     return out if out["bookDecisions"] else None
 
 
+CLOSED_CHANCE = ("solved", "found", "missed", "partial")
+
+
+def _chances(gid: str):
+    """CM-P039: the planted chances of a game and what the player did with each (None: no chance step ran). Per chance:
+    the ply, the AI's move, the position before it, the solution (player, AI, player, ...), difficulty (length, first
+    move kind, shallow search found it, difficulty 0-4, band 0-4), the player's gain and the gap to the 2nd reply, and
+    the result: found (the player played the solution's first move; solved = the whole line), partial (first move found,
+    left later), missed, open (the game ended first). pliesToFind = 1 when found at once. Also the probe moments and
+    the extra engine time of the chance searches."""
+    docs = list(DB.chessmen_ci_move.find({"_id": {"$gte": f"{gid}:", "$lt": f"{gid};"}, "decision.chance": {"$exists": True}},
+                                         {"ply": 1, "fen": 1, "move": 1, "decision.chance": 1, "decision.chanceSearch": 1}).sort("_id", 1))
+    if not docs:
+        return None
+    chances, cur = [], None
+    moments = engine = rounds = 0
+    statuses: dict = {}
+    for d in docs:
+        c = (d.get("decision") or {}).get("chance") or {}
+        cs = (d.get("decision") or {}).get("chanceSearch") or {}
+        st = c.get("status", "?")
+        key = st if st != "skip" else "skip:" + str(c.get("skip"))
+        statuses[key] = statuses.get(key, 0) + 1
+        if cs:
+            moments += 1
+            engine += cs.get("engineMs", 0)
+            rounds += cs.get("rounds", 0)
+        if st == "planted":
+            pl = c.get("planted") or {}
+            cur = {"ply": d.get("ply"), "move": (d.get("move") or {}).get("uci"), "san": (d.get("move") or {}).get("san"),
+                   "fenBefore": d.get("fen"), "solution": pl.get("solution"), "length": pl.get("length"),
+                   "firstKind": pl.get("firstKind"), "shallowFound": pl.get("shallowFound"), "difficulty": pl.get("difficulty"),
+                   "band": c.get("band"), "relief": c.get("relief"), "playerGainCp": pl.get("bestCp"), "gapCp": pl.get("gapCp"),
+                   "mate": pl.get("mate"), "result": "open", "pliesToFind": None, "foundMoves": 0}
+            chances.append(cur)
+        elif cur and st in ("defend",) + CLOSED_CHANCE:
+            cur["foundMoves"] = c.get("index", 0)
+            if c.get("found") and cur["pliesToFind"] is None:
+                cur["pliesToFind"] = 1
+            if st in CLOSED_CHANCE:
+                cur["result"] = {"solved": "solved", "found": "found", "missed": "missed", "partial": "partial"}[st]
+                cur = None
+            else:
+                cur["result"] = "found (defending)"
+    return {"planted": len(chances), "chances": chances, "decisionStatuses": statuses,
+            "searchMoments": moments, "searchRounds": rounds, "extraEngineMs": engine}
+
+
 def _link_errors(gid: str):
     """CM-P030: critical positions and misses of the game (None: the step never ran)"""
     out = {"decisions": 0, "critical": 0, "criticalMissed": 0, "missDrawn": 0, "clockPressure": 0,
@@ -1065,11 +1125,13 @@ def get_game(game_id: str) -> str:
         ci["persona"]["continuedAs"] = {"gameId": cont["_id"], "firstAiPly": cont.get("firstAiPly")}
     # CM-P024: relief (CM-P011) as get_ci_decisions shows it: on/off, the member's losses, normal vs played level
     rel = (DB.chessmen_ci_persona.find_one({"_id": gid}, {"relief": 1}) or {}).get("relief")
-    ci["relief"] = ({"active": True, "losses": rel.get("losses"), "normal": rel.get("normal"), "played": rel.get("played")}
+    ci["relief"] = ({"active": True, "losses": rel.get("losses"), "normal": rel.get("normal"), "played": rel.get("played"),
+                     "chance": bool(rel.get("chance"))}  # CM-P039: a strong player's relief: level kept, chances
                     if isinstance(rel, dict) else {"active": False})
     ci["aiResigned"] = _resigned(gid)  # CM-P031b: by the character's resign rule (eval, move number), else None
     ci["linkErrors"] = _link_errors(gid)  # CM-P030: critical positions, misses, think modes (None: step off)
     ci["memoryBook"] = _memory_book(gid)  # CM-P035: memory book positions, low-confidence rolls (None: no such book)
+    ci["chances"] = _chances(gid)  # CM-P039: planted chances, found / missed (None: the step never ran)
     ci["contextRecoveries"] = cg.get("contextRecoveries", []) if cg else []
     ci["ciRequests"] = _fallback_counts(gid)
     missing = [p for p in expected if p not in set(logged)]
@@ -1116,6 +1178,7 @@ def get_ci_decisions(game_id: str, from_ply: int = 0, to_ply: int = 9999, limit:
         "aiResigned": _resigned(gid),  # CM-P031b
         "linkErrors": _link_errors(gid),  # CM-P030
         "memoryBook": _memory_book(gid),  # CM-P035
+        "chances": _chances(gid),  # CM-P039
         "decisions": [_move_doc(d) for d in docs],
         "conventions": CI_CONVENTIONS,
     })
@@ -1387,6 +1450,33 @@ def _pcts(values: list[float]) -> dict | None:
             "p75": round(_pct(values, .75)), "p90": round(_pct(values, .9)), "max": max(values)}
 
 
+def _chance_stats(ids) -> dict:
+    """CM-P039: planted chances in these games, found rates by level and band"""
+    by: dict = {}
+    games_with = 0
+    for gid in ids:
+        ch = _chances(gid)
+        if not ch or not ch["planted"]:
+            continue
+        games_with += 1
+        lvl = _level_label(((DB.chessmen_ci_persona.find_one({"_id": gid}, {"difficulty": 1}) or {}).get("difficulty")))
+        for c in ch["chances"]:
+            for key in (f"level:{lvl}", f"band:{c.get('band')}"):
+                b = by.setdefault(key, {"planted": 0, "found": 0, "solved": 0, "partial": 0, "missed": 0, "open": 0})
+                b["planted"] += 1
+                r = c["result"]
+                if r in ("found", "found (defending)", "solved", "partial"):
+                    b["found"] += 1  # the first move was found
+                if r in ("solved", "partial", "missed"):
+                    b[r] += 1
+                elif r == "open":
+                    b["open"] += 1  # the game ended before the player's reply
+    for b in by.values():
+        b["foundRate"] = round(b["found"] / b["planted"], 3) if b["planted"] else None
+    return {"gamesWithChances": games_with, "byLevelAndBand": by,
+            "note": "found = the solution's first move played at once (solved = the whole line, partial = left later)"}
+
+
 @tool()
 def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "", speed: str = "") -> str:
     """JSON: AI Player statistics over logged games started between from_date and to_date (UTC, YYYY-MM-DD,
@@ -1505,6 +1595,7 @@ def get_ci_statistics(from_date: str = "", to_date: str = "", profile: str = "",
         "games": total, "byProfileAndSpeed": by,
         "byRatingRange": by_rating,  # CM-P003
         "reliefVersusNormal": by_relief,  # CM-P011
+        "chances": _chance_stats(ids),  # CM-P039
         "averageLengthMoves": round(statistics.mean(lengths), 1) if lengths else None,
         "endReasons": reasons_end,
         "aiMoves": {"logged": len(moves), "expectedInEndedGames": expected, "loggedInEndedGames": logged_ended},

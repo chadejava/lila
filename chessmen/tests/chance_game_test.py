@@ -351,7 +351,11 @@ def main():
                     break
                 err = f"no AI move at ply {target - 1} within {AI_WAIT} s"
                 break
-            g.board.push_uci(r[1]["uci"])
+            u = r[1]["uci"]
+            try:
+                g.board.push_uci(u)
+            except ValueError:  # a promotion comes without its piece in the socket's uci; the san has it
+                g.board.push_san(r[1].get("san") or (u + "q"))
             d = decision(g.gid, target) or {}
             ch = (d.get("decision") or {}).get("chance") or {}
             st = ch.get("status")
