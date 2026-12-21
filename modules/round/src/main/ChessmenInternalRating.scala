@@ -30,7 +30,8 @@ import lila.user.UserApi
  * Not counted: rated games (lila's own path), aborted or unfinished games, fewer than minPlies half-moves, endings
  * other than mate/resign/stalemate/draw/time, variants and From Position (Queen Odds starts from a position),
  * guests, bots, marked accounts, lila's own AI levels, and games the AI resigned for a technical failure.
- * A relief game (persona origin "relief") updates the member but not the AI. */
+ * A relief game (persona origin "relief") updates the member but not the AI. An unrated game (persona counted =
+ * false, CM-P049) updates neither. */
 final class ChessmenInternalRating(
     aiColl: Coll,
     logColl: Coll,
@@ -354,6 +355,8 @@ object ChessmenInternalRating:
             if !cai.is(level) then Left("not-ci")
             else
               persona match
+                // chessmen: CM-P049 correction, an unrated game (e.g. a thematic game from Practice)
+                case Some(pe) if !pe.counted => Left("unrated")
                 case Some(pe) if pe.strategy != cai.Persona.baselineStrategy => Left("strategy")
                 case Some(pe) if pe.startFen.isDefined => Left("from-position")
                 case pe =>

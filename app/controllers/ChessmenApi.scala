@@ -393,9 +393,17 @@ final class ChessmenApi(env: Env) extends LilaController(env):
         val down = (js \ "down").asOpt[Int].getOrElse(0)
         val themeOk = (js \ "theme").isEmpty && down == 0 ||
           (lila.web.Chessmen.thematic && theme.isDefined && (down == 0 || down == 1) && steer.nonEmpty)
+        // chessmen: CM-P049 correction, generic start settings for practice and coach templates: a start position
+        // (FEN, instead of a steer line) and rated = false (not in the internal rating); a theme game is always unrated
+        val fenIn = (js \ "fen").asOpt[String].map(_.trim).filter(_.nonEmpty)
+        val fen = fenIn
+          .map(chess.format.Fen.Full(_))
+          .filter(f => chess.format.Fen.read(f).exists(_.playable(true)))
+        val fenOk = fenIn.isEmpty || (fen.isDefined && steer.isEmpty)
+        val counted = (js \ "rated").asOpt[Boolean].getOrElse(true) && theme.isEmpty
         (number, ticket, clock, inc, white, level) match
           case (Some(n), Some(t), Some(c), Some(i), Some(w), Some(l))
-              if steerOk && themeOk && (book.isEmpty || cai.Persona.books.contains(book)) =>
+              if steerOk && themeOk && fenOk && (book.isEmpty || cai.Persona.books.contains(book)) =>
             if !cai.canStartGame then fuccess(ServiceUnavailable(jsonError("The AI Player cannot start a game now.")))
             else
               ensurePlayer(n).flatMap:
@@ -416,7 +424,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                           color = if w then lila.lobby.TriColor.White else lila.lobby.TriColor.Black
                         )
                         env.setup.processor
-                          .assignment(config, t, Option.when(l > 0)(l), Option.when(book.nonEmpty)(book), steer, theme, down)(using
+                          .assignment(config, t, Option.when(l > 0)(l), Option.when(book.nonEmpty)(book), steer, theme, down, fen, counted)(using
                             Me(user)
                           )
                           .map: pov =>

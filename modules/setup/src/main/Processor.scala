@@ -85,7 +85,9 @@ final private[setup] class Processor(
       book: Option[String],
       steer: List[String] = Nil,
       theme: Option[String] = None, // CM-P049 T1: a student's thematic game from Practice (the site's theme id)
-      down: Int = 0 // CM-P049 T1: levels below the member's usual one (1 = one easier, like relief)
+      down: Int = 0, // CM-P049 T1: levels below the member's usual one (1 = one easier, like relief)
+      fen: Option[chess.format.Fen.Full] = None, // CM-P049 correction: a start position (no steer line then)
+      counted: Boolean = true // CM-P049 correction: false = unrated (not in the internal rating)
   )(using
       me: Me
   ): Fu[Pov] =
@@ -99,7 +101,10 @@ final private[setup] class Processor(
         math.max(1, (if master then cai.profiles.size else settings.profileForRating(rating)) - down)
       )(f => math.min(cai.profiles.size, math.max(1, f)))
       level = cai.level(profile, settings.drawPersonality)
-      pov <- config.copy(level = level).pov(me.some)
+      pov <- fen
+        .fold(config)(f => config.copy(variant = chess.variant.FromPosition, fen = f.some))
+        .copy(level = level)
+        .pov(me.some)
       _ <- gameRepo.insertDenormalized(pov.game)
       _ <- cai.newPersona(
         pov.gameId.value,
@@ -117,14 +122,18 @@ final private[setup] class Processor(
         pinned = fixed.isDefined,
         steer = steer,
         theme = theme,
-        down = if fixed.isDefined then 0 else down
+        down = if fixed.isDefined then 0 else down,
+        // a FEN that is the initial position gives a standard game: no start position then
+        startFen = fen.filter(_ => pov.game.variant.fromPosition).map(_.value),
+        counted = counted
       )
       _ = onStart.exec(pov.gameId)
     yield
       lila.log("chessmenAi").info:
         s"cmai t=${java.time.Instant.now} ev=start game=${pov.gameId} who=member origin=assignment " +
           s"tc=${pov.game.clock.fold("-")(_.config.show)} fixed=${fixed.fold("-")(_.toString)} master=$master steer=${steer.size}" +
-          theme.fold("")(t => s" theme=$t down=$down") // CM-P049 T1
+          theme.fold("")(t => s" theme=$t down=$down") + // CM-P049 T1
+          fen.fold("")(_ => " fen=yes") + (if counted then "" else " unrated") // CM-P049 correction
       pov
 
   def apiAi(config: ApiAiConfig)(using me: Me): Fu[Pov] = for

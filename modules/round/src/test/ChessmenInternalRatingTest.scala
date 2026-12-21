@@ -90,6 +90,16 @@ class ChessmenInternalRatingTest extends munit.FunSuite:
     // other levels are never affected by the list
     assertEquals(decide(game(), vsAi, persona().some, false, 4, 0, ex).map(_.black), Right(Side.Ai("casual", true)))
 
+  test("CM-P049 correction: an unrated game (thematic, or rated = false) counts for neither side"):
+    val theme = persona(origin = "assignment").copy(theme = "caro-kann-w".some, easier = 1, counted = false)
+    assertEquals(decideAi(game(), theme.some), Left("unrated"))
+    assertEquals(decideAi(game(), persona(origin = "assignment").copy(counted = false).some), Left("unrated"))
+    // a usual assignment game still counts
+    assertEquals(
+      decideAi(game(), persona(origin = "assignment").some),
+      Right(ByColor(Side.Member(member.id), Side.Ai("casual", counts = true)))
+    )
+
   test("relief game: the member counts, the AI does not"):
     assertEquals(decideAi(game(), persona(origin = "relief").some).map(_.black), Right(Side.Ai("casual", false)))
 

@@ -149,6 +149,12 @@ final class ChessmenCiContextTest extends munit.FunSuite:
       assertEquals((store.m("THEME005").ladder, store.m("THEME005").easier), (None, 0))
       await(cai.newPersona("THEME006", 122, aiWhite = true, "new-game", None, 0, Some(2), Some(clock), opponentRating = Some(1050), theme = Some("x"), down = 1))
       assertEquals((store.m("THEME006").ladder, store.m("THEME006").easier, store.m("THEME006").theme), (Some(3), 0, None))
+      // CM-P049 correction: unrated is kept on the persona; a start position: no steer line
+      assertEquals((store.m("THEME001").counted, store.m("THEME002").counted), (true, true))
+      await(cai.newPersona("THEME007", 122, aiWhite = true, "assignment", None, 0, Some(2), Some(clock), opponentRating = Some(1050), assignment = Some("T" * 40), steer = List("e2e4"), theme = Some("t"), down = 1, counted = false))
+      assertEquals(store.m("THEME007").counted, false)
+      await(cai.newPersona("THEME008", 122, aiWhite = true, "assignment", None, 0, Some(2), Some(clock), startFen = Some("8/8/8/4k3/8/8/4P3/4K3 w - -"), opponentRating = Some(1050), assignment = Some("T" * 40), steer = List("e2e4"), counted = false))
+      assertEquals((store.m("THEME008").steer, store.m("THEME008").startFen.isDefined, store.m("THEME008").counted), (Nil, true, false))
     finally cai.setLadder(cai.Ladder())
 
   // chessmen: CM-P047

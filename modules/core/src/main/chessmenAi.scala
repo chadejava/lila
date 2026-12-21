@@ -162,7 +162,9 @@ object chessmenAi:
       // chessmen: CM-P049 T1, a student's thematic game from Practice: the site's theme id, and how many levels below
       // the member's usual level the AI plays (1: like relief, but the AI's rating still counts)
       theme: Option[String] = None,
-      easier: Int = 0
+      easier: Int = 0,
+      // chessmen: CM-P049 correction, false = an unrated game: not in the internal rating (member nor AI)
+      counted: Boolean = true
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
@@ -538,7 +540,8 @@ object chessmenAi:
       steer: List[String] = Nil, // CM-P037 A4: the thematic opening's line
       roam: Boolean = false, // CM-P047: `character` was picked by roamFor (also allowed in a substitution)
       theme: Option[String] = None, // CM-P049 T1: the site's theme id (an assignment game from Practice)
-      down: Int = 0 // CM-P049 T1: levels below the usual one (ladder level - down; master: the top ladder level)
+      down: Int = 0, // CM-P049 T1: levels below the usual one (ladder level - down; master: the top ladder level)
+      counted: Boolean = true // CM-P049 correction: false = unrated (not in the internal rating)
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
@@ -609,6 +612,7 @@ object chessmenAi:
           roam = roam && ch.isDefined, // CM-P047
           theme = theme.filter(_ => origin == "assignment"), // CM-P049 T1
           easier = easier,
+          counted = counted,
           assignment = assignment.filter(_ => origin == "assignment"), // CM-P037
           steer = steer.filter(_ => origin == "assignment" && startFen.isEmpty).take(40) // CM-P037 A4
           ),

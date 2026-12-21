@@ -110,6 +110,7 @@ object ChessmenCiPersona:
       "roam" -> Option.when(p.roam)(true), // chessmen: CM-P047, a roaming character (not a tester's /ai link)
       "theme" -> p.theme, // chessmen: CM-P049 T1, a thematic game from Practice
       "easier" -> Option.when(p.easier > 0)(p.easier),
+      "unrated" -> Option.when(!p.counted)(true), // chessmen: CM-P049 correction
       "assignment" -> p.assignment, // chessmen: CM-P037
       "steer" -> Option.when(p.steer.nonEmpty)(p.steer) // chessmen: CM-P037 A4
     )
@@ -165,6 +166,7 @@ object ChessmenCiPersona:
       roam = d.getAsOpt[Boolean]("roam") | false, // chessmen: CM-P047
       theme = d.getAsOpt[String]("theme"), // chessmen: CM-P049 T1
       easier = d.int("easier") | 0,
+      counted = !(d.getAsOpt[Boolean]("unrated") | false), // chessmen: CM-P049 correction
       assignment = d.getAsOpt[String]("assignment"), // chessmen: CM-P037
       steer = d.getAsOpt[List[String]]("steer") | Nil, // chessmen: CM-P037 A4
       chances = d.int("chances") | 0 // chessmen: CM-P039, written by addChance
