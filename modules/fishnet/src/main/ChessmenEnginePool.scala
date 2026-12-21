@@ -170,7 +170,7 @@ final class ChessmenEnginePool(
 
     def run(job: Job): Either[String, Lines] =
       lines.clear()
-      send(s"setoption name MultiPV value ${job.multiPv.atLeast(1).atMost(20)}")
+      send(s"setoption name MultiPV value ${job.multiPv.atLeast(1).atMost(64)}") // CM-P039: the chance search may ask for all moves
       send(s"position ${job.position}")
       // chessmen: CM-P021, a node limit as well (whichever comes first)
       // chessmen: CM-P022b, searchmoves: only the named moves

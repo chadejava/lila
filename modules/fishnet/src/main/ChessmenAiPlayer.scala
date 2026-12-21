@@ -905,7 +905,7 @@ object ChessmenAiPlayer:
             id <- (o \ "id").asOpt[String]
             moves = (o \ "moves").asOpt[List[String]] | Nil
             if moves.forall(chess.format.Uci.Move(_).isDefined) && moves.sizeIs <= 12
-          yield ChanceAsk(id, moves, ((o \ "multiPv").asOpt[Int] | 2).atLeast(1).atMost(10), (o \ "nodes").asOpt[Int].map(_.atLeast(100)))
+          yield ChanceAsk(id, moves, ((o \ "multiPv").asOpt[Int] | 2).atLeast(1).atMost(64), (o \ "nodes").asOpt[Int].map(_.atLeast(100)))
         .take(10)
 
   def extendPosition(position: String, moves: List[String]): String =
