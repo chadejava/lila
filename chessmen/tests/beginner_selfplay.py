@@ -5,6 +5,10 @@ both players are beginners) through the real dev tbase (ci.ashx select), with St
 for movesInRow own moves in a row, then one roll per lost streak). Writes one JSON line per game for beginner_measure.py.
 
 Runs on Bima (dev), at low priority: nice -n 19 lila-db-seed/venv/bin/python beginner_selfplay.py --games 120 --out cal.jsonl
+CM-P045: --opponent plays the profile against another profile (or "random": a uniformly random legal move), colours
+alternating per game (even games: the profile has White); the output then measures the profile's side only and keeps its
+tbase diagnostics per move ("diag": [ply, the beginner or rookie block]). Example (rookie against the beginner):
+  beginner_selfplay.py --profile member-rookie --opponent member-beginner-real --games 60 --out rk_vs_beg.jsonl
 No lila, no accounts, no ratings: nothing is stored anywhere but the output file.
 """
 import argparse, json, random, sys, threading, time
@@ -25,6 +29,8 @@ ap.add_argument("--host", default="tbase-dev.chess.stream")
 ap.add_argument("--max-plies", type=int, default=300)
 ap.add_argument("--out", required=True)
 ap.add_argument("--seed", type=int, default=43)
+ap.add_argument("--opponent", default="", help="CM-P045: another profile key, or random; empty = the profile plays itself")
+ap.add_argument("--tag", default="cmp043", help="CM-P045: game id prefix")
 args = ap.parse_args()
 
 H = {"Host": args.host, "Content-Type": "application/json", "User-Agent": "chessmen-cm-p043-selfplay"}
@@ -68,7 +74,8 @@ def play(n):
         s = post("session")
         sid, tok = s["sessionId"], s["sessionToken"]
         board = chess.Board()
-        moves, steps = [], []
+        moves, steps, diag = [], [], []
+        mine = chess.WHITE if n % 2 == 0 else chess.BLACK   # CM-P045: the profile's colour against an opponent
         own = {chess.WHITE: [], chess.BLACK: []}
         lost = {chess.WHITE: 0, chess.BLACK: 0}
         rolled = {chess.WHITE: None, chess.BLACK: None}
@@ -87,13 +94,24 @@ def play(n):
             if len(moves) >= args.max_plies:
                 result, termination = "1/2-1/2", "max-plies"
                 break
+            side = board.turn
+            prof = args.profile if not args.opponent or side == mine else args.opponent
+            if prof == "random":
+                mv = rnd.choice(list(board.legal_moves))
+                steps.append("random")
+                last_cap = board.is_capture(mv)
+                last = mv.uci()
+                own[side].append(mv.uci())
+                moves.append(mv.uci())
+                board.push(mv)
+                continue
             cands = candidates(engine, board)
             if not cands:
                 result, termination = "1/2-1/2", "no-lines"
                 break
             body = {
-                "sessionId": sid, "sessionToken": tok, "requestId": f"g{n}-p{len(moves)}", "gameId": f"cmp043g{n}",
-                "fen": board.fen(), "ply": len(moves), "difficulty": args.profile, "diagnostics": True,
+                "sessionId": sid, "sessionToken": tok, "requestId": f"g{n}-p{len(moves)}", "gameId": f"{args.tag}g{n}",
+                "fen": board.fen(), "ply": len(moves), "difficulty": prof, "diagnostics": True,
                 "candidates": cands,
                 "timing": {"timeControl": "blitz", "lastMove": last, "lastMoveCapture": last_cap},
                 "selection": {"recentMoves": list(reversed(own[board.turn][-6:]))},
@@ -102,12 +120,14 @@ def play(n):
             mv = chess.Move.from_uci(a["move"])
             assert mv in board.legal_moves, a["move"]
             d = a.get("diagnostics", {})
-            steps.append((d.get("beginner") or {}).get("step", "?"))
+            block = d.get("beginner") or d.get("rookie") or {}
+            steps.append(block.get("step", "?"))
+            if args.opponent and side == mine:
+                diag.append([len(moves), block])
             # the resign rule, as lila applies it: the eval before the move, from the mover's side
             rule = a.get("resign")
             best = cands[0]["score"]
             ev = 100000 if best["type"] == "mate" and best["value"] > 0 else -100000 if best["type"] == "mate" else best["value"]
-            side = board.turn
             if rule and rule.get("enabled", True):
                 if ev <= rule["thresholdCp"]:
                     lost[side] += 1
@@ -124,8 +144,11 @@ def play(n):
             own[side].append(mv.uci())
             moves.append(mv.uci())
             board.push(mv)
-        return {"id": f"cmp043-{n}", "moves": moves, "steps": steps, "result": result, "termination": termination,
-                "measure": "both", "profile": args.profile}
+        g = {"id": f"{args.tag}-{n}", "moves": moves, "steps": steps, "result": result, "termination": termination,
+             "measure": "both", "profile": args.profile}
+        if args.opponent:
+            g.update({"measure": "white" if mine == chess.WHITE else "black", "opponent": args.opponent, "diag": diag})
+        return g
     finally:
         engine.quit()
 
