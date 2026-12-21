@@ -37,7 +37,7 @@ final class ChessmenBoardDots(
       case None => fuccess(none)
       case Some(u) =>
         for
-          _ <- coll.update.one(bid(id), $doc("mode" -> m.key, "at" -> nowInstant), upsert = true)
+          _ <- coll.update.one(bid(id), bdoc("mode" -> m.key, "at" -> nowInstant), upsert = true)
           a <- applyTo(u, m)
         yield a.some
 
