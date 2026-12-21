@@ -257,7 +257,7 @@ try:
         check("server log names the character (internal)", any(gid in l and f"character={args.expect} roam=1" in l
                                                               for l in log.splitlines()))
         sock, err = play(sess, fid, 12)
-        check("12 plies played", not err, err)
+        check("played to 12 plies (or the game ended sooner)", not err, err)
         page = sess.get(f"{BASE}/{fid}").text
         js = sess.get(f"{BASE}/{fid}", headers={"Accept": "application/vnd.lichess.v5+json"}).text
         check("round page (as the player): no character name", not leaks(page), leaks(page))
