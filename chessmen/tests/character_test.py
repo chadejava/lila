@@ -43,9 +43,11 @@ ap.add_argument("base")
 ap.add_argument("passwords")
 ap.add_argument("tester")
 ap.add_argument("other")
+ap.add_argument("--character", default="e4cool", help="CM-P040b: the character to play (any configured one)")
 ap.add_argument("--resign", action="store_true", help="CM-P031b: only the resign scenario (C5): the tester plays Stockfish")
 ap.add_argument("--end", default="", help="only abort or resign this earlier test game of the tester, then stop")
 args = ap.parse_args()
+CHAR = args.character
 
 BASE = args.base.rstrip("/")
 WS = BASE.replace("https://", "wss://").replace("http://", "ws://")
@@ -363,7 +365,7 @@ if args.end:
 def c5():
     rec = new_rec("C5 resign 3+2")
     t = login(args.tester)
-    r = t.post(f"{BASE}/ai/character", data={"id": "e4cool", "color": "white", "tc": "3+2"}, allow_redirects=False)
+    r = t.post(f"{BASE}/ai/character", data={"id": CHAR, "color": "white", "tc": "3+2"}, allow_redirects=False)
     lm = re.match(r"^/(?:game/)?([A-Za-z0-9]{8})", r.headers.get("Location", ""))
     check(rec, "tester POST: a game", bool(lm), f"{r.status_code} {r.headers.get('Location', '')}")
     if not lm:
@@ -414,21 +416,21 @@ if args.resign:
 rec = new_rec("C1 page")
 t = login(args.tester)
 o = login(args.other)
-p = t.get(f"{BASE}/ai?character=e4cool")
-check(rec, "tester: the character page with its form", p.ok and 'action="/ai/character"' in p.text and 'value="e4cool"' in p.text, str(p.status_code))
-q = o.get(f"{BASE}/ai?character=e4cool")
+p = t.get(f"{BASE}/ai?character={CHAR}")
+check(rec, "tester: the character page with its form", p.ok and 'action="/ai/character"' in p.text and f'value="{CHAR}"' in p.text, str(p.status_code))
+q = o.get(f"{BASE}/ai?character={CHAR}")
 check(rec, "non-tester: the normal /ai page, no character form", q.ok and 'action="/ai/character"' not in q.text, str(q.status_code))
 
 # C2 non-tester POST
 rec = new_rec("C2 non-tester")
-r = o.post(f"{BASE}/ai/character", data={"id": "e4cool", "color": "white", "tc": "1+0"}, allow_redirects=False)
+r = o.post(f"{BASE}/ai/character", data={"id": CHAR, "color": "white", "tc": "1+0"}, allow_redirects=False)
 check(rec, "non-tester POST: back to /ai, no game", r.status_code in (301, 302, 303) and r.headers.get("Location", "") == "/ai",
       f"{r.status_code} {r.headers.get('Location', '')}")
 
 # C3 tester game
 rec = new_rec("C3 tester game 1+0")
 time.sleep(3)
-r = t.post(f"{BASE}/ai/character", data={"id": "e4cool", "color": "black", "tc": "1+0"}, allow_redirects=False)
+r = t.post(f"{BASE}/ai/character", data={"id": CHAR, "color": "black", "tc": "1+0"}, allow_redirects=False)
 loc = r.headers.get("Location", "")
 lm = re.match(r"^/(?:game/)?([A-Za-z0-9]{8})", loc)
 m = re.match(r"^(.*)$", full_id(lm.group(1), args.tester.lower())) if lm else None
@@ -444,13 +446,13 @@ if m:
     # AI games are casual in lila (anonymous playground); the hidden internal rating counts them (C4)
     check(rec, "standard start", not doc.get("if"), json.dumps({k: doc.get(k) for k in ("ra", "if")}))
     pe = persona(g.gid) or {}
-    check(rec, "persona: character e4cool, profile character-e4cool-bullet",
-          pe.get("character") == "e4cool" and pe.get("difficulty") == "character-e4cool-bullet",
+    check(rec, f"persona: character {CHAR}, profile character-{CHAR}-bullet",
+          pe.get("character") == CHAR and pe.get("difficulty") == f"character-{CHAR}-bullet",
           json.dumps({k: pe.get(k) for k in ("character", "difficulty", "level", "strength", "opponentBand", "speed")}))
     ds = decisions(g.gid)
     check(rec, "AI decisions logged", len(ds) >= 5, str(len(ds)))
     prof = {(d.get("ci") or {}).get("profile") for d in ds}
-    check(rec, "every decision: ci.profile character-e4cool-bullet", prof == {"character-e4cool-bullet"}, str(prof))
+    check(rec, f"every decision: ci.profile character-{CHAR}-bullet", prof == {f"character-{CHAR}-bullet"}, str(prof))
     def diag(d):
         return d.get("diagnostics") or d.get("decision") or {}
     def find(d, key):
@@ -466,12 +468,12 @@ if m:
     check(rec, "every decision: a style block", all(isinstance(s, dict) and "fired" in s for s in styles),
           json.dumps(styles[:1]))
     chars = [find(d, "character") for d in ds]
-    check(rec, "every decision: character e4cool", all(c == "e4cool" for c in chars), str(set(map(str, chars))))
+    check(rec, f"every decision: character {CHAR}", all(c == CHAR for c in chars), str(set(map(str, chars))))
     books = [find(d, "bookMove") for d in ds]
     check(rec, "every decision: the book flag", all(isinstance(b, bool) for b in books), str(books[:12]))
-    check(rec, "the first AI move is an e4cool book move", books[:1] == [True], str(books[:6]))
+    check(rec, f"the first AI move is a {CHAR} book move", books[:1] == [True], str(books[:6]))
     names = [(find(d, "book") or {}).get("name") for d in ds[:3]]
-    check(rec, "book name e4cool", "e4cool" in names, str(names))
+    check(rec, f"book name {CHAR}", CHAR in names, str(names))
     fired = sorted({f for s in styles if isinstance(s, dict) for f in s.get("fired", [])})
     rec["fired"] = fired
     print("style rules fired:", fired, " book moves:", sum(1 for b in books if b), "of", len(books), flush=True)
@@ -481,8 +483,8 @@ if m:
     time.sleep(3)
     ir = mongo("print(JSON.stringify(db.chessmen_internal_rating.findOne({_id:%s})))" % json.dumps(g.gid)) or {}
     check(rec, "internal-rating record for the game (rated, not skipped)", bool(ir) and not ir.get("skip"), json.dumps(ir)[:400])
-    ai = mongo("print(JSON.stringify(db.chessmen_ai_rating.findOne({_id:'character-e4cool-bullet:bullet'})))") or {}
-    check(rec, "AI rating character-e4cool-bullet:bullet", bool(ai), json.dumps(ai)[:300])
+    ai = mongo("print(JSON.stringify(db.chessmen_ai_rating.findOne({_id:'character-%s-bullet:bullet'})))" % CHAR) or {}
+    check(rec, f"AI rating character-{CHAR}-bullet:bullet", bool(ai), json.dumps(ai)[:300])
 
 passed = sum(1 for x in results if x[2])
 failed = [x for x in results if not x[2]]
