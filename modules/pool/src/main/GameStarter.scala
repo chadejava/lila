@@ -48,7 +48,13 @@ final private class GameStarter(
         settings = cai.settings
         reliefLosses <- cai.reliefFor(gameRepo, member.userId) // chessmen: CM-P011
         // chessmen: CM-P047, a roaming character (never in relief); its own rating picks the aiLevel band
-        roam <- cai.roamFor(gameRepo, member.userId, cai.speedOf(pool.clock), perf.intRating.value, reliefLosses)
+        roam <- cai.roamFor(
+          gameRepo,
+          member.userId,
+          cai.speedOf(pool.clock),
+          perf.intRating.value.some.filter(_ => cai.knownRating(perf.nb, perf.glicko.rating, perf.glicko.deviation)),
+          reliefLosses
+        )
         // chessmen: CM-P021, the master level (strength expert in aiLevel, tbase profile member-master)
         master = roam.isEmpty && cai.master.applies(member.userId.value, perf.intRating.value)
         level = cai.level(

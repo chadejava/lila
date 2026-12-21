@@ -67,7 +67,10 @@ final private class ChessmenSubstitution(gameRepo: GameRepo, onStart: lila.core.
       reliefLosses <- remaining.userId.fold(fuccess(none[Int]))(cai.reliefFor(gameRepo, _))
       // chessmen: CM-P047, a roaming character for the remaining member (never in relief); its rating picks the band
       roam <- (remaining.userId, remaining.rating, clock) match
-        case (Some(u), Some(r), Some(c)) => cai.roamFor(gameRepo, u, cai.speedOf(c.config), r.value, reliefLosses)
+        // a known rating: not lila's provisional default 1500 (the game keeps no game count)
+        case (Some(u), Some(r), Some(c)) =>
+          val known = r.value != 1500 || remaining.provisional.no
+          cai.roamFor(gameRepo, u, cai.speedOf(c.config), r.value.some.filter(_ => known), reliefLosses)
         case _ => fuccess(none)
       profile = roam.fold(departed.rating.fold(settings.guestProfile)(r => settings.profileForRating(r.value)))(r =>
         settings.profileForRating(r._2)

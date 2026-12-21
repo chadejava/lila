@@ -373,17 +373,21 @@ object chessmenAi:
       .when(candidates.nonEmpty && roamAllowed(recent, r) && roll < r.share)(
         candidates(math.min(candidates.size - 1, (pickRoll * candidates.size).toInt))
       )
-  /* a member's character for a new Quick Pairing AI game or substitution, None when not (relief, off, none in range,
-   * share used up, not drawn, or a read error) */
+  /* a known hidden rating: played, or seeded by chess.men (not lila's default 1500 with the largest deviation) */
+  def knownRating(nb: Int, rating: Double, deviation: Double): Boolean =
+    nb > 0 || rating != 1500d || deviation < 500d
+  /* a member's character for a new Quick Pairing AI game or substitution, None when not (relief, off, rating not
+   * known yet, none in range, share used up, not drawn, or a read error) */
   def roamFor(
       repo: lila.core.game.GameRepo,
       user: lila.core.userId.UserId,
       speed: String,
-      rating: Int,
+      rating: Option[Int], // None: not known yet (no character for a member chess.men has not seeded)
       reliefLosses: Option[Int]
   )(using Executor): Future[Option[(String, Int)]] =
     val r = roamV
-    val candidates = if reliefLosses.isDefined then Nil else roamCandidates(user.value, speed, rating, r)
+    val candidates =
+      rating.filter(_ => reliefLosses.isEmpty).fold(Nil)(roamCandidates(user.value, speed, _, r))
     if candidates.isEmpty then Future.successful(none)
     else
       repo

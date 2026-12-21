@@ -109,7 +109,7 @@ final class ChessmenCharacterTest extends munit.FunSuite:
     withRoamCharacters:
       cai.setCharacterRating("character-isnusun-blitz", 1290.4)
       try
-        assertEquals(cai.roamCandidates("1001000002", "blitz", 1350, roamOn), List("e4cool" -> 1420, "isnusun" -> 1290))
+        assertEquals(cai.roamCandidates("1001000002", "blitz", 1350, roamOn), List("isnusun" -> 1290, "e4cool" -> 1420))
         assertEquals(cai.roamCandidates("1001000002", "blitz", 1000, roamOn), Nil)
       finally cai.setCharacterRating("character-isnusun-blitz", 1000)
 
@@ -129,3 +129,9 @@ final class ChessmenCharacterTest extends munit.FunSuite:
     assertEquals(cai.roamPick(Nil, Nil, 0.10, 0.0, r), None)
     assertEquals(cai.roamPick(c, List(true, true), 0.10, 0.0, r), None)
     assertEquals(cai.roamPick(c, Nil, 0.0, 0.0, r.copy(share = 0)), None) // share 0 = never
+
+  test("CM-P047: only a known rating (played or seeded), not lila's default"):
+    assert(!cai.knownRating(0, 1500d, 500d))
+    assert(cai.knownRating(3, 1500d, 500d)) // played
+    assert(cai.knownRating(0, 900d, 500d)) // seeded
+    assert(cai.knownRating(0, 1500d, 200d)) // seeded at 1500
