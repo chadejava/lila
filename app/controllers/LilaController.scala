@@ -79,7 +79,9 @@ abstract private[controllers] class LilaController(val env: Env)
   def OpenOrScopedBodyGame[A](parser: BodyParser[A])(selectors: OAuthScope.Selector*)(
       f: BodyContext[A] ?=> Fu[Result]
   ): EssentialAction = OpenOrScopedBody(parser)(selectors*)(NoImpersonatedGame(f))
-  def AuthBodyGame(f: BodyContext[?] ?=> Me ?=> Fu[Result]): EssentialAction = AuthBody(NoImpersonatedGame(f))
+  def AuthBodyGame(f: BodyContext[?] ?=> Me ?=> Fu[Result]): EssentialAction =
+    AuthBody(parse.anyContent): ctx ?=>
+      me ?=> NoImpersonatedGame(f)
   def AuthOrScopedGame(selectors: OAuthScope.Selector*)(f: Context ?=> Me ?=> Fu[Result]): EssentialAction =
     AuthOrScoped(selectors*)(NoImpersonatedGame(f))
 

@@ -699,8 +699,7 @@ object ChessmenUi:
         file.fold(p(em("No flag file configured (chessmen.drain.file): this switch lasts until the next restart.")))(f =>
           p(em(s"Flag file: $f"))
         ),
-        form(action := "/chessmen/drain", method := "post")(
-          input(tpe := "hidden", name := "on", value := (if on then "0" else "1")),
+        form(action := s"/chessmen/drain?on=${if on then "0" else "1"}", method := "post")(
           button(cls := "button", tpe := "submit")(if on then "Reopen: games start again" else "Drain: no new games")
         )
       )

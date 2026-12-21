@@ -192,10 +192,15 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
    * ?format=json gives {"drain": bool, "running": n} */
   // the update scripts count the same way (mongosh): created or started, and moved in the last hour
   private def runningGames: Fu[Int] =
-    import lila.db.dsl.{ *, given }
-    env.game.gameRepo.coll.countSel(
-      $doc("s".$lt(chess.Status.Aborted.id), "ua".$gt(nowInstant.minusSeconds(3600)))
-    )
+    import reactivemongo.api.bson.{ BSONDateTime, BSONDocument }
+    env.game.gameRepo.coll
+      .count(
+        BSONDocument(
+          "s" -> BSONDocument("$lt" -> chess.Status.Aborted.id),
+          "ua" -> BSONDocument("$gt" -> BSONDateTime(System.currentTimeMillis - 3600 * 1000))
+        ).some
+      )
+      .map(_.toInt)
 
   def drainPage = Secure(_.Settings) { ctx ?=> _ ?=>
     runningGames.flatMap: n =>
@@ -205,7 +210,7 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
   }
 
   def drainSet = SecureBody(_.Settings) { ctx ?=> me ?=>
-    val on = ctx.body.body.asFormUrlEncoded.flatMap(_.get("on")).flatMap(_.headOption).contains("1")
+    val on = get("on").contains("1") // the form posts to /chessmen/drain?on=1 or ?on=0
     lila.core.chessmen.drain.set(on)
     lila.log("chessmen").info(s"drain ${if on then "on" else "off"} by ${me.username}")
     Redirect("/chessmen/drain")
