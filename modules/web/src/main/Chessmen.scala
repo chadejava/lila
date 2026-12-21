@@ -146,6 +146,8 @@ object Chessmen:
     aiPlayOn = config.getOptional[Boolean]("chessmen.ai-play").getOrElse(false)
     // queen odds against the AI Player (TASK #027): off by default; production since TASK #031
     queenOddsOn = config.getOptional[Boolean]("chessmen.queen-odds").getOrElse(false)
+    // CM-P049 T1: thematic play from Practice (the chess.men site's /openings): off by default
+    thematicOn = config.getOptional[Boolean]("chessmen.thematic.enabled").getOrElse(false)
     // the home card's share of queen odds (TASK #027 phase 1.2): guests, returning guests (not used until guest
     // session tracking, TASK #026 phase 2B), signed-in members; each 0 to 1
     def share(k: String, d: Double) =
@@ -243,6 +245,12 @@ object Chessmen:
    * chessmen.queen-odds; always off when chessmen.env is prod. */
   @volatile private var queenOddsOn = false
   def queenOdds: Boolean = queenOddsOn
+
+  /* chessmen: CM-P049 T1 (lila-fork/docs/reports/CM-P049_REPORT.md), thematic play: Practice links to the chess.men
+   * site's opening page, which starts the AI game through the server API (assignment game with a theme id, a line
+   * and one level easier). The list, the rules and the result are Chess Stream's. Config chessmen.thematic.enabled */
+  @volatile private var thematicOn = false
+  def thematic: Boolean = thematicOn
 
   /* Queen odds on the home card ("Can you win with an extra queen?", TASK #027 phase 1.2): a virtual position, picked
    * with these shares instead of a winning position. Config chessmen.queen-odds-hero { guest, returning-guest, member }.

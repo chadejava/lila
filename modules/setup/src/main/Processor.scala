@@ -83,7 +83,9 @@ final private[setup] class Processor(
       ticket: String,
       fixed: Option[Int],
       book: Option[String],
-      steer: List[String] = Nil
+      steer: List[String] = Nil,
+      theme: Option[String] = None, // CM-P049 T1: a student's thematic game from Practice (the site's theme id)
+      down: Int = 0 // CM-P049 T1: levels below the member's usual one (1 = one easier, like relief)
   )(using
       me: Me
   ): Fu[Pov] =
@@ -93,9 +95,9 @@ final private[setup] class Processor(
       rating = me.perf.intRating.value
       settings = cai.settings
       master = fixed.fold(cai.master.applies(me.user.id.value, rating))(_ > cai.profiles.size)
-      profile = fixed.fold(if master then cai.profiles.size else settings.profileForRating(rating))(f =>
-        math.min(cai.profiles.size, math.max(1, f))
-      )
+      profile = fixed.fold(
+        math.max(1, (if master then cai.profiles.size else settings.profileForRating(rating)) - down)
+      )(f => math.min(cai.profiles.size, math.max(1, f)))
       level = cai.level(profile, settings.drawPersonality)
       pov <- config.copy(level = level).pov(me.some)
       _ <- gameRepo.insertDenormalized(pov.game)
@@ -113,13 +115,16 @@ final private[setup] class Processor(
         assignment = ticket.some,
         fixedBook = book,
         pinned = fixed.isDefined,
-        steer = steer
+        steer = steer,
+        theme = theme,
+        down = if fixed.isDefined then 0 else down
       )
       _ = onStart.exec(pov.gameId)
     yield
       lila.log("chessmenAi").info:
         s"cmai t=${java.time.Instant.now} ev=start game=${pov.gameId} who=member origin=assignment " +
-          s"tc=${pov.game.clock.fold("-")(_.config.show)} fixed=${fixed.fold("-")(_.toString)} master=$master steer=${steer.size}"
+          s"tc=${pov.game.clock.fold("-")(_.config.show)} fixed=${fixed.fold("-")(_.toString)} master=$master steer=${steer.size}" +
+          theme.fold("")(t => s" theme=$t down=$down") // CM-P049 T1
       pov
 
   def apiAi(config: ApiAiConfig)(using me: Me): Fu[Pov] = for

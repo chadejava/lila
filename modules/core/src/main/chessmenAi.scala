@@ -158,7 +158,11 @@ object chessmenAi:
       // not updated)
       chances: Int = 0,
       // chessmen: CM-P047, the character came by roaming (Quick Pairing or substitution), not from a tester's /ai link
-      roam: Boolean = false
+      roam: Boolean = false,
+      // chessmen: CM-P049 T1, a student's thematic game from Practice: the site's theme id, and how many levels below
+      // the member's usual level the AI plays (1: like relief, but the AI's rating still counts)
+      theme: Option[String] = None,
+      easier: Int = 0
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
@@ -532,7 +536,9 @@ object chessmenAi:
       fixedBook: Option[String] = None, // CM-P037: the assignment's opening-book persona (A-F), else drawn
       pinned: Boolean = false, // CM-P037: the coach fixed the level: no ladder pick
       steer: List[String] = Nil, // CM-P037 A4: the thematic opening's line
-      roam: Boolean = false // CM-P047: `character` was picked by roamFor (also allowed in a substitution)
+      roam: Boolean = false, // CM-P047: `character` was picked by roamFor (also allowed in a substitution)
+      theme: Option[String] = None, // CM-P049 T1: the site's theme id (an assignment game from Practice)
+      down: Int = 0 // CM-P049 T1: levels below the usual one (ladder level - down; master: the top ladder level)
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
@@ -547,16 +553,26 @@ object chessmenAi:
       // CM-P021: the master level, only for a member's new game or substitution in standard play
       // (CM-P037: or a coach's assignment game)
       val memberGame = origin == "new-game" || origin == "substitution" || origin == "assignment"
-      val isMaster = ch.isEmpty && master && memberGame &&
+      val usualMaster = ch.isEmpty && master && memberGame &&
         strategy == Persona.baselineStrategy && startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
+      // CM-P049 T1: one level easier: master gives way to the top ladder level, a ladder level to the one below
+      val easier = if origin == "assignment" && !pinned then math.max(0, math.min(1, down)) else 0
+      val isMaster = usualMaster && easier == 0
       // CM-P006: a member's new game or substitution in standard play gets a ladder level from their hidden rating
-      val picked = opponentRating
-        .filter(_ => !isMaster && ch.isEmpty && !pinned)
+      val usualPick = opponentRating
+        .filter(_ => !usualMaster && ch.isEmpty && !pinned)
         .filter(_ =>
           memberGame && strategy == Persona.baselineStrategy &&
             startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
         )
         .flatMap(ladderPick(_))
+      val picked =
+        if easier == 0 then usualPick
+        else if usualMaster then
+          Option
+            .when(ladderV.enabled && ladderV.targets.nonEmpty)(ladderV.targets.size)
+            .map(n => n -> LadderBasis(opponentRating.getOrElse(0), opponentRating.getOrElse(0), ladderV.targets.last, "below-master"))
+        else usualPick.map((n, b) => math.max(1, n - easier) -> b)
       save:
         withRelief(
           Persona(
@@ -591,6 +607,8 @@ object chessmenAi:
           ),
           character = ch,
           roam = roam && ch.isDefined, // CM-P047
+          theme = theme.filter(_ => origin == "assignment"), // CM-P049 T1
+          easier = easier,
           assignment = assignment.filter(_ => origin == "assignment"), // CM-P037
           steer = steer.filter(_ => origin == "assignment" && startFen.isEmpty).take(40) // CM-P037 A4
           ),

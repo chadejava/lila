@@ -26,7 +26,11 @@ final class TopNav(helpers: Helpers):
         div(role := "group")(
           a(href := s"$home#practice")("Winning position of the day"),
           a(href := "/position/next?goal=save")("Save a losing position"),
-          a(href := "/position/next?goal=draw")("Hold a drawn position")
+          a(href := "/position/next?goal=draw")("Hold a drawn position"),
+          // chessmen: CM-P049 T1, thematic play on the chess.men site (members)
+          (Chessmen.thematic && ctx.isAuth)
+            .so(Chessmen.siteUrl)
+            .map(u => a(href := s"${u.stripSuffix("/")}/openings")("Play an opening"))
         )
       ),
       st.section(

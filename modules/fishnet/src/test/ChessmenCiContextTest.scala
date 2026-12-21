@@ -125,6 +125,32 @@ final class ChessmenCiContextTest extends munit.FunSuite:
     assertEquals((c.origin, c.from, c.strategy), ("substitution", Some("ORIGINAL"), "standard@1"))
     assertEquals((c.firstAiPly, store.m("CONT0002").firstAiPly), (10, 12))
 
+  // chessmen: CM-P049 T1
+  test("thematic game from Practice: one ladder level easier, master gives the top level, theme kept, no relief"):
+    cai.setLadder(cai.Ladder(enabled = true))
+    try
+      // 1050 - 150 = 900: usually L3, here L2
+      await(cai.newPersona("THEME001", 122, aiWhite = true, "assignment", None, 0, Some(2), Some(clock), opponentRating = Some(1050), assignment = Some("T" * 40), steer = List("e2e4", "c7c6"), theme = Some("Caro-Kann_Defense-b"), down = 1))
+      val t = store.m("THEME001")
+      assertEquals((t.ladder, t.easier, t.theme, t.relief, t.steer.size), (Some(2), 1, Some("Caro-Kann_Defense-b"), None, 2))
+      assertEquals(t.difficulty, "member-L2")
+      // the same game without down: the usual level
+      await(cai.newPersona("THEME002", 122, aiWhite = true, "assignment", None, 0, Some(2), Some(clock), opponentRating = Some(1050), assignment = Some("T" * 40)))
+      assertEquals((store.m("THEME002").ladder, store.m("THEME002").easier), (Some(3), 0))
+      // L1 stays L1
+      await(cai.newPersona("THEME003", 121, aiWhite = true, "assignment", None, 0, Some(1), Some(clock), opponentRating = Some(300), assignment = Some("T" * 40), down = 1))
+      assertEquals(store.m("THEME003").ladder, Some(1))
+      // a master member: the top ladder level instead of master
+      await(cai.newPersona("THEME004", 124, aiWhite = true, "assignment", None, 0, Some(5), Some(clock), opponentRating = Some(2300), master = true, assignment = Some("T" * 40), down = 1))
+      val m = store.m("THEME004")
+      assertEquals((m.master, m.ladder, m.difficulty), (false, Some(7), "member-L7"))
+      // a coach's fixed level is never changed; down only in assignment games
+      await(cai.newPersona("THEME005", 122, aiWhite = true, "assignment", None, 0, Some(2), Some(clock), opponentRating = Some(1050), assignment = Some("T" * 40), pinned = true, down = 1))
+      assertEquals((store.m("THEME005").ladder, store.m("THEME005").easier), (None, 0))
+      await(cai.newPersona("THEME006", 122, aiWhite = true, "new-game", None, 0, Some(2), Some(clock), opponentRating = Some(1050), theme = Some("x"), down = 1))
+      assertEquals((store.m("THEME006").ladder, store.m("THEME006").easier, store.m("THEME006").theme), (Some(3), 0, None))
+    finally cai.setLadder(cai.Ladder())
+
   // chessmen: CM-P047
   test("roaming character: in a new game and a substitution, marked roam, kept by a rematch; no relief, no book"):
     await(cai.newPersona("ROAMNEW1", 123, aiWhite = true, "new-game", None, 0, Some(3), Some(clock), character = Some("isnusun"), roam = true))

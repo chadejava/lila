@@ -387,9 +387,15 @@ final class ChessmenApi(env: Env) extends LilaController(env):
         // chessmen: CM-P037 A4, the thematic opening line (Chess Stream checked it); lila only keeps it for tbase
         val steer = (js \ "steer").asOpt[List[String]].getOrElse(Nil)
         val steerOk = steer.sizeIs <= 40 && steer.forall(_.matches("[a-h][1-8][a-h][1-8][qrbn]?"))
+        // chessmen: CM-P049 T1, a student's thematic game from Practice: the theme id (for the logs) and how many
+        // levels below the member's usual one the AI plays (0 or 1); only with chessmen.thematic.enabled
+        val theme = (js \ "theme").asOpt[String].filter(_.matches("[A-Za-z0-9_-]{1,100}"))
+        val down = (js \ "down").asOpt[Int].getOrElse(0)
+        val themeOk = (js \ "theme").isEmpty && down == 0 ||
+          (lila.web.Chessmen.thematic && theme.isDefined && (down == 0 || down == 1) && steer.nonEmpty)
         (number, ticket, clock, inc, white, level) match
           case (Some(n), Some(t), Some(c), Some(i), Some(w), Some(l))
-              if steerOk && (book.isEmpty || cai.Persona.books.contains(book)) =>
+              if steerOk && themeOk && (book.isEmpty || cai.Persona.books.contains(book)) =>
             if !cai.canStartGame then fuccess(ServiceUnavailable(jsonError("The AI Player cannot start a game now.")))
             else
               ensurePlayer(n).flatMap:
@@ -410,7 +416,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                           color = if w then lila.lobby.TriColor.White else lila.lobby.TriColor.Black
                         )
                         env.setup.processor
-                          .assignment(config, t, Option.when(l > 0)(l), Option.when(book.nonEmpty)(book), steer)(using
+                          .assignment(config, t, Option.when(l > 0)(l), Option.when(book.nonEmpty)(book), steer, theme, down)(using
                             Me(user)
                           )
                           .map: pov =>
