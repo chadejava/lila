@@ -279,19 +279,39 @@ object chessmenAi:
    * strength (tbase profiles character-<id>-<speed>, with the player's own opening book and style rules). Testers only,
    * started from /ai?character=<id>, at any speed: never in Quick Pairing, matchmaking, substitution or relief. The
    * member's internal rating counts it like any AI game; the character has its own AI rating per speed.
-   * Config chessmen.ai-fallback.character.<id> { enabled, testers }; off unless configured. */
-  case class Character(id: String, enabled: Boolean = false, testers: Set[String] = Set.empty):
+   * Config chessmen.ai-fallback.character.<id> { enabled, testers, strengths { bullet, blitz, rapid, classical } };
+   * off unless configured. CM-P040b: the list is the config's ids (no fixed list in code); strengths are the
+   * character's Lichess - 300 per speed (from its CL Lab package), a speed without one takes the nearest speed's. */
+  case class Character(
+      id: String,
+      enabled: Boolean = false,
+      testers: Set[String] = Set.empty,
+      strengths: Map[String, Int] = Map.empty
+  ):
     def allows(userId: String): Boolean = enabled && testers(userId)
+    def strength(speed: String): Option[Int] =
+      (speed :: Character.fallback.getOrElse(speed, Nil)).flatMap(strengths.get).headOption
   object Character:
-    val ids = List("e4cool")
+    val IdRegex = "^[a-z0-9]{2,24}$".r
+    def validId(id: String): Boolean = IdRegex.matches(id)
+    def ids: List[String] = charactersV.keys.toList.sorted
     def key(id: String, speed: String): String = s"character-$id-$speed"
+    // the speed order when a character has no strength for a speed (as CL Lab's install_character.py)
+    val fallback: Map[String, List[String]] = Map(
+      "classical" -> List("rapid", "blitz", "bullet"),
+      "rapid" -> List("blitz", "classical", "bullet"),
+      "blitz" -> List("rapid", "bullet", "classical"),
+      "bullet" -> List("blitz", "rapid", "classical")
+    )
     // the clocks of the test page (minutes, increment): bullet, blitz, rapid and classical
     val clocks: List[(Int, Int)] = List(1 -> 0, 2 -> 1, 3 -> 0, 3 -> 2, 5 -> 0, 5 -> 3, 10 -> 0, 10 -> 5, 15 -> 10, 30 -> 0, 30 -> 20)
-    // CM-P028: e4cool's Lichess strengths (CM-P019) mapped Lichess - 300: the AI rating seeds and the aiLevel band
-    val strengths: Map[String, Map[String, Int]] =
+    // CM-P028: e4cool's Lichess strengths (CM-P019) mapped Lichess - 300, used when its config names none
+    val defaultStrengths: Map[String, Map[String, Int]] =
       Map("e4cool" -> Map("bullet" -> 1200, "blitz" -> 1420, "rapid" -> 1600, "classical" -> 1700))
+    val speeds = List("bullet", "blitz", "rapid", "classical")
+    // the AI rating seeds of every configured character, per speed
     def seeds: Map[String, Int] =
-      strengths.toList.flatMap((id, bySpeed) => bySpeed.map((speed, r) => key(id, speed) -> r)).toMap
+      charactersV.values.toList.flatMap(c => speeds.flatMap(s => c.strength(s).map(key(c.id, s) -> _))).toMap
   @volatile private var charactersV: Map[String, Character] = Map.empty
   def characters: Map[String, Character] = charactersV
   def setCharacters(cs: List[Character]): Unit = charactersV = cs.map(c => c.id -> c).toMap

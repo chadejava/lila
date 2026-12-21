@@ -36,15 +36,32 @@ final class ChessmenCharacterTest extends munit.FunSuite:
     assert(cai.withRelief(persona("blitz", None), Some(3), None, r).relief.isDefined)
 
   test("strengths are Lichess - 300 and become the AI rating seeds per speed"):
+    cai.setCharacters(
+      List(
+        cai.Character("e4cool", strengths = cai.Character.defaultStrengths("e4cool")),
+        // CM-P040b: a character from config; classical has no value and takes rapid's
+        cai.Character("isnusun", strengths = Map("bullet" -> 610, "blitz" -> 1000, "rapid" -> 810))
+      )
+    )
     assertEquals(
       cai.Character.seeds,
       Map(
         "character-e4cool-bullet" -> 1200,
         "character-e4cool-blitz" -> 1420,
         "character-e4cool-rapid" -> 1600,
-        "character-e4cool-classical" -> 1700
+        "character-e4cool-classical" -> 1700,
+        "character-isnusun-bullet" -> 610,
+        "character-isnusun-blitz" -> 1000,
+        "character-isnusun-rapid" -> 810,
+        "character-isnusun-classical" -> 810
       )
     )
+    assertEquals(cai.Character.ids, List("e4cool", "isnusun"))
+    cai.setCharacters(Nil)
+
+  test("CM-P040b: character ids from config are plain lower-case names"):
+    assert(cai.Character.validId("isnusun") && cai.Character.validId("e4cool"))
+    assert(!cai.Character.validId("Isnusun") && !cai.Character.validId("a") && !cai.Character.validId("x-y"))
 
   test("testers only, and only with the switch on"):
     cai.setCharacters(List(cai.Character("e4cool", enabled = true, testers = Set("1001001001", "1001004384"))))

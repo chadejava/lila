@@ -166,7 +166,7 @@ final class ChessmenAiPlayer(
           previous.fold(0)(_.mistakes) +
             (if (answer.diag \ "reason").asOpt[String].exists(r => r == "mistake" || r == "chance") then 1 else 0)
         ).some
-        chanceUpdate(game, ctx, answer)
+        chanceUpdate(game, ctx, answer, chanceSearch)
         val eval = ChessmenAiPlayer.evalOf(found, game.ply.value)
         eval.foreach(ctx.addEval(_, chessmenAi.personaSettings.maxEvalHistory))
         // chessmen: CM-P031b, a character resigns by its profile's rule (lost for movesInRow own moves, opponent's clock)
@@ -317,7 +317,10 @@ final class ChessmenAiPlayer(
 
   /* chessmen: CM-P039, what tbase said about chances: count a planted one (persona: the AI's rating is then not updated),
    * keep it open, follow the player along its solution, close it when judged */
-  private def chanceUpdate(game: Game, gctx: ChessmenCiContext.Game, answer: Answer): Unit =
+  private def chanceUpdate(game: Game, gctx: ChessmenCiContext.Game, answer: Answer, search: Option[JsObject]): Unit =
+    // CM-P040b: count the AI moves where chance searches ran (tbase caps them per level)
+    if search.exists(s => (s \ "rounds").asOpt[Int].exists(_ > 0)) then
+      gctx.chance = gctx.chance.copy(checked = gctx.chance.checked + 1)
     (answer.diag \ "chance").asOpt[JsObject].foreach: c =>
       val st = gctx.chance
       (c \ "status").asOpt[String] match
@@ -932,7 +935,8 @@ object ChessmenAiPlayer:
   def chanceBlock(g: ChessmenCiContext.Game, reply: Option[String], results: List[JsObject]): JsObject =
     val st = g.chance
     val reliefChance = g.persona.relief.exists(_.chance)
-    Json.obj("search" -> true, "relief" -> reliefChance, "planted" -> st.planted, "lastPly" -> st.lastPly) ++
+    Json.obj("search" -> true, "relief" -> reliefChance, "planted" -> st.planted, "lastPly" -> st.lastPly,
+      "checked" -> st.checked) ++
       g.persona.opponentRating.fold(Json.obj())(r => Json.obj("rating" -> r)) ++ // the puzzle fits the player's hidden rating
       st.open.fold(Json.obj())(o =>
         Json.obj("open" -> Json.obj("ply" -> o.ply, "move" -> o.move, "solution" -> o.solution, "index" -> o.index,

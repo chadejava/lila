@@ -103,7 +103,7 @@ final class Setup(
           (cai.characterFor(idField.trim, me.userId.value), clock, white) match
             case (Some(c), Some((time, inc)), Some(w)) if cai.canStartGame =>
               val speed = cai.speedOf(chess.Clock.Config(chess.Clock.LimitSeconds(time * 60), chess.Clock.IncrementSeconds(inc)))
-              val strength = cai.Character.strengths.get(c.id).flatMap(_.get(speed)) | 1500
+              val strength = c.strength(speed) | 1500
               val config = lila.setup.AiConfig(
                 variant = chess.variant.Standard,
                 timeMode = lila.setup.TimeMode.RealTime,

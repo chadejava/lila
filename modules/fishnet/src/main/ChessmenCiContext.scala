@@ -40,7 +40,9 @@ object ChessmenCiContext:
 
   /* chessmen: CM-P039 */
   case class ChanceOpen(ply: Int, move: String, solution: List[String], index: Int)
-  case class ChanceState(planted: Int, lastPly: Int, open: Option[ChanceOpen])
+  // checked: the AI moves of this game where chance searches ran (CM-P040b, the level's maxCheckedMovesPerGame);
+  // kept in memory only, so a lila restart starts the count again
+  case class ChanceState(planted: Int, lastPly: Int, open: Option[ChanceOpen], checked: Int = 0)
 
   final class Game(
       val persona: Persona,

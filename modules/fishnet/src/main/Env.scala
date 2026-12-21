@@ -301,16 +301,25 @@ final class Env(
           (masterConf.getOptional[Seq[String]]("ai-rating-excluded") | Nil).map(_.trim.toLowerCase).filter(_.nonEmpty).toSet
       )
     if cai.master.enabled then lila.log("chessmenAi").info(s"AI master level on: ${cai.master}")
-    // CM-P028: the characters (chessmen.ai-fallback.character.<id> { enabled, testers }); off unless configured
+    // CM-P028: the characters (chessmen.ai-fallback.character.<id> { enabled, testers, strengths }); off unless
+    // configured. CM-P040b: every <id> in the config is a character (no fixed list in code)
     val charConf = aiConf.getOptional[Configuration]("character") | Configuration.empty
     cai.setCharacters:
-      cai.Character.ids.map: id =>
-        val c = charConf.getOptional[Configuration](id) | Configuration.empty
-        cai.Character(
-          id = id,
-          enabled = cai.personaSettings.enabled && (c.getOptional[Boolean]("enabled") | false),
-          testers = (c.getOptional[Seq[String]]("testers") | Nil).map(_.trim.toLowerCase).filter(_.nonEmpty).toSet
-        )
+      charConf.subKeys.toList.sorted
+        .filter: id =>
+          cai.Character.validId(id) || { lila.log("chessmenAi").warn(s"AI character id ignored: $id"); false }
+        .map: id =>
+          val c = charConf.getOptional[Configuration](id) | Configuration.empty
+          val sc = c.getOptional[Configuration]("strengths") | Configuration.empty
+          val configured =
+            cai.Character.speeds.flatMap(s => sc.getOptional[Int](s).filter(r => r >= 100 && r <= 3500).map(s -> _)).toMap
+          cai.Character(
+            id = id,
+            enabled = cai.personaSettings.enabled && (c.getOptional[Boolean]("enabled") | false),
+            testers = (c.getOptional[Seq[String]]("testers") | Nil).map(_.trim.toLowerCase).filter(_.nonEmpty).toSet,
+            strengths =
+              if configured.nonEmpty then configured else cai.Character.defaultStrengths.getOrElse(id, Map.empty)
+          )
     cai.characters.values.filter(_.enabled).foreach(c => lila.log("chessmenAi").info(s"AI character on: $c"))
     chessmenAi.foreach(p => cai.setCapacity(() => p.capacity()))
     // AI Player substitution for abandoned Quick Pairing games (TASK #020 phase 1); off unless configured
