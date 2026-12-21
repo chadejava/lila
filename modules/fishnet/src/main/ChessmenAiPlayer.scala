@@ -933,7 +933,7 @@ object ChessmenAiPlayer:
     val st = g.chance
     val reliefChance = g.persona.relief.exists(_.chance)
     Json.obj("search" -> true, "relief" -> reliefChance, "planted" -> st.planted, "lastPly" -> st.lastPly) ++
-      g.persona.opponentRating.filter(_ => reliefChance).fold(Json.obj())(r => Json.obj("rating" -> r)) ++
+      g.persona.opponentRating.fold(Json.obj())(r => Json.obj("rating" -> r)) ++ // the puzzle fits the player's hidden rating
       st.open.fold(Json.obj())(o =>
         Json.obj("open" -> Json.obj("ply" -> o.ply, "move" -> o.move, "solution" -> o.solution, "index" -> o.index,
           "reply" -> reply))
