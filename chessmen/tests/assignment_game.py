@@ -5,7 +5,7 @@ as the student, for the chess.men role test (ChessMen\\tests\\coach_access_test.
 Reads one JSON object from stdin: {"base": "https://dev.chess.men", "cookies": {...the student's playground session},
 "fullId": "<12 chars>", "color": "white"|"black", "line": [UCI ...], "leaveAt": <ply or null>, "plies": 24}.
 The student plays the line's moves on its turns (at ply leaveAt, 1-based, another legal move instead), then random
-legal moves; it waits for the AI's replies, and resigns after "plies" plies. Prints one JSON line:
+moves of Stockfish (/usr/games/stockfish, 0.1 s; random legal moves without it) so the game lasts; it waits for the AI's replies, and resigns after "plies" plies. Prints one JSON line:
 {"ok": true|false, "plies": n, "moves": [UCI ...], "error": "..."}. Needs python-chess and websocket-client (the seed venv).
 """
 import json
@@ -16,6 +16,7 @@ import threading
 import time
 
 import chess
+import chess.engine
 import requests
 import websocket
 
@@ -99,6 +100,10 @@ def main():
     board = chess.Board()
     for u in moves:
         board.push_uci(u)
+    try:
+        engine = chess.engine.SimpleEngine.popen_uci("/usr/games/stockfish")
+    except Exception:
+        engine = None
     err = ""
     while board.ply() < plies and not board.is_game_over():
         target = board.ply() + 1
@@ -110,6 +115,8 @@ def main():
             elif leave is not None and target == leave and i < len(line):
                 other = [m for m in legal if m != line[i]]
                 mv = random.choice(other or legal)
+            elif engine is not None:
+                mv = engine.play(board, chess.engine.Limit(time=0.1)).move.uci()
             else:
                 quiet = [m for m in board.legal_moves if not board.is_capture(m) and not board.gives_check(m)]
                 mv = random.choice(quiet or list(board.legal_moves)).uci()
@@ -131,6 +138,8 @@ def main():
         sock.send("resign")
         time.sleep(3)
     sock.close()
+    if engine is not None:
+        engine.quit()
     print(json.dumps({"ok": err == "", "plies": board.ply(), "moves": moves, "error": err}))
 
 
