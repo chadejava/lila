@@ -10,7 +10,7 @@ The CSV is CL-TR's exchange format (UTF-8 with BOM, opens in Excel):
 "id" is the column of the translation, whatever the language (named after the first target, Bahasa Indonesia).
 status: "missing" when exported; the translator may set "same" for a text that stays the same as the English.
 
-Checks on import (a row fails when any check fails):
+Checks on import (a row fails when any check fails; the limits come from en.json, not from the returned file):
   - the key exists in en.json, once in the CSV;
   - "english" is still the current English (else the English changed after the export: export again);
   - the translation has exactly the placeholders of the English ({0}, {1}, ... and %s, %d, %1$s);
@@ -82,6 +82,7 @@ NOTES = {
     "oauth.authorize.notOwned": "{0} = the site name (chess.men).",
     "study.comment.deleteConfirm": "{0} = the name of the comment's author. Confirmation question.",
     "nav.play.ai": "Menu item, kept short in English; Indonesian may use the glossary term (as play.aiTitle).",
+    "nav.practice.opening": "Menu item under Practice (members only): opens the page where you pick an opening to play against the AI Player.",
     "nav.aria": "Not shown: read out by screen readers (name of the main menu).",
     "account.button": "Not shown: tooltip and screen-reader name of the account button.",
     "account.menu": "Tooltip and screen-reader name of the account menu.",
@@ -218,12 +219,13 @@ def check_row(key, english_now, row):
         errors.append(
             f"placeholders {placeholders(text) or 'none'} differ from the English {placeholders(english_now) or 'none'}"
         )
-    limit = (row.get("max_length") or "").strip()
-    if limit:
-        if not limit.isdigit():
-            errors.append(f"max_length {limit!r} is not a number")
-        elif len(text) > int(limit):
-            errors.append(f"{len(text)} characters, max_length {limit}")
+    # the limit from en.json and MAX_LENGTH, never from the returned file (a changed or emptied column does not count)
+    limit = max_length(english_now, key)
+    sent = (row.get("max_length") or "").strip()
+    if sent != limit:
+        warnings.append(f"max_length column {sent or 'empty'!s} ignored: the limit is {limit or 'none'}")
+    if limit and len(text) > int(limit):
+        errors.append(f"{len(text)} characters, max_length {limit}")
     if re.search(r"[\r\n\t]", text):
         errors.append("line break or tab")
     if text != text.strip():
