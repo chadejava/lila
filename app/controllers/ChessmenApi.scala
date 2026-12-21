@@ -396,8 +396,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
         // chessmen: CM-P049 correction, generic start settings for practice and coach templates: a start position
         // (FEN, instead of a steer line) and rated = false (not in the internal rating); a theme game is always unrated
         val fenIn = (js \ "fen").asOpt[String].map(_.trim).filter(_.nonEmpty)
-        val fen = fenIn
-          .map(chess.format.Fen.Full(_))
+        val fen = (fenIn.map(chess.format.Fen.Full.clean): Option[chess.format.Fen.Full])
           .filter(f => chess.format.Fen.read(f).exists(_.playable(true)))
         val fenOk = fenIn.isEmpty || (fen.isDefined && steer.isEmpty)
         val counted = (js \ "rated").asOpt[Boolean].getOrElse(true) && theme.isEmpty
