@@ -213,7 +213,7 @@ try:
     for n in range(args.tries):
         attempts += 1
         fid = pool_game(sess)
-        if not fid:
+        if not fid:  # seen right after an abort: the next search did not end with an AI game
             print(f"  try {n + 1}: no AI game", flush=True)
             continue
         p = persona(fid[:8]) or {}
@@ -229,8 +229,8 @@ try:
         aborted.append(fid[:8])
         mongo("db.playban.deleteMany({_id:%s}); print(1)" % json.dumps(UID))
     if args.expect_none:
-        check(f"share used up: no character in {attempts} Quick Pairing AI games", not found and len(aborted) == attempts,
-              f"{len(aborted)} normal games")
+        check(f"share used up: no character in {len(aborted)} Quick Pairing AI games ({attempts} tries)",
+              not found and len(aborted) > 0, f"{len(aborted)} normal games")
         if found:  # end it like a normal game would not count: abort if still possible
             s2 = Sock(f"/play/{found[0]}/v6?sri={new_sri()}", sess)
             time.sleep(1.5)
