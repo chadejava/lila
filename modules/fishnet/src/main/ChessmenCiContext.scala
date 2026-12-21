@@ -31,6 +31,10 @@ object ChessmenCiContext:
       mistakes: Int = 0 // CM-P021: the AI's deliberate mistakes in this game so far
   )
 
+  /* chessmen: CM-P052, tbase's "fast" premove for the AI's move at `ply`: after reply x, play y (cp = the score of the
+   * line it came from, from the AI's side) without a search */
+  case class Premove(ply: Int, x: String, y: String, cp: Int)
+
   /* how the context of a game was obtained */
   enum Recovery(val key: String):
     case Fresh extends Recovery("fresh") // kept in memory since the game's first AI move
@@ -51,6 +55,7 @@ object ChessmenCiContext:
       val missingPlies: List[Int]
   ):
     @volatile var previous: Option[Previous] = None
+    @volatile var premove: Option[Premove] = None // chessmen: CM-P052
     @volatile var evals: Vector[Eval] = Vector.empty
     // chessmen: CM-P039, the game's planted chances: how many (from the persona after a restart), the last one's ply and
     // the one still open (the player is on its solution); tbase decides, lila keeps the state and sends it back

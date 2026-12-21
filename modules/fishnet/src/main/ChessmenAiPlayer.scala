@@ -44,7 +44,8 @@ final class ChessmenAiPlayer(
     diagnostics: Boolean, // one "cmai ev=move" line per AI move at info level (else debug)
     ciLog: ChessmenCiLog, // the decision log (TASK #022 phase 0), may be switched off
     personas: ChessmenCiPersona, // TASK #024 phase 2
-    lilaEnv: String // chessmen.env: dev, stage or prod (compared with the channel tbase gives this server)
+    lilaEnv: String, // chessmen.env: dev, stage or prod (compared with the channel tbase gives this server)
+    premoveFast: Boolean = false // chessmen: CM-P052, skip the search for tbase's "fast" premoves
 )(using Executor, Scheduler):
 
   private val log = lila.log("chessmenAi")
@@ -137,12 +138,17 @@ final class ChessmenAiPlayer(
       moves <- uciMemo.get(game)
       sign <- uciMemo.sign(game)
       std = ChessmenAiPlayer.standardCastling(moves, game.sans)
+      // chessmen: CM-P052, tbase planned a premove after the AI's last move and the opponent played the expected reply:
+      // the line already approved the answer, so no search; tbase gets that move alone and decides (premove or not)
+      fast = ctx.premove.filter(p => premoveFast && p.ply == game.ply.value && std.lastOption.contains(p.x))
+      _ = { ctx.premove = None }
       // chessmen: TASK #027: a game from a known start position (queen odds) is searched with its whole history
       startFen = ctx.persona.startFen.filter(_ => game.fromPosition)
       // chessmen: CM-P021, the master level searches deeper (a node limit, its own time and fewer lines)
       asked = ChessmenAiPlayer.searchFor(ctx.persona, speed, clockBefore, multiPv, movetime)
       position = ChessmenAiPlayer.position(game, moves, startFen)
-      searched <- pool.search(position, asked.multiPv, asked.movetimeMs, asked.nodes)
+      searched <- fast.fold(pool.search(position, asked.multiPv, asked.movetimeMs, asked.nodes)): p =>
+        fuccess(ChessmenEnginePool.Result(List(ChessmenEnginePool.Line(p.y, p.cp.some, None)), 0, 0, 0))
       ciStart = nowMillis
       fromStart = (game.variant.standard && !game.fromPosition || startFen.isDefined) && moves.size == game.sans.size
       cctx = ChessmenAiPlayer.Context(std.lastOption, game.sans, previous)
@@ -167,6 +173,15 @@ final class ChessmenAiPlayer(
             (if (answer.diag \ "reason").asOpt[String].exists(r => r == "mistake" || r == "chance") then 1 else 0)
         ).some
         chanceUpdate(game, ctx, answer, chanceSearch)
+        // chessmen: CM-P052, a "fast" premove plan for the AI's next move (Y with the score of this move's line)
+        ctx.premove = for
+          next <- (answer.diag \ "premove" \ "next").asOpt[JsObject]
+          if (next \ "status").asOpt[String].contains("set") && (next \ "fast").asOpt[Boolean].contains(true)
+          x <- (next \ "x").asOpt[String]
+          y <- (next \ "y").asOpt[String]
+          line <- found.lines.find(_.uci == answer.move)
+          cp <- line.cp
+        yield ChessmenCiContext.Premove(game.ply.value + 2, x, y, cp)
         val eval = ChessmenAiPlayer.evalOf(found, game.ply.value)
         eval.foreach(ctx.addEval(_, chessmenAi.personaSettings.maxEvalHistory))
         // chessmen: CM-P031b, a character resigns by its profile's rule (lost for movesInRow own moves, opponent's clock)
@@ -397,7 +412,7 @@ final class ChessmenAiPlayer(
               "score" -> l.mate.fold(Json.obj("type" -> "cp", "value" -> l.cp.getOrElse(0)))(m =>
                 Json.obj("type" -> "mate", "value" -> m)
               )
-            )
+            ) ++ (if premoveFast && l.pv.sizeIs >= 2 then Json.obj("pv" -> l.pv.take(3)) else Json.obj()) // chessmen: CM-P052
           },
         "timing" -> (Json.obj("timeControl" -> speed, "personality" -> chessmenAi.personalityOf(level)) ++
           clock.fold(Json.obj())(c => Json.obj("clock" -> c)) ++ ctx.timing),

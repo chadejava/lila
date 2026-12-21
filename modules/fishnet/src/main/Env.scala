@@ -183,7 +183,9 @@ final class Env(
         diagnostics = aiConf.getOptional[Boolean]("diagnostics") | false,
         ciLog = chessmenCiLog,
         personas = chessmenCiPersona,
-        lilaEnv = appConfig.getOptional[String]("chessmen.env").map(_.trim.toLowerCase).filter(_.nonEmpty) | "prod"
+        lilaEnv = appConfig.getOptional[String]("chessmen.env").map(_.trim.toLowerCase).filter(_.nonEmpty) | "prod",
+        // chessmen: CM-P052, a tbase premove the line already approved is played without a search (off unless configured)
+        premoveFast = aiConf.getOptional[Boolean]("premove-fast") | false
       )
 
   locally:
