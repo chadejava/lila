@@ -163,9 +163,10 @@ object ChessmenHandover:
         s.verify(Base64.getUrlDecoder.decode(sig))
       .getOrElse(false)
 
-  /* Only a path on the same site: "/" or "/x...", never "//host" or a backslash. */
+  /* Only a path on the same site: "/" or "/x...", never "//host" or a backslash. Up to 2000 characters: CM-P037 A3
+   * sends a coach's lesson with its signed lesson pass (/lesson/<key>?t=<pass>, about 700 characters). */
   def safeNext(next: Option[String]): String =
     next
       .map(_.trim)
-      .filter(n => n.length <= 500 && n.matches("/([^/\\\\].*)?") && !n.exists(_.isControl))
+      .filter(n => n.length <= 2000 && n.matches("/([^/\\\\].*)?") && !n.exists(_.isControl))
       .getOrElse("/")
