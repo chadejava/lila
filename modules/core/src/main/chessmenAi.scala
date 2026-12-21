@@ -28,7 +28,21 @@ object chessmenAi:
    * it keeps the name it played under (Chacha 2026-12-15). */
   def revealed(gameOver: Boolean): Boolean = gameOver && current.reveal
   def hidden(aiLevel: Option[Int], gameOver: Boolean): Boolean = isCi(aiLevel) && !revealed(gameOver)
-  def label(level: Int): String = s"AI Player · ${profileOf(level).capitalize}"
+  def label(level: Int): String = labelIn(level, "en")
+
+  /* CM-P050: "AI Player · <strength>" in a language (keys ai.label.strength and ai.strength.<profile> in
+   * conf/chessmen-text); the English text, as before, while the texts are not loaded (tests) */
+  def labelIn(level: Int, language: String): String =
+    val strength = textOr(language, s"ai.strength.${profileOf(level)}", profileOf(level).capitalize)
+    textOr(language, "ai.label.strength", "AI Player · {0}").replace("{0}", strength)
+
+  /* lila's own AI levels 1-8 (not a Chess Intelligence opponent): "AI Player · Playing Level <level>" */
+  def levelLabel(level: Int, language: String = "en"): String =
+    textOr(language, "ai.label.level", "AI Player · Playing Level {0}").replace("{0}", level.toString)
+
+  private def textOr(language: String, key: String, english: String): String =
+    val text = lila.core.chessmen.text(language, key)
+    if text == key then english else text
 
   case class Settings(
       enabled: Boolean = false,

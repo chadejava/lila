@@ -1,5 +1,6 @@
 import { h, thunk, type VNode } from 'snabbdom';
 
+import { cmText } from 'lib/chessmenText';
 import { getPlayer } from 'lib/game';
 import { licon } from 'lib/licon';
 import { bind, dataIcon, onInsert } from 'lib/view';
@@ -25,7 +26,7 @@ const renderPlayer = ({ data, study }: AnalyseCtrl, color: Color): VNode => {
     : h(
         'span',
         name ||
-          (ai && 'AI Player · Playing Level ' + ai) || // chessmen: was 'Stockfish level '
+          (ai && cmText('ai.label.level', 'AI Player · Playing Level {0}', ai)) || // chessmen: was 'Stockfish level ' (CM-P050: key)
           (study && findTag(study.data.chapter.tags, color)) ||
           'Anonymous',
       );

@@ -75,7 +75,11 @@ final class AuthorizeUi(helpers: Helpers)(
                     ),
                     dataIcon := danger.option(Icon.CautionTriangle),
                     signedClient.isEmpty.option(disabled),
-                    title := s"The website ${prompt.redirectUri.host | prompt.redirectUri.withoutQuery} will get access to your $siteName account. Continue?"
+                    // chessmen: CM-P050, the text from conf/chessmen-text
+                    title := lila.core.chessmen
+                      .text(summon[Translate].lang.language, "oauth.authorize.confirm")
+                      .replace("{0}", prompt.redirectUri.host | prompt.redirectUri.withoutQuery)
+                      .replace("{1}", siteName)
                   ):
                     signedClient.fold("Authorize"): c =>
                       s"Sign in with ${c.displayName}"
@@ -105,7 +109,10 @@ final class AuthorizeUi(helpers: Helpers)(
         case Some(client) => p(s"Not using ${client.displayName}? ", a(href := prompt.cancelUrl)("Cancel"))
         case None =>
           prompt.trusted.not.option:
-            p(cls := List("danger" -> prompt.isDanger))(s"Not owned or operated by $siteName")
+            p(cls := List("danger" -> prompt.isDanger))(
+              // chessmen: CM-P050, the text from conf/chessmen-text
+              lila.core.chessmen.text(ctx.lang.language, "oauth.authorize.notOwned").replace("{0}", siteName)
+            )
     )
 
   private def oauthClientLanguage(using orig: Translate, custom: Option[AuthCustomUi]): Translate =

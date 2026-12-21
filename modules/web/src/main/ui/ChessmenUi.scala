@@ -671,36 +671,37 @@ object ChessmenUi:
         p(cls := "cm-qo__dev")(em(t("qo.dev")))
       )
 
-  /* CM-P028: a CHARACTER game against the AI Player (/ai?character=<id>), testers only: the colour and the clock. English
-   * only (a test page for two testers); posts to Setup.character. */
+  /* CM-P028: a CHARACTER game against the AI Player (/ai?character=<id>), testers only: the colour and the
+   * clock. Posts to Setup.character. Texts: character.* and ai.color.* (CM-P050); the character's name (id)
+   * is not translated. */
   def characterPage(id: String, busy: Boolean)(using Translate) =
     def choice(group: String, v: String, label: String, checked: Boolean) =
       st.label(cls := "cm-qo__choice")(
         input(tpe := "radio", name := group, value := v, checked.option(st.checked)),
         span(label)
       )
-    Page(s"Play $id"):
+    Page(t("character.title", id)):
       main(cls := "page-small box box-pad cm-qo-page cm-character-page")(
-        p(cls := "cm-eyebrow")("Character test"),
-        h1(cls := "box__top")(s"Play $id"),
-        p(cls := "cm-qo__intro")(strong(s"An AI Player that plays like $id: the same openings, style and strength.")),
-        busy.option(p(cls := "cm-qo__busy", role := "alert")("The AI Player is busy. Please try again in a moment.")),
+        p(cls := "cm-eyebrow")(t("character.eyebrow")),
+        h1(cls := "box__top")(t("character.title", id)),
+        p(cls := "cm-qo__intro")(strong(t("character.intro", id))),
+        busy.option(p(cls := "cm-qo__busy", role := "alert")(t("character.busy"))),
         form(cls := "cm-qo__form", action := "/ai/character", method := "post")(
           input(tpe := "hidden", name := "id", value := id),
           st.fieldset(
-            st.legend("Your colour"),
-            choice("color", "white", "White", checked = false),
-            choice("color", "random", "Random", checked = true),
-            choice("color", "black", "Black", checked = false)
+            st.legend(t("ai.color")),
+            choice("color", "white", t("ai.color.white"), checked = false),
+            choice("color", "random", t("ai.color.random"), checked = true),
+            choice("color", "black", t("ai.color.black"), checked = false)
           ),
           st.fieldset(
-            st.legend("Time control"),
+            st.legend(t("character.timeControl")),
             lila.core.chessmenAi.Character.clocks.map: (m, i) =>
               choice("tc", s"$m+$i", s"$m+$i", checked = m == 3 && i == 2)
           ),
-          button(cls := "button button-fat", tpe := "submit")("Play")
+          button(cls := "button button-fat", tpe := "submit")(t("character.play"))
         ),
-        p(cls := "cm-qo__dev")(em("Test page for testers only. The game counts for your hidden rating like any AI game."))
+        p(cls := "cm-qo__dev")(em(t("character.note")))
       )
 
   /* ---------- Lesson page (/lesson/:key): a lesson's chapters, played against the lesson player in tbase ----------

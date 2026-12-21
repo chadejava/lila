@@ -1,5 +1,6 @@
 import { h, type VNode } from 'snabbdom';
 
+import { cmText } from 'lib/chessmenText';
 import { licon } from 'lib/licon';
 import { richHTML } from 'lib/richText';
 import { bind, confirm } from 'lib/view';
@@ -45,10 +46,11 @@ export function currentComments(ctrl: AnalyseCtrl, includingMine: boolean): VNod
       return h('div.study__comment.' + comment.id, [
         study.members.canContribute() && study.vm.mode.write
           ? h('a.edit', {
-              attrs: { 'data-icon': licon.Trash, title: 'Delete' },
+              attrs: { 'data-icon': licon.Trash, title: i18n.site.delete }, // chessmen: CM-P050, was 'Delete'
               hook: bind('click', async () => {
                 const who = (isAuthorObj(by) && study.data.chessmenNames?.[by.id]) || authorText(by);
-                if (await confirm('Delete ' + who + "'s comment?")) {
+                // chessmen: CM-P050, one sentence in the visitor's language
+                if (await confirm(cmText('study.comment.deleteConfirm', "Delete {0}'s comment?", who))) {
                   study.commentForm.delete(chapter.id, ctrl.path, comment.id);
                   ctrl.redraw();
                 }

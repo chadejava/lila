@@ -14,23 +14,25 @@ final class TopNav(helpers: Helpers):
    * Only implemented destinations are links; planned ones are marked "Soon".
    * The upstream menu (tournaments, puzzles, learn, watch, community) is in git history. */
   def apply(seesClassMenu: Boolean, hasDgt: Boolean)(using ctx: Context) =
+    // CM-P050: the menu texts in the visitor's language (conf/chessmen-text/<language>.json)
+    def t(key: String) = ChessmenText(key)
     val chevron = span(cls := "cm-nav-chevron")(ChessmenUi.icon("chevron-down"))
     def soon(text: Frag) = span(cls := "cm-nav-soon-item", aria("disabled") := "true")(
       text,
-      span(cls := "cm-badge")("Soon")
+      span(cls := "cm-badge")(t("nav.soon"))
     )
     val home = langHref("/")
-    st.nav(id := "topnav", cls := "hover", aria.label := "Main")(
+    st.nav(id := "topnav", cls := "hover", aria.label := t("nav.aria"))(
       st.section(
         linkTitle(s"$home#practice", frag(span(trans.site.practice()), chevron)),
         div(role := "group")(
-          a(href := s"$home#practice")("Winning position of the day"),
-          a(href := "/position/next?goal=save")("Save a losing position"),
-          a(href := "/position/next?goal=draw")("Hold a drawn position"),
+          a(href := s"$home#practice")(t("nav.practice.winning")),
+          a(href := "/position/next?goal=save")(t("nav.practice.save")),
+          a(href := "/position/next?goal=draw")(t("nav.practice.draw")),
           // chessmen: CM-P049 T1, thematic play on the chess.men site (members)
           (Chessmen.thematic && ctx.isAuth)
             .so(Chessmen.siteUrl)
-            .map(u => a(href := s"${u.stripSuffix("/")}/openings")("Play an opening"))
+            .map(u => a(href := s"${u.stripSuffix("/")}/openings")(t("nav.practice.opening")))
         )
       ),
       st.section(
@@ -39,9 +41,9 @@ final class TopNav(helpers: Helpers):
           a(href := s"$home#play")(trans.site.quickPairing()),
           a(href := s"$home?any#friend")(trans.site.challengeAFriend()),
           // compact wording in the menu: "Play with AI" (docs/UX_TERMINOLOGY.md)
-          if Chessmen.aiPlay then a(href := "/ai")("Play with AI")
-          else if Chessmen.aiOpponent then a(href := s"$home?any#ai")("Play with AI")
-          else soon("Play with AI"),
+          if Chessmen.aiPlay then a(href := "/ai")(t("nav.play.ai"))
+          else if Chessmen.aiOpponent then a(href := s"$home?any#ai")(t("nav.play.ai"))
+          else soon(t("nav.play.ai")),
           // TASK #027: queen odds against the AI Player, development only (Chessmen.queenOdds is never on in prod)
           Chessmen.queenOdds.option(a(href := "/queen-odds")("Queen Odds"))
         )

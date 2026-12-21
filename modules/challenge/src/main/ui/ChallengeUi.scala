@@ -53,7 +53,10 @@ final class ChallengeUi(helpers: Helpers):
     val players =
       if c.isOpen then "Open challenge"
       else
-        c.destUser.filter(_ => !anon).fold(s"Challenge from $challenger"): dest =>
+        // chessmen: CM-P050, "Challenge from {0}" in the visitor's language (conf/chessmen-text)
+        val from =
+          lila.core.chessmen.text(ctx.lang.language, "challenge.title.from").replace("{0}", challenger)
+        c.destUser.filter(_ => !anon).fold(from): dest =>
           s"$challenger challenges ${titleNameOrId(dest.id)}${ctx.pref.showRatings.so(s" (${dest.rating.show})")}"
     // chessmen: challenges are always casual, so no rated/casual word
     val mode = if lila.core.chessmen.casualChallenges then "" else s" ${c.rated.name}"
@@ -250,7 +253,7 @@ final class ChallengeUi(helpers: Helpers):
                   if c.isOpen then c.name | "Open challenge"
                   else
                     // chessmen: the challenger stays anonymous
-                    user.filter(_ => !lila.core.chessmen.anonymous).fold[Frag]("Anonymous"): u =>
+                    user.filter(_ => !lila.core.chessmen.anonymous).fold[Frag](trans.site.anonymous()): u =>
                       frag(
                         userLink(u.user),
                         ctx.pref.showRatings.option(frag(" (", u.perf.glicko.display, ")"))
@@ -261,12 +264,15 @@ final class ChallengeUi(helpers: Helpers):
                 div(cls := "board-preview", chessgroundMini(fen.board, !c.finalColor)(div)),
               if relation.has(Relation.Block) then badTag("You have blocked this player.")
               else if c.open.exists(!_.canJoin) then
-                div(
-                  "Waiting for ",
-                  if lila.core.chessmen.anonymous then frag("both players") // chessmen
-                  else fragList((~c.open.flatMap(_.userIdList)).map(uid => userIdLink(uid.some)), " and "),
-                  " to start the game."
-                )
+                // chessmen: anonymous players, one sentence in the visitor's language (CM-P050)
+                if lila.core.chessmen.anonymous then
+                  div(lila.core.chessmen.text(ctx.lang.language, "challenge.open.waitingBoth"))
+                else
+                  div(
+                    "Waiting for ",
+                    fragList((~c.open.flatMap(_.userIdList)).map(uid => userIdLink(uid.some)), " and "),
+                    " to start the game."
+                  )
               else if color.map(Challenge.ColorChoice.apply).has(c.colorChoice) then
                 badTag(
                   // very rare message, don't translate

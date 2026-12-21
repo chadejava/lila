@@ -144,9 +144,10 @@ trait GameHelper:
         routes.Round.player(game.fullIdOf(o.color))
   }.toString
 
-  def aiName(level: Int)(using Translate): String =
-    // chessmen: Chess Intelligence opponents (TASK #011): "AI Player · Casual"
-    if lila.core.chessmenAi.is(level) then lila.core.chessmenAi.label(level)
+  def aiName(level: Int)(using t: Translate): String =
+    // chessmen: Chess Intelligence opponents (TASK #011): "AI Player · Casual", in the visitor's language
+    // (CM-P050)
+    if lila.core.chessmenAi.is(level) then lila.core.chessmenAi.labelIn(level, t.lang.language)
     else trans.site.aiNameLevelAiLevel.txt("Stockfish", level)
 
   def aiNameFrag(level: Int)(using Translate) =

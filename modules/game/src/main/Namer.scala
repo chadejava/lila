@@ -18,8 +18,9 @@ object Namer extends lila.core.game.Namer:
 
   private def playerTextUser(player: Player, user: Option[LightUser], withRating: Boolean): String =
     player.aiLevel match
-      // chessmen: was "Stockfish level $level"; a Chess Intelligence opponent keeps its alias (TASK #011)
-      case Some(level) if !lila.core.chessmenAi.is(level) => s"AI Player · Playing Level $level"
+      // chessmen: was "Stockfish level $level"; a Chess Intelligence opponent keeps its alias (TASK #011).
+      // English (key ai.label.level, CM-P050): no visitor language here (game titles, PGN)
+      case Some(level) if !lila.core.chessmenAi.is(level) => lila.core.chessmenAi.levelLabel(level)
       // a Chess Intelligence opponent: its per-game alias, like any anonymous player (no game state here)
       case Some(_) if lila.core.chessmen.anonymous =>
         lila.core.chessmen.alias(player.id.value, player.color.white)

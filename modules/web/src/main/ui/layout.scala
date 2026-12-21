@@ -142,9 +142,10 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
 </div>"""
 
   // chessmen: the account menu button shows an icon, not the username (no public identity)
-  def dasher(me: User) =
+  def dasher(me: User)(using Translate) =
+    val account = ChessmenText("account.button") // CM-P050
     div(cls := "dasher")(
-      button(id := "user_tag", cls := "toggle link", aria.label := "Account", title := "Account")(
+      button(id := "user_tag", cls := "toggle link", aria.label := account, title := account)(
         ChessmenUi.icon("user")
       ),
       div(id := "dasher_app", cls := "dropdown")
@@ -156,22 +157,29 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
   def chessmenAccount(me: User)(using ctx: Context) =
     val number = me.username.value
     val prefs = trans.preferences.preferences.txt()
+    // CM-P050: texts in the visitor's language; "Signed in as {0}": the number goes where {0} is
+    def t(key: String) = ChessmenText(key)
+    val yours = t("account.menu")
+    val (signedBefore, signedAfter) = t("account.signedInAs").split("\\{0\\}", 2) match
+      case Array(b, a) => (b, a)
+      case Array(b) => (b, "")
+      case _ => ("", "")
     def siteLink(path: String) =
       if ChessmenHandover.canSend then s"/auth/chessmen/to-site?next=${java.net.URLEncoder.encode(path, "UTF-8")}"
       else Chessmen.siteUrl.fold(path)(_ + path)
     frag(
       tag("details")(cls := "cm-user")(
-        tag("summary")(cls := "cm-user__toggle", title := "Your account", aria.label := "Your account")(
+        tag("summary")(cls := "cm-user__toggle", title := yours, aria.label := yours)(
           ChessmenUi.icon("user-round"),
           span(cls := "cm-user__number")(number)
         ),
         div(cls := "cm-user__menu")(
-          p(cls := "cm-user__who")("Signed in as ", strong(number)),
-          a(cls := "cm-user__item", href := "/my-games")("My games"),
+          p(cls := "cm-user__who")(signedBefore, strong(number), signedAfter),
+          a(cls := "cm-user__item", href := "/my-games")(t("account.myGames")),
           Chessmen.siteUrl.isDefined.option(
             frag(
-              a(cls := "cm-user__item", href := siteLink("/my-coach"))("My coach"),
-              a(cls := "cm-user__item", href := siteLink("/coach"))("Coaching")
+              a(cls := "cm-user__item", href := siteLink("/my-coach"))(t("account.myCoach")),
+              a(cls := "cm-user__item", href := siteLink("/coach"))(t("account.coaching"))
             )
           ),
           postForm(action := routes.Auth.logout):

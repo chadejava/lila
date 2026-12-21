@@ -81,6 +81,10 @@ object page:
               iifeModule("javascripts/chessmen-analytics.js")
             )
           ,
+          // chessmen: CM-P050, our texts for browser code outside our own pages (ui/lib/src/chessmenText.ts)
+          script(tpe := "application/json", id := "cm-text"):
+            raw(safeStringify(lila.web.ChessmenText.forPage).value)
+          ,
           st.headTitle:
             val prodTitle = p.fullTitle | s"${p.title} • $siteName"
             // chessmen: no account name in the title, also on dev (the name is the chess.men number)

@@ -34,7 +34,7 @@ final class SitePages(helpers: Helpers):
       link("title", routes.TitleVerify.index.url)(trans.site.titleVerification()),
       sep,
       a(activeCls("source"), href := routes.Cms.source)(trans.site.sourceCode()),
-      a(activeCls("support"), href := "/support")("Support chess.men"), // chessmen
+      a(activeCls("support"), href := "/support")(ChessmenText("footer.support")), // chessmen (CM-P050: key)
       link("help", routes.Cms.help.url)(trans.site.contribute()),
       link("changelog", routes.Cms.menuPage(CmsPageKey("changelog")).url)(trans.site.changelog()),
       link("thanks", "/thanks")(trans.site.thankYou()),
@@ -247,9 +247,11 @@ final class SitePages(helpers: Helpers):
                     td(span(a(href := s"$repoRoot/commits/${v.commit}"):
                       pre(v.commit.take(7)))),
                     td(
-                      a(href := s"$repoRoot/compare/${v.commit}...$repoBranch", title := "Upcoming changes")(
-                        pre("...")
-                      )
+                      // chessmen: CM-P050, the title from conf/chessmen-text
+                      a(
+                        href := s"$repoRoot/compare/${v.commit}...$repoBranch",
+                        title := ChessmenText("source.upcomingChanges")
+                      )(pre("..."))
                     )
                   ),
                 tr(
@@ -258,7 +260,11 @@ final class SitePages(helpers: Helpers):
                     timeTag(id := "asset-version-date")
                   ),
                   td(a(id := "asset-version-commit")(pre)),
-                  td(a(id := "asset-version-upcoming", title := "Upcoming changes")(pre("...")))
+                  td(
+                    a(id := "asset-version-upcoming", title := ChessmenText("source.upcomingChanges"))(
+                      pre("...")
+                    )
+                  )
                 )
               )
             )

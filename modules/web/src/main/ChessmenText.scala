@@ -37,6 +37,10 @@ object ChessmenText:
 
   def has(key: String): Boolean = texts.get("en").exists(_.contains(key))
 
+  /* CM-P050: the few texts that browser code outside our own pages needs (ui/lib/src/chessmenText.ts),
+   * sent with every page as <script id="cm-text">: keep this list short */
+  def forPage(using Translate): JsObject = forJs("ai.label.", "study.comment.")
+
   /* the texts whose key starts with one of the prefixes, for the browser code (lobby, practice page) */
   def forJs(prefixes: String*)(using t: Translate): JsObject =
     JsObject:

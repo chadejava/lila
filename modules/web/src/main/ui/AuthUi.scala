@@ -15,14 +15,18 @@ final class AuthUi(helpers: Helpers):
   private def addReferrer(url: String)(using referrer: Option[ValidReferrer]): String =
     referrer.fold(url)(ref => addQueryParam(url, "referrer", ref.value))
 
-  private def logoOrConnection(using custom: Option[AuthCustomUi]) = custom match
+  private def logoOrConnection(using custom: Option[AuthCustomUi], t: Translate) = custom match
     case None =>
       div(cls := "auth__brand")(
         span(cls := "auth__brand__logo", aria.hidden := "true"),
         span(cls := "auth__brand__name")(siteName) // chessmen: was "lichess.org"
       )
     case Some(c) =>
-      frag(customLogo(c), h2(cls := "oauth__connection__to-lichess")(s"Connect to $siteName"))
+      // chessmen: CM-P050, texts of these pages from conf/chessmen-text
+      frag(
+        customLogo(c),
+        h2(cls := "oauth__connection__to-lichess")(ChessmenText("auth.connectTo", siteName))
+      )
 
   def customLogo(c: AuthCustomUi) =
     div(cls := "oauth__connection")(
@@ -370,7 +374,7 @@ final class AuthUi(helpers: Helpers):
         postForm(action := addReferrer(routes.Auth.loginWithTokenPost(token).url))(
           form3.actions(
             a(href := routes.Lobby.home)(trans.site.cancel()),
-            submitButton(cls := "button")(s"${user.username} is my $siteName username, log me in")
+            submitButton(cls := "button")(ChessmenText("auth.tokenLogin.confirm", user.username, siteName))
           )
         )
       )
@@ -381,12 +385,12 @@ final class AuthUi(helpers: Helpers):
       a(href := routes.Auth.checkYourEmail)("Need help?")
     )
 
-  def pubOrTor =
+  def pubOrTor(using Translate) =
     Page("Public proxy"):
       main(cls := "page-small box box-pad")(
         boxTop(h1(cls := "text")("Ooops")),
-        p(s"Sorry, you can't signup to $siteName through Tor or public proxies!"),
-        p(s"You can play, train and use almost all $siteName features as an anonymous user.")
+        p(ChessmenText("auth.proxy.noSignup", siteName)),
+        p(ChessmenText("auth.proxy.anonymous", siteName))
       )
 
   def logout(using Context) =
