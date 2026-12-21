@@ -335,7 +335,10 @@ def finish(g, max_plies=400, strong=False):
                 if g.sock.find("endData"):
                     return "endData"
                 return f"no AI move at ply {target - 1} within {AI_WAIT} s"
-            g.board.push_uci(r[1]["uci"])
+            try:
+                g.board.push_uci(r[1]["uci"])
+            except ValueError:  # CM-P043: the socket's uci has no promotion letter (h7g8 for hxg8=R#): use the san
+                g.board.push_san(r[1]["san"])
     g.resign()
     return "resigned at the ply limit"
 
