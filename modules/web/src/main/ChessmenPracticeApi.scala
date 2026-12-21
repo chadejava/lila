@@ -104,6 +104,38 @@ final class ChessmenPracticeApi(
 
   def lessonMove(body: String): Fu[(Int, String)] = postJson("action=lesson-move", body)
 
+  /* chessmen: CM-P037 A3. granted: the player opened this students-only lesson with chess.men's ticket, so tbase
+   * may serve it (header X-Chessmen-Lesson-Access; tbase accepts it only from our servers). Unlike the other calls,
+   * the public address is tried only when the direct one cannot be reached: a "not found" stays not found.
+   * The lesson: Right(json); Left(404) = not found (or not for this player); Left(other) = tbase is resting. */
+  def lessonFor(key: String, lang: String, granted: Boolean): Fu[Either[Int, JsObject]] =
+    def get(reqs: List[StandaloneWSRequest]): Fu[Either[Int, JsObject]] = reqs match
+      case Nil => fuccess(Left(503))
+      case req :: rest =>
+        req
+          .addHttpHeaders(grantHeader(granted)*)
+          .get()
+          .map: res =>
+            if res.status == 200 then
+              Json
+                .parse(res.body[String])
+                .asOpt[JsObject]
+                .flatMap(js => (js \ "lesson").asOpt[JsObject])
+                .toRight(503)
+            else Left(res.status)
+          .recover { case _: Exception => Left(0) }
+          .flatMap:
+            case Left(0) if rest.nonEmpty => get(rest)
+            case Left(0) => fuccess(Left(503))
+            case found => fuccess(found)
+    get(requests(s"action=lesson&key=$key&lang=$lang"))
+
+  def lessonMove(body: String, granted: Boolean): Fu[(Int, String)] =
+    postJson("action=lesson-move", body, headers = grantHeader(granted))
+
+  private def grantHeader(granted: Boolean): List[(String, String)] =
+    if granted then List("X-Chessmen-Lesson-Access" -> "granted") else Nil
+
   /* chessmen: Play with Artificial Intelligence (TASK #011, lila-fork/docs/CHESS_INTELLIGENCE.md). Chess
    * Intelligence is its own handler next to the practice API (ci.ashx instead of chessmen.ashx). A practice
    * session (no account, no personal data), and the AI Player's choice among the browser's Stockfish candidates.
@@ -116,12 +148,17 @@ final class ChessmenPracticeApi(
       case Some(js) =>
         postJson("action=select", ChessmenPracticeApi.browserAiBody(js).toString, ci = true)
 
-  private def postJson(query: String, body: String, ci: Boolean = false): Fu[(Int, String)] =
+  private def postJson(
+      query: String,
+      body: String,
+      ci: Boolean = false,
+      headers: List[(String, String)] = Nil
+  ): Fu[(Int, String)] =
     def post(reqs: List[StandaloneWSRequest]): Fu[(Int, String)] = reqs match
       case Nil => fuccess(503 -> unavailable)
       case req :: rest =>
         req
-          .addHttpHeaders("Content-Type" -> "application/json")
+          .addHttpHeaders(("Content-Type" -> "application/json") :: headers*)
           .post(body)
           .map(res => res.status -> res.body[String])
           .recover { case _: Exception => 0 -> "" }

@@ -123,6 +123,16 @@ object ChessmenHandover:
         case Some(t) => Right((p \ "n").as[String] -> t)
         case None => Left("bad target")
 
+  /* chessmen: CM-P037 A3, a coach's lesson assignment opened from chess.men: (number, lesson key, attempt ticket).
+   * The pass is accepted once, like every pass; the caller checks the number against the signed-in player. */
+  def checkLesson(pass: String): Either[String, (String, String, String)] =
+    checkPayload(pass, Some("lesson")).flatMap: p =>
+      val key = (p \ "k").asOpt[String].filter(_.matches("[A-Za-z0-9_-]{3,40}"))
+      val ticket = (p \ "t").asOpt[String].filter(_.matches("[A-Za-z0-9_-]{32,64}"))
+      (key, ticket) match
+        case (Some(k), Some(t)) => Right(((p \ "n").as[String], k, t))
+        case _ => Left("bad lesson or ticket")
+
   private def checkPayload(pass: String, act: Option[String]): Either[String, JsObject] =
     pass.split('.') match
       case Array(head, sig) =>

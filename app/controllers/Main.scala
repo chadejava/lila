@@ -222,20 +222,54 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
 
   /* chessmen: lesson page (/lesson/:key), a lesson's chapters played against the lesson player in tbase
    * (docs/LESSON_PLAYER.md). As for practice, lila only forwards and holds no credential. */
+  /* chessmen: CM-P037 A3. ?t=<pass>: a coach's lesson assignment opened from chess.men (signed, accepted once, for
+   * the signed-in player only): remembered as a grant, then the same page without the pass. A students-only lesson
+   * is served by tbase only with a grant: everyone else gets "not found". */
   def lessonPage(key: String, chapter: Option[String]) = Open:
     val lang = ctx.lang.language.filter(_.isLetter).take(5).toLowerCase
-    env.web.chessmenPractice
-      .lesson(key, if lang.isEmpty then "en" else lang)
-      .flatMap:
-        case Some(js) => Ok.page(lila.web.ui.ChessmenUi.lessonPage(js, chapter, lang))
-        case None => Redirect("/#practice") // unknown lesson, or tbase is resting
+    val here = s"/lesson/$key" + chapter.filter(_.matches("[A-Za-z0-9_.-]{1,40}")).fold("")(c => s"?chapter=$c")
+    get("t") match
+      case Some(pass) =>
+        (ctx.userId, lila.web.ChessmenHandover.checkLesson(pass)) match
+          case (Some(me), Right((number, k, ticket))) if number == me.value && k == key =>
+            lila.web.ChessmenLessonGrant.add(me.value, key, ticket)
+            Redirect(here)
+          case (_, check) =>
+            lila.log("chessmen").info(s"Lesson pass for $key refused: ${check.left.toOption | "another player"}")
+            notFound
+      case None =>
+        val granted = ctx.userId.exists(me => lila.web.ChessmenLessonGrant.ticket(me.value, key).isDefined)
+        env.web.chessmenPractice
+          .lessonFor(key, if lang.isEmpty then "en" else lang, granted)
+          .flatMap:
+            case Right(js) => Ok.page(lila.web.ui.ChessmenUi.lessonPage(js, chapter, lang))
+            case Left(404) => notFound
+            case Left(_) => Redirect("/#practice") // tbase is resting
 
-  def lessonMove = AnonBodyOf(parse.tolerantText): body =>
+  def lessonMove = OpenBodyOf(parse.tolerantText): ctx ?=>
+    val body = ctx.body.body
     if body.length > 20000 then BadRequest(jsonError("Too many moves."))
     else
+      val asked = scala.util.Try(Json.parse(body)).toOption.flatMap(_.asOpt[JsObject])
+      def field(k: String) = asked.flatMap(js => (js \ k).asOpt[String])
+      // CM-P037 A3: the player's grant for this lesson (a coach's lesson assignment), if any
+      val grant = for
+        me <- ctx.userId
+        key <- field("key").filter(_.matches("[A-Za-z0-9_-]{3,40}"))
+        ticket <- lila.web.ChessmenLessonGrant.ticket(me.value, key)
+      yield (me.value, key, ticket)
       env.web.chessmenPractice
-        .lessonMove(body)
+        .lessonMove(body, grant.isDefined)
         .map: (status, json) =>
+          for
+            (number, key, ticket) <- grant
+            if status == 200
+            answer <- scala.util.Try(Json.parse(json)).toOption.flatMap(_.asOpt[JsObject])
+            if (answer \ "solved").asOpt[Boolean].contains(true)
+            chapter <- field("chapter").filter(_.matches("[A-Za-z0-9_.-]{1,40}"))
+          do
+            val play = (answer \ "playChapters").asOpt[List[String]].orZero.filter(_.matches("[A-Za-z0-9_.-]{1,40}"))
+            env.web.chessmenAssignmentReport.lessonChapter(number, ticket, key, chapter, play)
           Status(status)(json).as(JSON)
 
   // chessmen: "Support chess.men" form (one-time amount) -> PayPal.me link with that amount in USD

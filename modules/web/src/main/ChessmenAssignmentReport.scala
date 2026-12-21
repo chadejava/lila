@@ -41,23 +41,34 @@ final class ChessmenAssignmentReport(ws: StandaloneWSClient, direct: Option[(Str
               )
               send(number, fields, game.id.value, retries)
 
-  private def send(number: String, fields: JsObject, gameId: String, left: List[FiniteDuration]): Unit =
-    ChessmenHandover.make(number, Some("assignment-result"), fields) match
+  /* CM-P037 A3: a chapter of a coach's lesson assignment was solved (tbase said so in its answer to lila). */
+  def lessonChapter(number: String, ticket: String, lessonKey: String, chapter: String, playChapters: List[String]): Unit =
+    if ChessmenHandover.canSend && playChapters.nonEmpty then
+      val fields = Json.obj("t" -> ticket, "k" -> lessonKey, "c" -> chapter, "p" -> playChapters.mkString(","))
+      send(number, fields, s"lesson $lessonKey $chapter", retries, "lesson-result", "/api/coach/lesson-result")
+
+  private def send(
+      number: String,
+      fields: JsObject,
+      gameId: String,
+      left: List[FiniteDuration],
+      act: String = "assignment-result",
+      path: String = "/api/coach/assignment-result"
+  ): Unit =
+    ChessmenHandover.make(number, Some(act), fields) match
       case None => logger.warn(s"Assignment result of $gameId not sent: no hand-over key")
       case Some(pass) =>
-        post(pass)
+        post(pass, path)
           .map(_ => logger.info(s"Assignment result of $gameId sent"))
           .recover { case e: Exception =>
             left match
               case next :: rest =>
                 logger.info(s"Assignment result of $gameId not sent (${e.getMessage}), again in $next")
-                scheduler.scheduleOnce(next)(send(number, fields, gameId, rest))
+                scheduler.scheduleOnce(next)(send(number, fields, gameId, rest, act, path))
               case Nil => logger.warn(s"Assignment result of $gameId not sent (${e.getMessage}), given up")
           }
 
-  private val path = "/api/coach/assignment-result"
-
-  private def post(pass: String): Funit =
+  private def post(pass: String, path: String): Funit =
     val body = Map("pass" -> Seq(pass))
     val viaDirect = direct.map((url, host) => ws.url(s"${url.stripSuffix("/")}$path").withVirtualHost(host))
     val viaSite = Chessmen.siteUrl.map(u => ws.url(s"${u.stripSuffix("/")}$path"))
