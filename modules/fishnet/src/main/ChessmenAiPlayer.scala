@@ -149,8 +149,12 @@ final class ChessmenAiPlayer(
       first <- choose(game, level, speed, searched, cctx, ctx, std, fromStart)
       // chessmen: CM-P022b, the book's move was not among Stockfish's lines: search it alone and ask again
       checked <- checkBook(game, level, speed, searched, cctx, ctx, std, fromStart, position, asked, first)
-    yield (sign, checked._1, checked._2, nowMillis - ciStart, ctx, previous, asked, checked._3))
-      .flatMap: (sign, found, answer, ciMs, ctx, previous, asked, bookCheck) =>
+      // chessmen: CM-P039, tbase asked for chance searches: run them and ask again (at most chance.max-rounds rounds)
+      chanced <-
+        if checked._3.isDefined then fuccess((checked._2, none[JsObject]))
+        else chanceRounds(game, level, speed, checked._1, cctx, ctx, std, fromStart, position, asked, checked._2)
+    yield (sign, checked._1, chanced._1, nowMillis - ciStart, ctx, previous, asked, checked._3, chanced._2))
+      .flatMap: (sign, found, answer, ciMs, ctx, previous, asked, bookCheck, chanceSearch) =>
         val waitMs = (answer.thinkingMs - (nowMillis - turnStart)).atLeast(0).atMost(120000)
         ctx.previous = Previous(
           answer.category,
@@ -158,8 +162,11 @@ final class ChessmenAiPlayer(
           (answer.countedLoss.toList ++ previous.fold(List.empty[Int])(_.losses)).take(6),
           (answer.move :: previous.fold(List.empty[String])(_.moves)).take(3),
           // CM-P021: the AI's deliberate mistakes in this game (a profile's maxMistakesPerGame)
-          previous.fold(0)(_.mistakes) + (if (answer.diag \ "reason").asOpt[String].contains("mistake") then 1 else 0)
+          // CM-P039: a planted chance counts as one of them
+          previous.fold(0)(_.mistakes) +
+            (if (answer.diag \ "reason").asOpt[String].exists(r => r == "mistake" || r == "chance") then 1 else 0)
         ).some
+        chanceUpdate(game, ctx, answer)
         val eval = ChessmenAiPlayer.evalOf(found, game.ply.value)
         eval.foreach(ctx.addEval(_, chessmenAi.personaSettings.maxEvalHistory))
         // chessmen: CM-P031b, a character resigns by its profile's rule (lost for movesInRow own moves, opponent's clock)
@@ -185,7 +192,7 @@ final class ChessmenAiPlayer(
                 s"thinkMs=${answer.thinkingMs} queueMs=${found.queueMs} searchMs=${found.searchMs} ciMs=$ciMs " +
                 s"waitMs=$waitMs elapsedMs=${nowMillis - turnStart} retries=${attempt - 1}" + answer.defenseLog
             if diagnostics then log.info(line) else log.debug(line)
-            logDecision(game, level, found, answer, asked.movetimeMs, clockBefore, ciMs, waitMs, nowMillis - turnStart, attempt, ctx, previous, eval, asked.nodes, bookCheck, resign)
+            logDecision(game, level, found, answer, asked.movetimeMs, clockBefore, ciMs, waitMs, nowMillis - turnStart, attempt, ctx, previous, eval, asked.nodes, bookCheck, resign, chanceSearch)
       .recoverWith { case e: Exception =>
         val badInput = e.isInstanceOf[ChessmenEnginePool.BadInput]
         if !badInput then failedUntil = nowMillis + 60 * 1000
@@ -269,6 +276,67 @@ final class ChessmenAiPlayer(
             (found, first, Json.obj("move" -> m, "result" -> "failed", "error" -> e.getMessage.take(80)).some)
           }
 
+  /* chessmen: CM-P039. tbase's chance step asked for searches (diagnostics.chance.status "search"): positions after the
+   * AI's candidate moves (2 lines), a shallow search, the solution's later moves, or for master one wider search. lila
+   * runs them (the move's normal budget, or tbase's node limit) and asks again with every result so far, at most
+   * chance.max-rounds times. Any failure: the answer before it stands (the normal move). */
+  private def chanceRounds(
+      game: Game,
+      level: Int,
+      speed: String,
+      found: ChessmenEnginePool.Result,
+      cctx: ChessmenAiPlayer.Context,
+      gctx: ChessmenCiContext.Game,
+      std: Seq[String],
+      fromStart: Boolean,
+      position: String,
+      asked: ChessmenAiPlayer.Search,
+      first: Answer
+  ): Fu[(Answer, Option[JsObject])] =
+    val t0 = nowMillis
+    def stats(rounds: Int, searches: Int, engineMs: Int, queueMs: Int, error: Option[String]) =
+      Option.when(rounds > 0 || error.isDefined)(
+        Json.obj("rounds" -> rounds, "searches" -> searches, "engineMs" -> engineMs, "queueMs" -> queueMs,
+          "wallMs" -> (nowMillis - t0)) ++ error.fold(Json.obj())(e => Json.obj("error" -> e.take(80)))
+      )
+    def go(answer: Answer, round: Int, results: List[JsObject], searches: Int, engineMs: Int, queueMs: Int): Fu[(Answer, Option[JsObject])] =
+      val asks = ChessmenAiPlayer.chanceSearches(answer.diag)
+      if asks.isEmpty || round >= chessmenAi.chance.maxRounds then fuccess(answer -> stats(round, searches, engineMs, queueMs, none))
+      else
+        Future
+          .traverse(asks): a =>
+            pool
+              .search(ChessmenAiPlayer.extendPosition(position, a.moves), a.multiPv, asked.movetimeMs, a.nodes.orElse(asked.nodes))
+              .map(a -> _)
+          .flatMap: done =>
+            val more = results ++ done.map((a, r) => ChessmenAiPlayer.chanceResult(a.id, r))
+            choose(game, level, speed, found, cctx, gctx, std, fromStart, chanceResults = more).flatMap: next =>
+              go(next, round + 1, more, searches + done.size, engineMs + done.map(_._2.searchMs).sum, queueMs + done.map(_._2.queueMs).sum)
+          .recover { case e: Exception => answer -> stats(round, searches, engineMs, queueMs, e.getMessage.some) }
+    go(first, 0, Nil, 0, 0, 0)
+
+  /* chessmen: CM-P039, what tbase said about chances: count a planted one (persona: the AI's rating is then not updated),
+   * keep it open, follow the player along its solution, close it when judged */
+  private def chanceUpdate(game: Game, gctx: ChessmenCiContext.Game, answer: Answer): Unit =
+    (answer.diag \ "chance").asOpt[JsObject].foreach: c =>
+      val st = gctx.chance
+      (c \ "status").asOpt[String] match
+        case Some("planted") =>
+          val solution = (c \ "planted" \ "solution").asOpt[List[String]] | Nil
+          gctx.chance = st.copy(
+            planted = st.planted + 1,
+            lastPly = game.ply.value,
+            open = Option.when(solution.nonEmpty)(ChessmenCiContext.ChanceOpen(game.ply.value, answer.move, solution, 0))
+          )
+          personas.addChance(game.id.value)
+          log.info:
+            s"cmai t=${java.time.Instant.now} ev=chance game=${game.id} ply=${game.ply.value} move=${answer.move} " +
+              s"solution=${solution.mkString(",")} band=${(c \ "band").asOpt[Int] | -1}"
+        case Some("defend") =>
+          gctx.chance = st.copy(open = st.open.map(_.copy(index = (c \ "index").asOpt[Int] | 0)))
+        case Some("solved" | "found" | "missed" | "partial") => gctx.chance = st.copy(open = None)
+        case _ => ()
+
   private def choose(
       game: Game,
       level: Int,
@@ -278,7 +346,8 @@ final class ChessmenAiPlayer(
       gctx: ChessmenCiContext.Game,
       stdMoves: Seq[String],
       fromStart: Boolean,
-      bookChecked: Option[String] = None // CM-P022b: the book move searched alone and added to the candidates
+      bookChecked: Option[String] = None, // CM-P022b: the book move searched alone and added to the candidates
+      chanceResults: List[JsObject] = Nil // chessmen: CM-P039, the chance searches lila ran for this move
   ): Fu[Answer] =
     val settings = chessmenAi.personaSettings
     val decision = ChessmenCiContext.sendDecision(settings, chessmenAi.capabilities, gctx)
@@ -337,7 +406,8 @@ final class ChessmenAiPlayer(
                   "recentLosses" -> ctx.previous.fold(List.empty[Int])(_.losses),
                   // chessmen: CM-P018, a relief game, and the AI's own last moves (tbase uses them only with
                   // conversion.enabled on)
-                  "relief" -> gctx.persona.relief.isDefined,
+                  // CM-P039: not a strong player's relief with chances (that game keeps its level)
+                  "relief" -> gctx.persona.relief.exists(!_.chance),
                   "recentMoves" -> ctx.previous.fold(List.empty[String])(_.moves)
                 ) ++ gctx.persona.book.fold(Json.obj())(b =>
                   // chessmen: CM-P022, the opening-book persona; tbase uses it only with personaBooks.enabled.
@@ -349,6 +419,9 @@ final class ChessmenAiPlayer(
                         // chessmen: CM-P037 A4, a coach's thematic opening: its line and the game so far, only while
                         // the game can still be inside it; tbase decides whether the AI plays the line's move
                         Json.obj("steer" -> gctx.persona.steer, "gameMoves" -> stdMoves)
+                      else Json.obj()) ++ (if ChessmenAiPlayer.chanceEligible(gctx.persona, fromStart, game.variant.standard) then
+                        // chessmen: CM-P039, the chance state; tbase decides per level whether and when to plant
+                        Json.obj("chance" -> ChessmenAiPlayer.chanceBlock(gctx, stdMoves.lastOption, chanceResults))
                       else Json.obj()) ++ (if gctx.persona.difficulty == chessmenAi.Master.key then
                         // chessmen: CM-P021, the master level's cap on deliberate mistakes per game
                         Json.obj("mistakes" -> ctx.previous.fold(0)(_.mistakes))
@@ -546,7 +619,8 @@ final class ChessmenAiPlayer(
       eval: Option[Eval],
       nodes: Option[Int], // CM-P021: the node limit of the search (master level)
       bookCheck: Option[JsObject] = None, // CM-P022b: the book move searched alone, its score and whether it played
-      resign: Option[ChessmenAiPlayer.ResignCheck] = None // CM-P031b: the resign rule's check (characters with a rule)
+      resign: Option[ChessmenAiPlayer.ResignCheck] = None, // CM-P031b: the resign rule's check (characters with a rule)
+      chanceSearch: Option[JsObject] = None // CM-P039: the chance searches of this move (rounds, searches, engine time)
   ): Unit =
     if ciLog.enabled then
       try
@@ -667,6 +741,9 @@ final class ChessmenAiPlayer(
               "character" -> ctx.persona.character,
               // chessmen: CM-P037 A4, a coach's thematic opening (status hit/check/rejected/left/end, ply, move)
               "steer" -> (d \ "steer").asOpt[JsObject].map(ChessmenCiLog.bson),
+              // chessmen: CM-P039, the planted-chance step (status, probes, planted puzzle, judged) and its searches
+              "chance" -> (d \ "chance").asOpt[JsObject].map(ChessmenCiLog.bson),
+              "chanceSearch" -> chanceSearch.map(ChessmenCiLog.bson),
               // chessmen: CM-P031b, the resign check (rule, own moves in a row lost, opponent's clock, decision)
               "resign" -> resign.map(r => ChessmenCiLog.bson(r.json(game.ply.value))),
               "serverMs" -> (d \ "serverMs").asOpt[Double]
@@ -816,6 +893,52 @@ object ChessmenAiPlayer:
 
   // chessmen: CM-P022b, the book move tbase asks lila to search alone (one UCI move, else none)
   private val UciMove = "^[a-h][1-8][a-h][1-8][qrbn]?$".r
+  /* chessmen: CM-P039, a search tbase asked for (moves from the current position, lines, node limit) */
+  case class ChanceAsk(id: String, moves: List[String], multiPv: Int, nodes: Option[Int])
+
+  def chanceSearches(diag: JsObject): List[ChanceAsk] =
+    if !(diag \ "chance" \ "status").asOpt[String].contains("search") then Nil
+    else
+      ((diag \ "chance" \ "searches").asOpt[List[JsObject]] | Nil)
+        .flatMap: o =>
+          for
+            id <- (o \ "id").asOpt[String]
+            moves = (o \ "moves").asOpt[List[String]] | Nil
+            if moves.forall(chess.format.Uci.Move(_).isDefined) && moves.sizeIs <= 12
+          yield ChanceAsk(id, moves, ((o \ "multiPv").asOpt[Int] | 2).atLeast(1).atMost(10), (o \ "nodes").asOpt[Int].map(_.atLeast(100)))
+        .take(10)
+
+  def extendPosition(position: String, moves: List[String]): String =
+    if moves.isEmpty then position
+    else if position.contains(" moves ") then position + moves.mkString(" ", " ", "")
+    else position + moves.mkString(" moves ", " ", "")
+
+  def chanceResult(id: String, r: ChessmenEnginePool.Result): JsObject =
+    Json.obj(
+      "id" -> id,
+      "lines" -> r.lines.distinctBy(_.uci).map: l =>
+        Json.obj(
+          "move" -> l.uci,
+          "score" -> l.mate.fold(Json.obj("type" -> "cp", "value" -> l.cp.getOrElse(0)))(m => Json.obj("type" -> "mate", "value" -> m)),
+          "pv" -> (if l.pv.nonEmpty then l.pv else List(l.uci))
+        )
+    )
+
+  /* a member's or guest's standard game from the start: not a character, an assignment, a thematic opening or queen odds */
+  def chanceEligible(p: chessmenAi.Persona, fromStart: Boolean, standard: Boolean): Boolean =
+    chessmenAi.chance.enabled && fromStart && standard && p.startFen.isEmpty && p.character.isEmpty && p.assignment.isEmpty &&
+      p.steer.isEmpty && p.strategy == chessmenAi.Persona.baselineStrategy
+
+  def chanceBlock(g: ChessmenCiContext.Game, reply: Option[String], results: List[JsObject]): JsObject =
+    val st = g.chance
+    val reliefChance = g.persona.relief.exists(_.chance)
+    Json.obj("search" -> true, "relief" -> reliefChance, "planted" -> st.planted, "lastPly" -> st.lastPly) ++
+      g.persona.opponentRating.filter(_ => reliefChance).fold(Json.obj())(r => Json.obj("rating" -> r)) ++
+      st.open.fold(Json.obj())(o =>
+        Json.obj("open" -> Json.obj("ply" -> o.ply, "move" -> o.move, "solution" -> o.solution, "index" -> o.index,
+          "reply" -> reply))
+      ) ++ (if results.isEmpty then Json.obj() else Json.obj("results" -> results))
+
   def bookCheckMove(diag: JsObject): Option[String] =
     (diag \ "book" \ "check").asOpt[String].filter(UciMove.matches)
   /* CM-P022c: the bookCheck record says what happened to the checked move: played; rejected (beyond the 50 cp rule)

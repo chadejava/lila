@@ -208,6 +208,19 @@ class ChessmenInternalRatingTest extends munit.FunSuite:
     assertEquals(cai.reliefOutcome(mine(game(status = Status.Started, winner = none)), bobby, reliefOn), None)
     assertEquals(cai.reliefOutcome(game(), UserId("luis"), reliefOn), None) // not their game
 
+  test("CM-P039: a strong player's relief keeps the level and gets chances; a planted chance: the AI does not count"):
+    val on = cai.Chance(enabled = true)
+    val strong = cai.withRelief(persona(event = "member-".some), 2.some, none, reliefOn, 2100.some, on)
+    assertEquals(strong.relief, Some(cai.ReliefInfo(2, "member-casual", "member-casual", chance = true)))
+    assertEquals(strong.difficulty, "member-casual")
+    val below = cai.withRelief(persona(event = "member-".some), 2.some, none, reliefOn, 1999.some, on)
+    assertEquals(below.relief, Some(cai.ReliefInfo(2, "member-casual", "member-easy")))
+    val switchOff = cai.withRelief(persona(event = "member-".some), 2.some, none, reliefOn, 2100.some, cai.Chance())
+    assertEquals(switchOff.relief.map(_.chance), Some(false))
+    val withChance = persona().copy(chances = 1)
+    assertEquals(decide(game(), vsAi, withChance.some, false, 4, 0).map(_.black), Right(Side.Ai("casual", false)))
+    assertEquals(decide(game(), vsAi, withChance.some, false, 4, 0).map(_.white), Right(Side.Member(member.id)))
+
   test("relief: 1 ladder step down (at least L1), member-beginner without the ladder"):
     val onL5 = cai.withRelief(persona().copy(ladder = 5.some), 2.some, 5.some, reliefOn)
     assertEquals(onL5.relief, Some(cai.ReliefInfo(2, "member-L5", "member-L4")))

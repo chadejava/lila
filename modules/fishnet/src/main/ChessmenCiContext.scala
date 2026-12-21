@@ -38,6 +38,10 @@ object ChessmenCiContext:
     case Partial extends Recovery("partial") // rebuilt, some earlier AI moves had no record
     case Unavailable extends Recovery("unavailable") // earlier AI moves, none recorded (log off, or expired)
 
+  /* chessmen: CM-P039 */
+  case class ChanceOpen(ply: Int, move: String, solution: List[String], index: Int)
+  case class ChanceState(planted: Int, lastPly: Int, open: Option[ChanceOpen])
+
   final class Game(
       val persona: Persona,
       val personaRecorded: Boolean, // false: no record (a game from before phase 2): the baseline, derived
@@ -46,6 +50,9 @@ object ChessmenCiContext:
   ):
     @volatile var previous: Option[Previous] = None
     @volatile var evals: Vector[Eval] = Vector.empty
+    // chessmen: CM-P039, the game's planted chances: how many (from the persona after a restart), the last one's ply and
+    // the one still open (the player is on its solution); tbase decides, lila keeps the state and sends it back
+    @volatile var chance: ChanceState = ChanceState(persona.chances, -1, None)
     // set when tbase refused a ci block for this game: later moves go without it (logged once)
     @volatile var ciRefused: Option[String] = None
     // fallback reasons already written to the log for this game (each is logged once, recorded on every move)
@@ -113,7 +120,10 @@ object ChessmenCiContext:
         moves = byPly.reverse
           .flatMap((_, d) => d.getAsOpt[BSONDocument]("move").flatMap(_.string("uci")))
           .take(3),
-        mistakes = byPly.count((_, d) => d.getAsOpt[BSONDocument]("decision").flatMap(_.string("reason")).contains("mistake"))
+        // chessmen: CM-P039, a planted chance counts as one of the deliberate mistakes
+        mistakes = byPly.count((_, d) =>
+          d.getAsOpt[BSONDocument]("decision").flatMap(_.string("reason")).exists(r => r == "mistake" || r == "chance")
+        )
       )
     Recovered(recovery, missing, previous, keepFirstAndLast(evals, maxEvals))
 

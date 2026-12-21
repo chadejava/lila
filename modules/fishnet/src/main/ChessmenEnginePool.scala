@@ -213,7 +213,8 @@ final class ChessmenEnginePool(
 object ChessmenEnginePool:
 
   // reply: the opponent's answer Stockfish expects (the line's second move), for the AI's thinking rhythm
-  case class Line(uci: String, cp: Option[Int], mate: Option[Int], reply: Option[String] = None)
+  // chessmen: CM-P039, pv: the line's first moves (at most 8), for tbase's chance searches
+  case class Line(uci: String, cp: Option[Int], mate: Option[Int], reply: Option[String] = None, pv: List[String] = Nil)
   case class Lines(lines: List[Line], depth: Int)
   case class Result(lines: List[Line], depth: Int, searchMs: Int, queueMs: Int)
   case class Job(
@@ -241,6 +242,13 @@ object ChessmenEnginePool:
   private val Mate = """ score mate (-?\d+)""".r.unanchored
   private val Pv = """ pv ([a-h][1-8][a-h][1-8][qrbn]?)(?: ([a-h][1-8][a-h][1-8][qrbn]?))?""".r.unanchored
 
+  private val UciMove = """[a-h][1-8][a-h][1-8][qrbn]?""".r
+  /* chessmen: CM-P039, the line's moves after " pv " (at most 8) */
+  def pvOf(l: String): List[String] =
+    val i = l.indexOf(" pv ")
+    if i < 0 then Nil
+    else l.substring(i + 4).split(' ').iterator.takeWhile(m => UciMove.matches(m)).take(8).toList
+
   // "info depth 12 seldepth 20 multipv 1 score cp 22 ... pv e2e4 c7c5 ..."; bound scores are skipped
   def parseInfo(l: String): Option[(Int, Int, Line)] =
     if l.contains(" lowerbound") || l.contains(" upperbound") then None
@@ -250,7 +258,7 @@ object ChessmenEnginePool:
         pv <- l match { case MultiPv(d) => d.toIntOption; case _ => None }
         (uci, reply) <- l match { case Pv(m, r) => Some(m -> Option(r)); case _ => None }
         line <- l match
-          case Mate(m) => m.toIntOption.map(x => Line(uci, None, Some(x), reply))
-          case Cp(c) => c.toIntOption.map(x => Line(uci, Some(x), None, reply))
+          case Mate(m) => m.toIntOption.map(x => Line(uci, None, Some(x), reply, pvOf(l)))
+          case Cp(c) => c.toIntOption.map(x => Line(uci, Some(x), None, reply, pvOf(l)))
           case _ => None
       yield (pv, depth, line)

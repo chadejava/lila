@@ -272,6 +272,15 @@ final class Env(
         minPlies = (reliefConf.getOptional[Int]("min-plies") | 4).atLeast(0)
       )
     if cai.relief.enabled then lila.log("chessmenAi").info(s"AI relief on: ${cai.relief}")
+    // chessmen: CM-P039, planted chances (chessmen.ai-fallback.chance { enabled, relief-from, max-rounds })
+    val chanceConf = aiConf.getOptional[Configuration]("chance") | Configuration.empty
+    cai.setChance:
+      cai.Chance(
+        enabled = cai.personaSettings.enabled && (chanceConf.getOptional[Boolean]("enabled") | false),
+        reliefFrom = (chanceConf.getOptional[Int]("relief-from") | 2000).atLeast(0),
+        maxRounds = (chanceConf.getOptional[Int]("max-rounds") | 3).atLeast(1).atMost(4)
+      )
+    if cai.chance.enabled then lila.log("chessmenAi").info(s"AI chances on: ${cai.chance}")
     // CM-P021: the master level (chessmen.ai-fallback.master { enabled, from, testers, multipv, nodes {..}, search-ms {..},
     // clock-divisor, min-search-ms }); off unless configured, needs persona records
     val masterConf = aiConf.getOptional[Configuration]("master") | Configuration.empty

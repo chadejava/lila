@@ -25,6 +25,7 @@ final class ChessmenCiContextTest extends munit.FunSuite:
       creates += 1
       Future.successful(m.putIfAbsent(p.gameId, p).getOrElse(p))
     def get(id: String) = Future.successful(m.get(id))
+    def addChance(id: String) = Future.successful(m.updateWith(id)(_.map(p => p.copy(chances = p.chances + 1)))).map(_ => ())(using scala.concurrent.ExecutionContext.parasitic)
 
   private val caps = Capabilities(
     configVersion = "cfg-649150d8c1a2",
@@ -401,3 +402,31 @@ final class ChessmenCiContextTest extends munit.FunSuite:
       BSONDocument("ply" -> ply, "move" -> BSONDocument("uci" -> "e2e4"), "decision" -> BSONDocument("reason" -> reason))
     val r = ChessmenCiContext.recover(List(doc(0, "book"), doc(2, "mistake"), doc(4, "weighted"), doc(6, "mistake")), 0, 8, 80)
     assertEquals(r.previous.map(_.mistakes), Some(2))
+
+  test("CM-P039: chance searches, positions, results and the engine line's pv"):
+    val diag = Json.obj(
+      "chance" -> Json.obj(
+        "status" -> "search",
+        "searches" -> Json.arr(
+          Json.obj("id" -> "p:d2d4", "moves" -> Json.arr("d2d4"), "multiPv" -> 2),
+          Json.obj("id" -> "s:d2d4", "moves" -> Json.arr("d2d4"), "multiPv" -> 1, "nodes" -> 2000),
+          Json.obj("id" -> "bad", "moves" -> Json.arr("zz99"))
+        )
+      )
+    )
+    assertEquals(
+      ChessmenAiPlayer.chanceSearches(diag),
+      List(
+        ChessmenAiPlayer.ChanceAsk("p:d2d4", List("d2d4"), 2, None),
+        ChessmenAiPlayer.ChanceAsk("s:d2d4", List("d2d4"), 1, Some(2000))
+      )
+    )
+    assertEquals(ChessmenAiPlayer.chanceSearches(Json.obj("chance" -> Json.obj("status" -> "planted"))), Nil)
+    assertEquals(ChessmenAiPlayer.extendPosition("startpos", List("e2e4")), "startpos moves e2e4")
+    assertEquals(ChessmenAiPlayer.extendPosition("startpos moves e2e4", List("e7e5", "g1f3")), "startpos moves e2e4 e7e5 g1f3")
+    assertEquals(
+      ChessmenEnginePool.pvOf("info depth 12 multipv 1 score cp 22 nodes 1 pv e2e4 c7c5 g1f3 d7d6 bmc 0.1"),
+      List("e2e4", "c7c5", "g1f3", "d7d6")
+    )
+    val r = ChessmenEnginePool.Result(List(ChessmenEnginePool.Line("c6d4", Some(250), None, None, List("c6d4", "f3d4"))), 12, 90, 0)
+    assertEquals((ChessmenAiPlayer.chanceResult("p:d2d4", r) \ "lines" \ 0 \ "pv").as[List[String]], List("c6d4", "f3d4"))

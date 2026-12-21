@@ -58,6 +58,16 @@ final class ChessmenCiPersona(coll: Coll)(using Executor) extends lila.core.ches
 
   def forget(gameId: String): Unit = cache.remove(gameId)
 
+  /* chessmen: CM-P039, one more planted chance: the only field changed after creation ($inc), the cache follows */
+  def addChance(gameId: String): Funit =
+    cache.computeIfPresent(gameId, (_, v) => (v._1.copy(chances = v._1.chances + 1), v._2))
+    coll.update
+      .one(bid(gameId), bdoc("$inc" -> bdoc("chances" -> 1)))
+      .void
+      .recover { case e: Exception =>
+        log.warn(s"cmai ev=chance-count-unsaved game=$gameId error=${e.getClass.getSimpleName}")
+      }
+
 object ChessmenCiPersona:
 
   def write(p: Persona): Bdoc =
@@ -90,7 +100,10 @@ object ChessmenCiPersona:
       ),
       "difficulty" -> p.difficulty,
       // CM-P011: a relief game: the member's losses since the last win, the normal and the played difficulty
-      "relief" -> p.relief.map(r => bdoc("losses" -> r.losses, "normal" -> r.normal, "played" -> r.played)),
+      "relief" -> p.relief.map(r =>
+        bdoc("losses" -> r.losses, "normal" -> r.normal, "played" -> r.played) ++
+          (if r.chance then bdoc("chance" -> true) else bdoc()) // CM-P039: a strong player's relief with chances
+      ),
       "master" -> Option.when(p.master)(true), // CM-P021: only on master games
       "book" -> p.book, // chessmen: CM-P022, the opening-book persona A-F
       "character" -> p.character, // chessmen: CM-P028
@@ -142,10 +155,11 @@ object ChessmenCiPersona:
             n <- r.int("losses")
             normal <- r.string("normal")
             played <- r.string("played")
-          yield cai.ReliefInfo(n, normal, played),
+          yield cai.ReliefInfo(n, normal, played, r.getAsOpt[Boolean]("chance") | false),
       master = d.getAsOpt[Boolean]("master") | false, // CM-P021
       book = d.getAsOpt[String]("book"), // chessmen: CM-P022
       character = d.getAsOpt[String]("character").filter(cai.Character.ids.contains), // chessmen: CM-P028
       assignment = d.getAsOpt[String]("assignment"), // chessmen: CM-P037
-      steer = d.getAsOpt[List[String]]("steer") | Nil // chessmen: CM-P037 A4
+      steer = d.getAsOpt[List[String]]("steer") | Nil, // chessmen: CM-P037 A4
+      chances = d.int("chances") | 0 // chessmen: CM-P039, written by addChance
     )

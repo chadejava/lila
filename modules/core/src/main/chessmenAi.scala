@@ -153,7 +153,10 @@ object chessmenAi:
       assignment: Option[String] = None,
       // chessmen: CM-P037 A4, a coach's thematic opening: its line (UCI from the start, at most 40 plies); tbase plays
       // it on the AI's turns while the game follows it (CM-P037_A4_REPORT.md); Nil = none
-      steer: List[String] = Nil
+      steer: List[String] = Nil,
+      // chessmen: CM-P039, chances tbase planted in this game (counted by lila as they happen; the AI's rating is then
+      // not updated)
+      chances: Int = 0
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
@@ -180,6 +183,7 @@ object chessmenAi:
   trait PersonaStore:
     def create(p: Persona): Fu[Persona] // the record that is kept (the first one, when it already existed)
     def get(gameId: String): Fu[Option[Persona]]
+    def addChance(gameId: String): Funit // chessmen: CM-P039, one more planted chance in this game
 
   /* what tbase's ci.ashx?action=config says it can play (TASK #024 phase 1/2), fetched by lila.fishnet.ChessmenAiPlayer */
   case class Capabilities(
@@ -316,10 +320,23 @@ object chessmenAi:
    * Honest: clock, result and ratings untouched; the AI's rating is not updated in relief games (CM-P004).
    * Config chessmen.ai-fallback.relief; off unless configured; needs persona records. Guests never. */
   case class Relief(enabled: Boolean = false, losses: Int = 2, windowHours: Int = 24, steps: Int = 1, minPlies: Int = 4)
-  case class ReliefInfo(losses: Int, normal: String, played: String) // losses since the last win
+  // losses since the last win; chessmen: CM-P039, chance = a strong player's relief: the level is kept (played = normal)
+  // and tbase guarantees planted chances instead
+  case class ReliefInfo(losses: Int, normal: String, played: String, chance: Boolean = false)
   @volatile private var reliefV = Relief()
   def relief: Relief = reliefV
   def setRelief(r: Relief): Unit = reliefV = r
+
+  /* chessmen: CM-P039 (lila-fork/docs/reports/CM-P039_PLANTED_CHANCE_DESIGN.md): planted chances. lila sends tbase the
+   * chance block (selection.chance) in a member's standard game and runs the searches tbase asks for; tbase decides per
+   * level whether and when a chance is planted (its chance.enabled and the profile's chance block). A relief game of a
+   * member whose hidden rating for the speed is at least `reliefFrom` keeps the level and gets chances instead of a
+   * weaker AI (ReliefInfo.chance). At most `maxRounds` search rounds per AI move. Off unless configured.
+   * Config chessmen.ai-fallback.chance { enabled, relief-from, max-rounds }. */
+  case class Chance(enabled: Boolean = false, reliefFrom: Int = 2000, maxRounds: Int = 3)
+  @volatile private var chanceV = Chance()
+  def chance: Chance = chanceV
+  def setChance(c: Chance): Unit = chanceV = c
 
   /* a counted game's result for the member: 1 win, 0 draw, -1 loss; None = not counted */
   def reliefOutcome(g: lila.core.game.Game, user: lila.core.userId.UserId, r: Relief = reliefV): Option[Int] =
@@ -473,7 +490,8 @@ object chessmenAi:
           steer = steer.filter(_ => origin == "assignment" && startFen.isEmpty).take(40) // CM-P037 A4
           ),
           reliefLosses,
-          picked.map(_._1)
+          picked.map(_._1),
+          rating = opponentRating
         )
 
   /* CM-P011b: without the ladder, relief plays one band lower: expert -> advanced -> intermediate -> casual ->
@@ -484,7 +502,14 @@ object chessmenAi:
     case p => "member-" + profiles(p - 2)
 
   /* CM-P011: a member's new game or substitution in standard play, while relief is on for them */
-  def withRelief(p: Persona, losses: Option[Int], normalLevel: Option[Int], r: Relief = reliefV): Persona =
+  def withRelief(
+      p: Persona,
+      losses: Option[Int],
+      normalLevel: Option[Int],
+      r: Relief = reliefV,
+      rating: Option[Int] = None, // CM-P039: the member's hidden rating for the speed
+      c: Chance = chanceV
+  ): Persona =
     val eligible = r.enabled && p.character.isEmpty && (p.origin == "new-game" || p.origin == "substitution") &&
       p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.opponentBand.isDefined
     losses.filter(_ => eligible).fold(p): n =>
@@ -492,7 +517,10 @@ object chessmenAi:
       val played =
         if p.master then (if ladderV.enabled && ladderV.targets.nonEmpty then Ladder.key(ladderV.targets.size) else "member-expert")
         else normalLevel.fold(reliefBand(p.level))(l => Ladder.key(math.max(1, l - r.steps)))
-      p.copy(relief = ReliefInfo(n, p.normalDifficulty, played).some)
+      // CM-P039: a strong player keeps the level; tbase plants chances instead
+      if c.enabled && rating.exists(_ >= c.reliefFrom) then
+        p.copy(relief = ReliefInfo(n, p.normalDifficulty, p.normalDifficulty, chance = true).some)
+      else p.copy(relief = ReliefInfo(n, p.normalDifficulty, played).some)
 
   /* A rematch keeps the previous AI: same strength and thinking personality (aiLevel, copied by the rematch as
    * before), same playing personality, strategy, algorithm and settings version, same opponent band. Its game memory

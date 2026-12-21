@@ -338,7 +338,8 @@ object ChessmenInternalRating:
                 case Some(pe) if pe.startFen.isDefined => Left("from-position")
                 case pe =>
                   val key = pe.fold(cai.profileOf(level))(_.difficulty)
-                  Right(Side.Ai(key, counts = aiCounts && !pe.exists(p => p.origin == "relief" || p.relief.isDefined)))
+                  // chessmen: CM-P039, nor in a game with a planted chance (it still counts for the member)
+                  Right(Side.Ai(key, counts = aiCounts && !pe.exists(p => p.origin == "relief" || p.relief.isDefined || p.chances > 0)))
           case None =>
             users(c) match
               case None => Left("guest")
