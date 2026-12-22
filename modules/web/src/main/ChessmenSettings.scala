@@ -41,6 +41,7 @@ final class ChessmenSettings(
   @volatile private var current: Map[String, Set[String]] = Map.empty
   @volatile private var lastAnswer: Option[Instant] = None
   @volatile private var staleWarned = false
+  private val startedAt = nowInstant
 
   private val key: Option[(String, PrivateKey)] =
     for
@@ -82,7 +83,8 @@ final class ChessmenSettings(
       }
 
   private def warnIfStale(): Unit =
-    val old = lastAnswer.forall(_.isBefore(nowInstant.minusMinutes(15)))
+    // 15 minutes without an answer, counted from the last answer or from the start
+    val old = lastAnswer.getOrElse(startedAt).isBefore(nowInstant.minusMinutes(15))
     if old && !staleWarned then
       staleWarned = true
       logger.warn(
