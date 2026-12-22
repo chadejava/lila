@@ -164,9 +164,6 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
       case Array(b, a) => (b, a)
       case Array(b) => (b, "")
       case _ => ("", "")
-    def siteLink(path: String) =
-      if ChessmenHandover.canSend then s"/auth/chessmen/to-site?next=${java.net.URLEncoder.encode(path, "UTF-8")}"
-      else Chessmen.siteUrl.fold(path)(_ + path)
     frag(
       tag("details")(cls := "cm-user")(
         tag("summary")(cls := "cm-user__toggle", title := yours, aria.label := yours)(
@@ -176,12 +173,8 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
         div(cls := "cm-user__menu")(
           p(cls := "cm-user__who")(signedBefore, strong(number), signedAfter),
           a(cls := "cm-user__item", href := "/my-games")(t("account.myGames")),
-          Chessmen.siteUrl.isDefined.option(
-            frag(
-              a(cls := "cm-user__item", href := siteLink("/my-coach"))(t("account.myCoach")),
-              a(cls := "cm-user__item", href := siteLink("/coach"))(t("account.coaching"))
-            )
-          ),
+          // chessmen: M-123, no "My coach" / "Coaching" here: the playground does not know who has a coach or is one,
+          // so it showed them to everyone (404 on the site). The chess.men site's own menu shows them, checked.
           postForm(action := routes.Auth.logout):
             button(cls := "cm-user__item", tpe := "submit")(trans.site.logOut())
         )
