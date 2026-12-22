@@ -154,9 +154,6 @@ final class Env(
     ChessmenBoardDots.autoFrom(appConfig)
   )
 
-  // chessmen: CM-P036 M2, read-only, for the server API's progress history
-  def chessmenRatingAfter(games: List[(GameId, chess.Color)]) = chessmenInternalRating.memberAfter(games)
-
   private lazy val finisher = wire[Finisher]
 
   private lazy val rematcher: Rematcher = wire[Rematcher]

@@ -358,8 +358,9 @@ final class ChessmenApi(env: Env) extends LilaController(env):
 
   /* ---- Player progress (CM-P036 M2, docs/reports/CM-P036_M2_REPORT.md) ----
    * GET /api/chessmen/player/:number/progress?games=20
-   * Generic and read-only: one player's hidden rating per speed with its recent history, and the player's last
-   * finished games. Who may see it (a coach, after the student's consent) is decided in Chess Stream, never here.
+   * Generic and read-only: how many games one player played per speed, and the player's last finished games.
+   * M-104: no rating, deviation or rating history (internal ratings are only for chess.men admins). Who may see
+   * it (a coach, after the student's consent) is decided in Chess Stream, never here.
    * Signed requests only, like every action of this controller; never forwarded to a browser. Opponents are not
    * described (no alias, no number, not whether it was an AI Player). */
   /* CM-P037: a coach's assignment game for a member. Chess Stream has checked the assignment, the link and the
@@ -430,27 +431,17 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                             JsonOk(Json.obj("gameId" -> pov.gameId.value, "path" -> s"/${pov.fullId}"))
           case _ => bad("Invalid assignment game.")
 
-  private val progressScan = 300 // finished games read for the history
-  private val progressHistory = 30 // history points per speed
-
   def playerProgress(number: String) = Signed: _ =>
     val nbGames = getInt("games").fold(20)(_.atLeast(0).atMost(50))
     env.user.repo
       .byId(UserName(number).id)
       .flatMap:
-        case None => // never played on the playground: no rating changes and no games yet
+        case None => // never played on the playground: no games yet
           fuccess(
             JsonOk(
               Json.obj(
                 "number" -> number,
-                "perfs" -> JsObject(seedPerfs.map: pk =>
-                  pk.value -> Json.obj(
-                    "rating" -> lila.rating.Glicko.default.rating.toInt,
-                    "deviation" -> lila.rating.Glicko.default.deviation.toInt,
-                    "games" -> 0,
-                    "provisional" -> true,
-                    "history" -> JsArray()
-                  )),
+                "perfs" -> JsObject(seedPerfs.map(pk => pk.value -> Json.obj("games" -> 0))),
                 "games" -> JsArray()
               )
             )
@@ -458,16 +449,9 @@ final class ChessmenApi(env: Env) extends LilaController(env):
         case Some(u) =>
           for
             perfs <- env.user.perfsRepo.perfsOf(u)
-            games <- env.game.gameRepo.recentFinishedGamesFromSecondary(u, Max(progressScan))
+            games <- env.game.gameRepo.recentFinishedGamesFromSecondary(u, Max(nbGames.atLeast(1)))
             mine = games.flatMap(g => g.player(u.id).map(p => (g, p)))
-            internal <- env.round.chessmenRatingAfter(mine.map((g, p) => g.id -> p.color))
           yield
-            // newest first: the rating after each game that changed it (internal rating, else lila's rated diff)
-            val points = mine.flatMap: (g, p) =>
-              internal
-                .get(g.id)
-                .orElse(p.ratingAfter.map(_.value))
-                .map(r => (g.perfKey, Json.obj("at" -> g.createdAt.toString, "gameId" -> g.id.value, "rating" -> r)))
             def ending(g: lila.core.game.Game): String =
               import _root_.chess.Status as GS
               g.status match
@@ -483,15 +467,9 @@ final class ChessmenApi(env: Env) extends LilaController(env):
             JsonOk(
               Json.obj(
                 "number" -> number,
-                "perfs" -> JsObject(seedPerfs.map: pk =>
-                  val pf = perfs(pk)
-                  pk.value -> Json.obj(
-                    "rating" -> pf.glicko.rating.toInt,
-                    "deviation" -> pf.glicko.deviation.toInt,
-                    "games" -> pf.nb,
-                    "provisional" -> pf.glicko.provisional.yes,
-                    "history" -> points.collect { case (k, o) if k == pk => o }.take(progressHistory)
-                  )),
+                // chessmen: M-104, games played per speed only: no rating, deviation or rating history (ratings are
+                // for chess.men admins only, never for a coach)
+                "perfs" -> JsObject(seedPerfs.map(pk => pk.value -> Json.obj("games" -> perfs(pk).nb))),
                 "games" -> mine
                   .take(nbGames)
                   .map: (g, p) =>
