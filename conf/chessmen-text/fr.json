@@ -206,7 +206,7 @@
   "play.aiText": "Choisissez une force de jeu de l'IA et jouez.",
   "tools.title": "Outils d'échecs",
   "philosophy.title": "Notre philosophie",
-  "philosophy.lead": "Nous pensons qu'aux échecs, ce qui doit compter, c'est le jeu, et non votre identité, votre classement Elo ou votre réputation. Jouez l'échiquier, pas votre adversaire.",
+  "philosophy.lead": "Nous pensons qu'aux échecs, ce qui doit compter, c'est le jeu, et non l'identité, le classement Elo ou la réputation. Jouez l'échiquier, pas votre adversaire.",
   "philosophy.accent": "Nous utilisons l'Intelligence Artificielle non pas pour prouver à quel point les machines peuvent être fortes, mais pour aider les humains à devenir plus forts.",
   "philosophy.motto": "Entraînez votre cerveau, pas votre moteur.",
   "privacy.note": "Votre adversaire voit un nom aléatoire pour chaque partie, jamais votre nom d'utilisateur ni votre classement Elo. Les parties en cours ne peuvent pas être regardées ; les parties terminées peuvent être rejouées par toute personne disposant du lien, sous les mêmes noms aléatoires.",

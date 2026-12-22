@@ -52,7 +52,7 @@ Our modifications to the Lichess software are made available in accordance with 
 
 ## Our Philosophy
 
-We believe chess should be about the game, not your identity, rating, or reputation. Play the board, not your opponent.
+We believe chess should be about the game, not identity, rating, or reputation. Play the board, not your opponent.
 
 We use Artificial Intelligence not to prove how strong machines can be, but to help humans become stronger.
 
