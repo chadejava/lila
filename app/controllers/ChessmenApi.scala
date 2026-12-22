@@ -488,3 +488,262 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                       .add("clock" -> g.clock.map(_.config.show))
               )
             )
+
+  /* M-124: plain read access for the chess.men site's admin pages. Fixed collections only, fixed operators, at most
+   * ChessmenRecords.maxDocs documents and a few seconds per question, no writes.
+   * POST /api/chessmen/records {"c":"game5","q":{...},"p":{...},"s":{...},"n":50,"skip":0}
+   * {"op":"count"} counts instead, {"op":"stats"} gives the collection's size. Dates: {"$date":"2026-12-22T10:00:00Z"}. */
+  def records = Signed: body =>
+    import ChessmenRecords.*
+    import lila.db.dsl.{ *, given }
+    import reactivemongo.api.bson.*
+    jsonBody(body) match
+      case None => bad("JSON body expected.")
+      case Some(js) =>
+        val name = (js \ "c").asOpt[String].getOrElse("")
+        collections.get(name) match
+          case None => bad("Unknown collection.")
+          case Some(onlyFields) =>
+            val coll = env.mongo.mainDb(lila.core.config.CollName(name))
+            val parsed = for
+              q <- (js \ "q").asOpt[JsObject].fold(Right(BSONDocument.empty))(doc(_, 0))
+              _ <- onlyFields.fold(Right(())): fs =>
+                if keysOf(q).forall(k => k.startsWith("$") || fs(k)) then Right(()) else Left("Field not allowed.")
+              p <- projection((js \ "p").asOpt[JsObject], onlyFields)
+              s <- (js \ "s").asOpt[JsObject].fold(Right(BSONDocument.empty))(sortDoc)
+            yield (q, p, s)
+            parsed match
+              case Left(why) => bad(why)
+              case Right((q, p, s)) =>
+                (js \ "op").asOpt[String] match
+                  case Some("count") => coll.secondary.countSel(q).map(n => JsonOk(Json.obj("n" -> n)))
+                  case Some("stats") =>
+                    coll
+                      .aggregateOne(_.sec): framework =>
+                        import framework.*
+                        PipelineOperator(
+                          BSONDocument("$collStats" -> BSONDocument("storageStats" -> BSONDocument.empty))
+                        ) -> Nil
+                      .map: r =>
+                        val st = r.flatMap(_.getAsOpt[BSONDocument]("storageStats")).getOrElse(BSONDocument.empty)
+                        JsonOk(json(st.filter(e => statFields(e.name))))
+                  case _ =>
+                    val n = (js \ "n").asOpt[Int].getOrElse(50).atLeast(1).atMost(maxDocs)
+                    val skip = (js \ "skip").asOpt[Int].getOrElse(0).atLeast(0).atMost(100000)
+                    coll.secondary
+                      .find(q, p.some)
+                      .sort(s)
+                      .skip(skip)
+                      .maxTimeMs(8000)
+                      .cursor[BSONDocument]()
+                      .list(n + 1)
+                      .map: docs =>
+                        JsonOk(Json.obj("docs" -> JsArray(docs.take(n).map(json)), "more" -> (docs.sizeIs > n)))
+                      .recover { case e: Exception =>
+                        BadRequest(jsonError(s"Query failed: ${e.getClass.getSimpleName}"))
+                      }
+
+  /* M-124: lines of lila's own log files modified in the last `hours`, oldest first, the last `limit` kept.
+   * kind: level (error and warning lines), cmai, cmwait. needle: an extra text the line must contain. */
+  def logLines(kind: String, hours: Int, needle: String, limit: Int) = Signed: _ =>
+    val marker: String => Boolean = kind match
+      case "cmai" => _.contains("cmai ")
+      case "cmwait" => _.contains("cmwait ")
+      case _ => ChessmenRecords.levelLine.matches
+    val n = needle.take(64)
+    Future:
+      val (files, lines, matched) =
+        ChessmenRecords.logLines(env.config, hours.atLeast(1).atMost(24 * 62), limit.atLeast(1).atMost(50000)): l =>
+          marker(l) && (n.isEmpty || l.contains(n))
+      JsonOk(
+        Json.obj(
+          "files" -> files.map((f, at) => Json.obj("name" -> f, "modified" -> at.toString)),
+          "matched" -> matched,
+          "lines" -> lines.map((i, l) => Json.arr(i, l))
+        )
+      )
+
+  /* M-124: the server and its live settings, plain values. */
+  def serverStatus = Signed: _ =>
+    import lila.core.chessmenAi as ai
+    import lila.db.dsl.{ *, given }
+    env.mongo.mainDb(lila.core.config.CollName("game5")).countAll.map(_.some).recover { case _: Exception => none }.map: games =>
+      val rt = java.lang.management.ManagementFactory.getRuntimeMXBean
+      def proc(f: String) = scala.util.Try(scala.io.Source.fromFile(f).mkString).toOption
+      val mem = proc("/proc/meminfo").fold(Map.empty[String, Long]): s =>
+        "(?m)^(\\w+):\\s+(\\d+) kB".r.findAllMatchIn(s).map(m => m.group(1) -> m.group(2).toLong).toMap
+      val root = java.io.File("/")
+      val m = ai.master
+      JsonOk(
+        Json
+          .obj(
+            "commit" -> ~env.config.getOptional[String]("app.version.commit"),
+            "commitDate" -> ~env.config.getOptional[String]("app.version.date"),
+            "startedAt" -> java.time.Instant.ofEpochMilli(rt.getStartTime).toString,
+            "load" -> proc("/proc/loadavg").fold(List.empty[Double])(
+              _.split(' ').take(3).toList.flatMap(_.toDoubleOption)
+            ),
+            "cores" -> Runtime.getRuntime.availableProcessors,
+            "diskFreeBytes" -> root.getUsableSpace,
+            "diskTotalBytes" -> root.getTotalSpace,
+            "drain" -> lila.core.chessmen.drain.on,
+            "settings" -> Json.obj(
+              "internalRating" -> env.config
+                .getOptional[Boolean]("chessmen.internal-rating.enabled")
+                .getOrElse(false),
+              "bands" -> ai.settings.bands,
+              "ladder" -> Json.obj(
+                "enabled" -> ai.ladder.enabled,
+                "offset" -> ai.ladder.offset,
+                "targets" -> ai.ladder.targets,
+                "settledDeviation" -> ai.ladder.settledDeviation
+              ),
+              "relief" -> Json.obj(
+                "enabled" -> ai.relief.enabled,
+                "losses" -> ai.relief.losses,
+                "windowHours" -> ai.relief.windowHours,
+                "steps" -> ai.relief.steps,
+                "minPlies" -> ai.relief.minPlies
+              ),
+              "master" -> Json.obj(
+                "enabled" -> m.enabled,
+                "from" -> m.from,
+                "testers" -> m.testers.toList.sorted,
+                "aiRatingExcluded" -> m.aiRatingExcluded.toList.sorted
+              ),
+              "event" -> ai.event.fold[JsValue](JsNull): e =>
+                Json.obj("prefix" -> e.prefix, "from" -> e.from.toString, "to" -> e.to.toString)
+            )
+          )
+          .add("games" -> games)
+          .add("memTotalKb" -> mem.get("MemTotal"))
+          .add("memAvailableKb" -> mem.get("MemAvailable"))
+      )
+
+/* M-124: the rules of ChessmenApi.records and logLines. */
+private object ChessmenRecords:
+  import reactivemongo.api.bson.*
+
+  val maxDocs = 5000
+  // collection -> the only fields that may be read or filtered (None = the whole record)
+  val collections: Map[String, Option[Set[String]]] = Map(
+    "game5" -> none,
+    "user_perf" -> none,
+    "user4" -> Set("_id", "createdAt").some,
+    "chessmen_ci_persona" -> none,
+    "chessmen_ci_move" -> none,
+    "chessmen_ci_game" -> none,
+    "chessmen_ci_config" -> none,
+    "chessmen_ci_meta" -> none,
+    "chessmen_internal_rating" -> none,
+    "chessmen_ai_rating" -> none
+  )
+  val statFields = Set("count", "size", "storageSize", "totalIndexSize", "avgObjSize")
+  private val operators =
+    Set("$gte", "$gt", "$lte", "$lt", "$in", "$nin", "$exists", "$eq", "$ne", "$or", "$and", "$regex")
+  val levelLine = "^\\S+ \\[(?i:error|warn)\\].*".r
+
+  def keysOf(d: BSONDocument): List[String] = d.elements.toList.flatMap: e =>
+    e.value match
+      case BSONArray(xs) if e.name == "$or" || e.name == "$and" =>
+        xs.toList.collect { case x: BSONDocument => keysOf(x) }.flatten
+      case _ => List(e.name)
+
+  private def all[A](xs: Iterable[Either[String, A]]): Either[String, List[A]] =
+    xs.foldRight[Either[String, List[A]]](Right(Nil))((x, acc) => for a <- x; l <- acc yield a :: l)
+
+  def value(js: JsValue, depth: Int): Either[String, BSONValue] = js match
+    case JsString(s) => Right(BSONString(s))
+    case JsNumber(n) =>
+      Right(
+        if n.isValidInt then BSONInteger(n.toInt)
+        else if n.isValidLong then BSONLong(n.toLong)
+        else BSONDouble(n.toDouble)
+      )
+    case JsBoolean(b) => Right(BSONBoolean(b))
+    case JsArray(xs) =>
+      if xs.sizeIs > maxDocs then Left("Too many values.") else all(xs.map(value(_, depth + 1))).map(BSONArray(_))
+    case o: JsObject =>
+      (o.value.get("$date"), o.keys.size) match
+        case (Some(JsString(d)), 1) =>
+          scala.util.Try(java.time.Instant.parse(d)).toOption.toRight("Bad date.").map(i => BSONDateTime(i.toEpochMilli))
+        case _ => doc(o, depth + 1)
+    case _ => Right(BSONNull)
+
+  def doc(o: JsObject, depth: Int): Either[String, BSONDocument] =
+    if depth > 8 then Left("Too deep.")
+    else
+      all(o.fields.map: (k, v) =>
+        if k.startsWith("$") && !operators(k) then Left(s"Operator $k not allowed.")
+        else if k == "$regex" && !v.asOpt[String].exists(_.startsWith("^")) then Left("Only a ^ prefix $regex.")
+        else value(v, depth).map(k -> _)).map(BSONDocument(_))
+
+  def projection(p: Option[JsObject], only: Option[Set[String]]): Either[String, BSONDocument] =
+    val fields = p.fold(List.empty[(String, Int)])(_.fields.toList.map((k, v) => k -> v.asOpt[Int].getOrElse(1)))
+    only match
+      case Some(fs) => Right(BSONDocument(fs.toList.map(_ -> BSONInteger(1))))
+      case None =>
+        if fields.exists((k, _) => k.startsWith("$")) then Left("Bad projection.")
+        else Right(BSONDocument(fields.map((k, v) => k -> BSONInteger(if v == 0 then 0 else 1))))
+
+  def sortDoc(s: JsObject): Either[String, BSONDocument] =
+    if s.keys.exists(_.startsWith("$")) then Left("Bad sort.")
+    else Right(BSONDocument(s.fields.toList.map((k, v) => k -> BSONInteger(if v.asOpt[Int].contains(-1) then -1 else 1))))
+
+  def json(d: BSONDocument): JsObject = JsObject(d.elements.map(e => e.name -> json(e.value)))
+
+  def json(v: BSONValue): JsValue = v match
+    case BSONString(s) => JsString(s)
+    case BSONInteger(i) => JsNumber(i)
+    case BSONLong(l) => JsNumber(l)
+    case BSONDouble(d) => if d.isNaN || d.isInfinite then JsNull else JsNumber(d)
+    case BSONBoolean(b) => JsBoolean(b)
+    case BSONDateTime(ms) => JsString(java.time.Instant.ofEpochMilli(ms).toString)
+    case b: BSONBinary => JsString(java.util.Base64.getEncoder.encodeToString(b.byteArray))
+    case o: BSONObjectID => JsString(o.stringify)
+    case d: BSONDocument => json(d)
+    case BSONArray(xs) => JsArray(xs.map(json))
+    case BSONNull | BSONUndefined => JsNull
+    case other => JsString(other.toString)
+
+  private def home = System.getProperty("user.home")
+  private def patterns(c: play.api.Configuration): List[String] =
+    c.getOptional[Seq[String]]("chessmen.log-files")
+      .map(_.toList)
+      .getOrElse(
+        List(s"$home/lila-fork/logs/archive/lila.out.*", s"$home/lila-fork/logs/lila.out", "/srv/chessmen/logs/lila.log*")
+      )
+
+  private def files(c: play.api.Configuration): List[java.io.File] =
+    patterns(c)
+      .flatMap: p =>
+        val f = java.io.File(p)
+        val dir = Option(f.getParentFile)
+        val matcher = java.nio.file.FileSystems.getDefault.getPathMatcher("glob:" + f.getName)
+        dir.filter(_.isDirectory).fold(Nil)(_.listFiles.toList.filter(x => x.isFile && matcher.matches(x.toPath.getFileName)))
+      .distinct
+      .sortBy(_.lastModified)
+
+  private val ansi = "\u001b\\[[0-9;]*m".r
+
+  def logLines(c: play.api.Configuration, hours: Int, limit: Int)(
+      keep: String => Boolean
+  ): (List[(String, java.time.Instant)], List[(Int, String)], Int) =
+    val cutoff = System.currentTimeMillis - hours * 3600_000L
+    val chosen = files(c).filter(_.lastModified >= cutoff)
+    val buf = scala.collection.mutable.Queue.empty[(Int, String)]
+    var matched = 0
+    chosen.zipWithIndex.foreach: (f, i) =>
+      scala.util.Try:
+        val raw = java.io.FileInputStream(f)
+        val in = if f.getName.endsWith(".gz") then java.util.zip.GZIPInputStream(raw) else raw
+        val src = scala.io.Source.fromInputStream(in)(using scala.io.Codec.UTF8.onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE))
+        try
+          src.getLines.foreach: raw =>
+            val l = ansi.replaceAllIn(raw, "")
+            if keep(l) then
+              matched += 1
+              buf.enqueue(i -> l.take(2000))
+              if buf.sizeIs > limit then buf.dequeue()
+        finally src.close()
+    (chosen.map(f => f.getName -> java.time.Instant.ofEpochMilli(f.lastModified)), buf.toList, matched)
