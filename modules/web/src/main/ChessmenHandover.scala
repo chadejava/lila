@@ -37,14 +37,17 @@ object ChessmenHandover:
       inKid: Option[String],
       inPem: Option[String],
       outKid: Option[String],
-      outPem: Option[String]
+      outPem: Option[String],
+      inNextKid: Option[String] = None, // chessmen: a second site key, accepted while the site switches keys
+      inNextPem: Option[String] = None
   ): Unit =
     selfName = self
     siteName = site
-    keys = (for
-      k <- inKid.filter(_.nonEmpty)
-      p <- inPem.flatMap(readPublic)
-    yield Map(k -> p)).getOrElse(Map.empty)
+    def one(k: Option[String], p: Option[String]) = (for
+      k <- k.filter(_.nonEmpty)
+      p <- p.flatMap(readPublic)
+    yield k -> p).toList
+    keys = (one(inKid, inPem) ++ one(inNextKid, inNextPem)).toMap
     own = for
       k <- outKid.filter(_.nonEmpty)
       p <- outPem.flatMap(readPrivate)

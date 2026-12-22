@@ -191,7 +191,9 @@ object Chessmen:
       inKid = config.getOptional[String]("chessmen.handover.site-key-id"),
       inPem = config.getOptional[String]("chessmen.handover.site-public-key"),
       outKid = config.getOptional[String]("chessmen.handover.key-id"),
-      outPem = config.getOptional[String]("chessmen.handover.private-key")
+      outPem = config.getOptional[String]("chessmen.handover.private-key"),
+      inNextKid = config.getOptional[String]("chessmen.handover.next-site-key-id"),
+      inNextPem = config.getOptional[String]("chessmen.handover.next-site-public-key")
     )
     lila.log("chessmen").info(s"Environment: ${env.key}, chess.men site: ${siteUrl.getOrElse("none")}")
     lila.log("chessmen").info(s"Hidden features: ${hidden.toList.sorted.mkString(", ")}")
