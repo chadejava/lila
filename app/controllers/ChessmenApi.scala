@@ -526,7 +526,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                         ) -> Nil
                       .map: r =>
                         val st = r.flatMap(_.getAsOpt[BSONDocument]("storageStats")).getOrElse(BSONDocument.empty)
-                        JsonOk(json(st.filter(e => statFields(e.name))))
+                        JsonOk(json(BSONDocument(st.elements.filter(e => statFields(e.name)).map(e => e.name -> e.value))))
                   case _ =>
                     val n = (js \ "n").asOpt[Int].getOrElse(50).atLeast(1).atMost(maxDocs)
                     val skip = (js \ "skip").asOpt[Int].getOrElse(0).atLeast(0).atMost(100000)
@@ -577,8 +577,8 @@ final class ChessmenApi(env: Env) extends LilaController(env):
       JsonOk(
         Json
           .obj(
-            "commit" -> ~env.config.getOptional[String]("app.version.commit"),
-            "commitDate" -> ~env.config.getOptional[String]("app.version.date"),
+            "commit" -> env.config.getOptional[String]("app.version.commit").getOrElse(""),
+            "commitDate" -> env.config.getOptional[String]("app.version.date").getOrElse(""),
             "startedAt" -> java.time.Instant.ofEpochMilli(rt.getStartTime).toString,
             "load" -> proc("/proc/loadavg").fold(List.empty[Double])(
               _.split(' ').take(3).toList.flatMap(_.toDoubleOption)
