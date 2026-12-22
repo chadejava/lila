@@ -12,12 +12,13 @@ import lila.core.chessmenAi as cai
 import lila.db.dsl.{ *, given }
 
 /* chessmen: CM-P054, playground settings kept by the chess.men site (SSCH) and changed by admins through the admin
- * MCP: the tester lists now (master level, planted chances, characters), switches later.
+ * MCP: the tester lists (master level, planted chances, characters) and a fixed list of switches (`switches` below,
+ * each with its allowed values; anything else is ignored).
  *
  * Every `refresh` (60 s) lila asks the site (GET <chessmen.site-url>/api/play/settings) with a pass signed by its
  * own settings key (chessmen.settings.key-id / private-key; a key pair only for this, one per environment; act
- * "settings", aud = the site's name as in the hand-over). The answer replaces only the tester lists it names; a
- * list the site does not send keeps the config file's value. The last good answer is saved in the database
+ * "settings", aud = the site's name as in the hand-over). The answer replaces only the tester lists and switches it
+ * names; one the site does not send (or with a value not allowed) keeps the config file's value. The last good answer is saved in the database
  * (chessmen_setting_cache), so lila keeps the last known values when the site cannot be reached, also right after
  * a restart; only without any answer does it use the config file.
  *
@@ -36,9 +37,25 @@ final class ChessmenSettings(
   private val path = "/api/play/settings"
 
   // the config file's values, as the AI module loaded them at start (lila.fishnet.Env is built before this module)
-  private val base = Base(cai.chance, cai.master, cai.characters)
+  private val base = Base(cai.chance, cai.master, cai.characters, cai.settings, cai.relief, cai.substitution, cai.roam)
 
-  @volatile private var current: Map[String, Set[String]] = Map.empty
+  // the fixed list of switches and their allowed values (the same list as the chess.men site's catalog)
+  private val switches: Map[String, Set[String]] =
+    val onOff = Set("on", "off")
+    Map(
+      "ai.enabled" -> onOff,
+      "ai.defense" -> onOff,
+      "ai.master.enabled" -> onOff,
+      "ai.master.from" -> Set("2000", "2100", "2200", "2300", "2400"),
+      "ai.chance.enabled" -> onOff,
+      "ai.chance.max-rounds" -> Set("1", "2", "3"),
+      "ai.relief.enabled" -> onOff,
+      "ai.substitution.enabled" -> onOff,
+      "character.roam.enabled" -> onOff,
+      "character.roam.share" -> Set("0.10", "0.25", "0.50")
+    ) ++ base.characters.keys.map(id => s"character.$id.enabled" -> onOff)
+
+  @volatile private var current: Map[String, String] = Map.empty
   @volatile private var lastAnswer: Option[Instant] = None
   @volatile private var staleWarned = false
   private val startedAt = nowInstant
@@ -66,7 +83,7 @@ final class ChessmenSettings(
     "override" -> conf.overrideConfig,
     "enabled" -> conf.enabled,
     "lastAnswer" -> lastAnswer.map(_.toString),
-    "settings" -> current.view.mapValues(_.toList.sorted).toMap
+    "settings" -> current
   )
 
   private def refresh(): Unit =
@@ -117,34 +134,67 @@ final class ChessmenSettings(
                 case found => fuccess(found)
     attempt(viaDirect.toList ::: viaSite.toList)
 
-  /* Applies the answer's tester lists; true when it was readable. Lists not in the answer keep the config file. */
+  /* Applies the answer's tester lists and switches; true when it was readable. What the answer does not have (or
+   * has with a value not allowed) keeps the config file's value. */
   private def apply(js: JsObject, from: String): Boolean =
     (js \ "settings").asOpt[JsObject] match
       case None => false
       case Some(s) =>
         val lists: Map[String, Set[String]] = s.fields.collect {
-          case (k, JsArray(items)) if knownKey(k) =>
+          case (k, JsArray(items)) if knownList(k) =>
             k -> items.toList.flatMap(_.asOpt[String]).map(_.trim.toLowerCase).filter(_.matches("[0-9]{6,15}")).toSet
         }.toMap
+        val sw: Map[String, String] = s.fields.collect {
+          case (k, JsString(v)) if switches.get(k).exists(_.contains(v.trim)) => k -> v.trim
+        }.toMap
+        def on(k: String, default: Boolean) = sw.get(k).fold(default)(_ == "on")
+        def int(k: String, default: Int) = sw.get(k).flatMap(_.toIntOption).getOrElse(default)
+        def dbl(k: String, default: Double) = sw.get(k).flatMap(_.toDoubleOption).getOrElse(default)
         if !conf.overrideConfig then
-          cai.setMaster(base.master.copy(testers = lists.getOrElse("testers.master", base.master.testers)))
+          cai.setSettings(
+            base.settings.copy(enabled = on("ai.enabled", base.settings.enabled), defense = on("ai.defense", base.settings.defense))
+          )
+          cai.setMaster(
+            base.master.copy(
+              enabled = on("ai.master.enabled", base.master.enabled),
+              from = int("ai.master.from", base.master.from),
+              testers = lists.getOrElse("testers.master", base.master.testers)
+            )
+          )
           // an empty chance list would mean "everyone": the site refuses it, and so does lila
           cai.setChance(
-            base.chance.copy(testers = lists.get("testers.chance").filter(_.nonEmpty).getOrElse(base.chance.testers))
+            base.chance.copy(
+              enabled = on("ai.chance.enabled", base.chance.enabled),
+              maxRounds = int("ai.chance.max-rounds", base.chance.maxRounds),
+              testers = lists.get("testers.chance").filter(_.nonEmpty).getOrElse(base.chance.testers)
+            )
           )
+          cai.setRelief(base.relief.copy(enabled = on("ai.relief.enabled", base.relief.enabled)))
+          cai.setSubstitution(base.substitution.copy(enabled = on("ai.substitution.enabled", base.substitution.enabled)))
+          // a character switched off is also out of roaming (cai.roamCandidates takes only enabled characters)
           cai.setCharacters(
             base.characters.values.toList.map: c =>
-              c.copy(testers = lists.getOrElse(s"testers.character.${c.id}", c.testers))
+              c.copy(
+                enabled = on(s"character.${c.id}.enabled", c.enabled),
+                testers = lists.getOrElse(s"testers.character.${c.id}", c.testers)
+              )
           )
-        if lists != current then
+          cai.setRoam(
+            base.roam.copy(
+              enabled = on("character.roam.enabled", base.roam.enabled),
+              share = dbl("character.roam.share", base.roam.share)
+            )
+          )
+        val now = lists.view.mapValues(_.toList.sorted.mkString("[", ",", "]")).toMap ++ sw
+        if now != current then
           logger.info(
             s"Settings from chess.men ($from, version ${(js \ "version").asOpt[Int].getOrElse(0)}): " +
-              lists.toList.sortBy(_._1).map((k, v) => s"$k=${v.toList.sorted.mkString("[", ",", "]")}").mkString(" ")
+              now.toList.sortBy(_._1).map((k, v) => s"$k=$v").mkString(" ")
           )
-          current = lists
+          current = now
         true
 
-  private def knownKey(k: String) =
+  private def knownList(k: String) =
     k == "testers.master" || k == "testers.chance" ||
       (k.startsWith("testers.character.") && base.characters.contains(k.stripPrefix("testers.character.")))
 
@@ -186,7 +236,15 @@ object ChessmenSettings:
       refresh: FiniteDuration
   )
 
-  private case class Base(chance: cai.Chance, master: cai.Master, characters: Map[String, cai.Character])
+  private case class Base(
+      chance: cai.Chance,
+      master: cai.Master,
+      characters: Map[String, cai.Character],
+      settings: cai.Settings,
+      relief: cai.Relief,
+      substitution: cai.Substitution,
+      roam: cai.Roam
+  )
 
   private val random = SecureRandom()
   private val chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"

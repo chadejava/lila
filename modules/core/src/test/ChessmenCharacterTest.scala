@@ -105,6 +105,20 @@ final class ChessmenCharacterTest extends munit.FunSuite:
       cai.setCharacters(List(cai.Character("isnusun", enabled = false, strengths = Map("blitz" -> 1000))))
       assertEquals(cai.roamCandidates("9990000104", "blitz", 1000, roamOn), Nil) // its switch is off
 
+  // chessmen: CM-P054, the switch character.<id>.enabled from the chess.men settings (lila ChessmenSettings copies the
+  // character with enabled = false): that character no longer roams, the others still do, and it comes back when on
+  test("CM-P054: a character switched off in the settings stops roaming, the others go on"):
+    withRoamCharacters:
+      val all = cai.characters.values.toList
+      def switchE4cool(on: Boolean) = cai.setCharacters(all.map(c => if c.id == "e4cool" then c.copy(enabled = on) else c))
+      assertEquals(cai.roamCandidates("9990000104", "blitz", 1300, roamOn), List("e4cool" -> 1420))
+      switchE4cool(false)
+      assertEquals(cai.roamCandidates("9990000104", "blitz", 1300, roamOn), Nil)
+      assertEquals(cai.roamCandidates("9990000104", "blitz", 1100, roamOn), List("isnusun" -> 1000))
+      assert(!cai.characters("e4cool").allows("9990000104"))
+      switchE4cool(true)
+      assertEquals(cai.roamCandidates("9990000104", "blitz", 1300, roamOn), List("e4cool" -> 1420))
+
   test("CM-P047: the character's own AI rating replaces its seed, closest first"):
     withRoamCharacters:
       cai.setCharacterRating("character-isnusun-blitz", 1290.4)
