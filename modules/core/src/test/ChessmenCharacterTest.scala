@@ -64,20 +64,20 @@ final class ChessmenCharacterTest extends munit.FunSuite:
     assert(!cai.Character.validId("Isnusun") && !cai.Character.validId("a") && !cai.Character.validId("x-y"))
 
   test("testers only, and only with the switch on"):
-    cai.setCharacters(List(cai.Character("e4cool", enabled = true, testers = Set("1001001001", "1001004384"))))
-    assert(cai.characterFor("e4cool", "1001001001").isDefined)
-    assert(cai.characterFor("e4cool", "1001004384").isDefined)
-    assertEquals(cai.characterFor("e4cool", "1001000002"), None)
-    assertEquals(cai.characterFor("other", "1001001001"), None)
-    cai.setCharacters(List(cai.Character("e4cool", enabled = false, testers = Set("1001001001"))))
-    assertEquals(cai.characterFor("e4cool", "1001001001"), None)
+    cai.setCharacters(List(cai.Character("e4cool", enabled = true, testers = Set("9990000101", "9990000102"))))
+    assert(cai.characterFor("e4cool", "9990000101").isDefined)
+    assert(cai.characterFor("e4cool", "9990000102").isDefined)
+    assertEquals(cai.characterFor("e4cool", "9990000104"), None)
+    assertEquals(cai.characterFor("other", "9990000101"), None)
+    cai.setCharacters(List(cai.Character("e4cool", enabled = false, testers = Set("9990000101"))))
+    assertEquals(cai.characterFor("e4cool", "9990000101"), None)
     cai.setCharacters(Nil)
 
   // chessmen: CM-P047, roaming characters in Quick Pairing and substitution
   private val roamOn = cai.Roam(
     enabled = true,
     characters = List("e4cool", "isnusun"),
-    self = Map("isnusun" -> Set("1001004574"), "e4cool" -> Set("1001001001"))
+    self = Map("isnusun" -> Set("9990000103"), "e4cool" -> Set("9990000101"))
   )
   private def withRoamCharacters(f: => Unit): Unit =
     cai.setCharacters(
@@ -92,25 +92,25 @@ final class ChessmenCharacterTest extends munit.FunSuite:
 
   test("CM-P047: candidates within the range, own speeds only, never the person behind it, only listed and on"):
     withRoamCharacters:
-      assertEquals(cai.roamCandidates("1001000002", "blitz", 1100, roamOn), List("isnusun" -> 1000))
-      assertEquals(cai.roamCandidates("1001000002", "blitz", 1150, roamOn), List("isnusun" -> 1000)) // 150: in
-      assertEquals(cai.roamCandidates("1001000002", "blitz", 1151, roamOn), Nil) // isnusun 151 below, e4cool 269 above
-      assertEquals(cai.roamCandidates("1001000002", "blitz", 1300, roamOn), List("e4cool" -> 1420))
+      assertEquals(cai.roamCandidates("9990000104", "blitz", 1100, roamOn), List("isnusun" -> 1000))
+      assertEquals(cai.roamCandidates("9990000104", "blitz", 1150, roamOn), List("isnusun" -> 1000)) // 150: in
+      assertEquals(cai.roamCandidates("9990000104", "blitz", 1151, roamOn), Nil) // isnusun 151 below, e4cool 269 above
+      assertEquals(cai.roamCandidates("9990000104", "blitz", 1300, roamOn), List("e4cool" -> 1420))
       // isnusun has no classical strength of its own: not a classical candidate (the /ai link still plays rapid's)
-      assertEquals(cai.roamCandidates("1001000002", "classical", 810, roamOn), Nil)
-      assertEquals(cai.roamCandidates("1001004574", "blitz", 1000, roamOn), Nil) // the person behind isnusun
-      assertEquals(cai.roamCandidates("1001001001", "blitz", 1420, roamOn), Nil) // the person behind e4cool
-      assertEquals(cai.roamCandidates("1001000002", "blitz", 100, roamOn), Nil) // rookie is not in the roam list
-      assertEquals(cai.roamCandidates("1001000002", "blitz", 1000, roamOn.copy(enabled = false)), Nil)
+      assertEquals(cai.roamCandidates("9990000104", "classical", 810, roamOn), Nil)
+      assertEquals(cai.roamCandidates("9990000103", "blitz", 1000, roamOn), Nil) // the person behind isnusun
+      assertEquals(cai.roamCandidates("9990000101", "blitz", 1420, roamOn), Nil) // the person behind e4cool
+      assertEquals(cai.roamCandidates("9990000104", "blitz", 100, roamOn), Nil) // rookie is not in the roam list
+      assertEquals(cai.roamCandidates("9990000104", "blitz", 1000, roamOn.copy(enabled = false)), Nil)
       cai.setCharacters(List(cai.Character("isnusun", enabled = false, strengths = Map("blitz" -> 1000))))
-      assertEquals(cai.roamCandidates("1001000002", "blitz", 1000, roamOn), Nil) // its switch is off
+      assertEquals(cai.roamCandidates("9990000104", "blitz", 1000, roamOn), Nil) // its switch is off
 
   test("CM-P047: the character's own AI rating replaces its seed, closest first"):
     withRoamCharacters:
       cai.setCharacterRating("character-isnusun-blitz", 1290.4)
       try
-        assertEquals(cai.roamCandidates("1001000002", "blitz", 1350, roamOn), List("isnusun" -> 1290, "e4cool" -> 1420))
-        assertEquals(cai.roamCandidates("1001000002", "blitz", 1000, roamOn), Nil)
+        assertEquals(cai.roamCandidates("9990000104", "blitz", 1350, roamOn), List("isnusun" -> 1290, "e4cool" -> 1420))
+        assertEquals(cai.roamCandidates("9990000104", "blitz", 1000, roamOn), Nil)
       finally cai.setCharacterRating("character-isnusun-blitz", 1000)
 
   test("CM-P047: at most 1 in 4 of the last 10 AI games, drawn with the share"):

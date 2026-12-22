@@ -4,7 +4,7 @@
 // The participant is the lila user id, which IS the ChessmenNumber (lila creates the account as UserName(number)).
 //
 // Run on the lila server (read-only):
-//   mongosh --quiet lichess --eval 'var START="2026-12-18T14:15:00Z", END="2026-12-18T17:00:00Z", EXCLUDE="1001002125,1001002427", MODE="entries"' event_export.js > entries.csv
+//   mongosh --quiet lichess --eval 'var START="2026-12-18T14:15:00Z", END="2026-12-18T17:00:00Z", EXCLUDE="9990000106,9990000107", MODE="entries"' event_export.js > entries.csv
 // MODE: entries (default) | summary (counts, pending games) | pending (games not finished yet)
 //
 // Rules (PULUNG configuration, see docs/reports/EVENT_ANALYTICS_INVESTIGATION.md):

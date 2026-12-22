@@ -232,13 +232,13 @@ class ChessmenInternalRatingTest extends munit.FunSuite:
     assertEquals(decide(game(), vsAi, withChance.some, false, 4, 0).map(_.white), Right(Side.Member(member.id)))
 
   test("CM-P051: chances for testers only: other members and guests get none, and a normal relief"):
-    val testers = cai.Chance(enabled = true, testers = Set("1001001001"))
-    assert(testers.allows("1001001001".some) && !testers.allows("1001004574".some) && !testers.allows(none))
+    val testers = cai.Chance(enabled = true, testers = Set("9990000101"))
+    assert(testers.allows("9990000101".some) && !testers.allows("9990000103".some) && !testers.allows(none))
     assert(cai.Chance(enabled = true).allows(none), "no testers list: everyone, as before")
-    assert(!cai.Chance(testers = Set("1001001001")).allows("1001001001".some), "switch off: nobody")
-    val tester = cai.withRelief(persona(event = "member-".some), 2.some, none, reliefOn, 2100.some, testers, "1001001001".some)
+    assert(!cai.Chance(testers = Set("9990000101")).allows("9990000101".some), "switch off: nobody")
+    val tester = cai.withRelief(persona(event = "member-".some), 2.some, none, reliefOn, 2100.some, testers, "9990000101".some)
     assertEquals(tester.relief.map(_.chance), Some(true))
-    val other = cai.withRelief(persona(event = "member-".some), 2.some, none, reliefOn, 2100.some, testers, "1001004574".some)
+    val other = cai.withRelief(persona(event = "member-".some), 2.some, none, reliefOn, 2100.some, testers, "9990000103".some)
     assertEquals(other.relief, Some(cai.ReliefInfo(2, "member-casual", "member-easy")))
 
   test("relief: 1 ladder step down (at least L1), member-beginner without the ladder"):

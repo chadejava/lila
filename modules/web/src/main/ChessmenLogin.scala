@@ -12,7 +12,7 @@ import play.api.libs.json.*
  *
  * Raynoe does the provider handshake and sends the visitor back with a signed "pass":
  *   base64url(JSON) "." base64url(RSA-SHA256 signature of the text before the dot)
- *   JSON = {"n":"1001001001","iat":..,"exp":..,"nonce":"<state>","kid":"cm-2026-12"}
+ *   JSON = {"n":"9990000101","iat":..,"exp":..,"nonce":"<state>","kid":"cm-2026-12"}
  * lila holds only Raynoe's PUBLIC key (config chessmen.login.public-key, PEM): it can check a pass but never
  * make one, so lila holds no sign-in credential. No email ever reaches lila; the account name is the number. */
 object ChessmenLogin:

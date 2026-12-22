@@ -58,8 +58,9 @@ Deploy: copy `chessmen_mcp.py`, `chessmen_mcp_ratings.py` and `chessmen_mcp_auth
 `event_list`, `event_overview`, `event_participants`, `event_entries`, `event_pending_games`: administrative, read-only
 event data for community events (PULUNG). They name participants by ChessmenNumber (= lila user id), so they answer
 only with the OAuth sign-in on (administrators only) or on a local copy with `CM_EVENT_TOOLS_LOCAL=1`. Rules in
-`chessmen_mcp_events.py`; event definitions in `events/*.json` next to the MCP (or `CM_EVENTS_DIR`).
-Deploy: copy `chessmen_mcp.py`, `chessmen_mcp_events.py` and the `events/` folder (INDRA: `/srv/chessmen/mcp/`,
+`chessmen_mcp_events.py`; event definitions in `events/*.json` next to the MCP (or `CM_EVENTS_DIR`). The
+definitions (prizes, budgets, excluded accounts) are private: they are kept in SVN, not in this repository (CM-P054).
+Deploy: copy `chessmen_mcp.py`, `chessmen_mcp_events.py` and the `events/` folder from SVN (INDRA: `/srv/chessmen/mcp/`,
 owner chessmen; Bima: `~/lila-fork/mcp/`), then restart the MCP as above.
 
 ## Clients
@@ -85,7 +86,7 @@ attempt goes to `CM_AUDIT` (JSON lines, no IP addresses, 90 days). nginx publish
 | CM_SIGNIN_URL | https://web.chess.men/auth/to-mcp |
 | CM_PASS_AUD | dev |
 | CM_SITE_KEY_ID / CM_SITE_KEY_FILE | the chess.men site's hand-over key id and its PUBLIC key (`mcp-state/site-public-key.pem`) |
-| CM_MCP_ADMINS | 1001001001 |
+| CM_MCP_ADMINS | the administrators' chess.men numbers, comma-separated (set on the server only) |
 
 Revoke everything: `CM_STATE_DIR=... python chessmen_mcp_auth.py revoke-all`; list: `tokens`.
 

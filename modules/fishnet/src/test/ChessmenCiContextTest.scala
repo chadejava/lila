@@ -403,9 +403,9 @@ final class ChessmenCiContextTest extends munit.FunSuite:
 
   // ---------------------------------------------------------------- CM-P021 master level
   test("master: who plays it (switch, rating from, testers) and how it searches (nodes, time, clock, lines)"):
-    val m = cai.Master(enabled = true, from = 2200, testers = Set("1001004384"))
-    assert(m.applies("someone", 2250) && m.applies("1001004384", 1500) && !m.applies("someone", 2199))
-    assert(!m.copy(enabled = false).applies("1001004384", 2500))
+    val m = cai.Master(enabled = true, from = 2200, testers = Set("9990000102"))
+    assert(m.applies("someone", 2250) && m.applies("9990000102", 1500) && !m.applies("someone", 2199))
+    assert(!m.copy(enabled = false).applies("9990000102", 2500))
     assertEquals(m.search("bullet", Some(120000)), (250000, 600))
     assertEquals(m.search("bullet", Some(10000)), (250000, 250)) // clock / 40
     assertEquals(m.search("bullet", Some(2000)), (250000, 100)) // never under min-search-ms

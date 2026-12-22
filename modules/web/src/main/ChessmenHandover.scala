@@ -12,7 +12,7 @@ import play.api.libs.json.*
  *
  * The sending site makes a short "hand-over pass" in the same format as Raynoe's pass:
  *   base64url(JSON) "." base64url(RSA-SHA256 signature of the text before the dot)
- *   JSON = {"n":"1001001001","iat":..,"exp":..,"nonce":"<random>","kid":"<key id>","aud":"<receiving site>"}
+ *   JSON = {"n":"9990000101","iat":..,"exp":..,"nonce":"<random>","kid":"<key id>","aud":"<receiving site>"}
  * valid for one minute, accepted once, only by the site named in "aud" (site names as at Raynoe:
  * dev / play for the playground, web / home for the C# site).
  *

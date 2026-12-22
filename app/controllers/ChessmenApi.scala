@@ -106,7 +106,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
   private def importPgn(studyId: StudyId, owner: UserId, pgn: String, name: Option[String]) =
     env.study.api.chessmenImportPgn(studyId, owner, pgn, name)
 
-  /* POST /api/chessmen/study {"owner":"1001001234","ownerName":"Coach Anna","name":"Lesson 1","pgn":"..."}
+  /* POST /api/chessmen/study {"owner":"9990000105","ownerName":"Coach Anna","name":"Lesson 1","pgn":"..."}
    * A private study owned by the player (the coach): chat off, no cloning; members only through this API. */
   def studyCreate = Signed: body =>
     jsonBody(body) match
@@ -259,7 +259,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
   private val seedPerfs: List[PerfKey] = List(PerfKey.bullet, PerfKey.blitz, PerfKey.rapid, PerfKey.classical)
 
   /* POST /api/chessmen/rating/seed
-   * {"number":"1001001234","perfs":{"blitz":{"rating":1300,"deviation":350}, ...}}
+   * {"number":"9990000105","perfs":{"blitz":{"rating":1300,"deviation":350}, ...}}
    * Sets the starting rating of a time control ONLY while it has no rated game: an established rating is never
    * overwritten. Rating kept within lila's limits (400..4000), deviation within 45..500. */
   def ratingSeed = Signed: body =>

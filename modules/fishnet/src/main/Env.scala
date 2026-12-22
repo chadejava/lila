@@ -336,7 +336,7 @@ final class Env(
         window = (roamConf.getOptional[Int]("window") | roamDefaults.window).atLeast(1).atMost(100),
         range = (roamConf.getOptional[Int]("range") | roamDefaults.range).atLeast(0).atMost(1000),
         characters = (roamConf.getOptional[Seq[String]]("characters") | Nil).map(_.trim).filter(cai.Character.validId).toList,
-        // id -> the member numbers of the real person behind it ("1001004574" or ["1001004574", ...])
+        // id -> the member numbers of the real person behind it ("9990000103" or ["9990000103", ...])
         self = selfConf.subKeys.toList.map: id =>
           val v = selfConf.underlying.getValue(id).unwrapped
           val numbers = v match

@@ -19,7 +19,8 @@ Environment=CM_SIGNIN_URL=https://chess.men/auth/to-mcp
 Environment=CM_PASS_AUD=play
 Environment=CM_SITE_KEY_ID=handover-web-prod
 Environment=CM_SITE_KEY_FILE=/srv/chessmen/mcp-state/site-public-key.pem
-Environment=CM_MCP_ADMINS=1001001001
+# the administrators' chess.men numbers, comma-separated: set in the installed copy only, never here
+Environment=CM_MCP_ADMINS=
 Environment=CM_STATE_DIR=/srv/chessmen/mcp-state
 Environment=CM_AUDIT=/srv/chessmen/logs/mcp-audit.log
 Environment=CM_OFF_FILE=/srv/chessmen/config/mcp.off
