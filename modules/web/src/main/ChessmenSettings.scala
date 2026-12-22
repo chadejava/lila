@@ -148,12 +148,12 @@ final class ChessmenSettings(
 
   private def save(js: JsObject): Unit =
     coll.update
-      .one($id("current"), $doc("json" -> Json.stringify(js), "at" -> nowInstant), upsert = true)
+      .one(bid("current"), bdoc("json" -> Json.stringify(js), "at" -> nowInstant), upsert = true)
       .recover { case e: Exception => logger.info(s"Settings cache not saved: ${e.getMessage}") }
 
   private def loadSaved(): Unit =
     coll
-      .one[Bdoc]($id("current"))
+      .one[Bdoc](bid("current"))
       .map:
         _.flatMap(_.getAsOpt[String]("json")).flatMap(s => Json.parse(s).asOpt[JsObject]).foreach: js =>
           if lastAnswer.isEmpty then apply(js, "saved copy")
