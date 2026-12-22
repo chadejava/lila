@@ -24,8 +24,8 @@ import lila.user.UserApi
  *
  * Each AI difficulty profile (e.g. member-casual, expert) has its own Glicko-2 rating per speed in
  * chessmen_ai_rating, seeded from the CI-REVIEW estimates and updated from results. One record per game in
- * chessmen_internal_rating (counted or the reason it was not), so a game is never counted twice and the dev MCP can
- * show before and after. Neither collection holds a user id or a name.
+ * chessmen_internal_rating (counted or the reason it was not), so a game is never counted twice and an admin can
+ * see before and after. Neither collection holds a user id or a name.
  *
  * Not counted: rated games (lila's own path), aborted or unfinished games, fewer than minPlies half-moves, endings
  * other than mate/resign/stalemate/draw/time, variants and From Position (Queen Odds starts from a position),

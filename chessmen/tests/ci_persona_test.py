@@ -2,7 +2,7 @@
 """chessmen: AI persona and game context regression suite (TASK #024 phase 2).
 
 Plays real games on dev through the real lobby and round websockets (as the browser does) and checks the persona
-record (chessmen_ci_persona), the decision log's persona part (chessmen_ci_move.persona) and the MCP tools:
+record (chessmen_ci_persona) and the decision log's persona part (chessmen_ci_move.persona):
 
   P1  guest new AI game: one record, baseline ids, settings version pinned, first AI ply, opponent band unknown, no
       identity; every AI move asked with the ci block (or a named fallback), context fresh, evaluations growing.
@@ -16,12 +16,10 @@ record (chessmen_ci_persona), the decision log's persona part (chessmen_ci_move.
       different pinned settings version (partial, config fallback), a game whose record names an id tbase cannot
       play (persona-unsupported: CI-1.3 request). Every AI must move again.
   P6  browser /ai: a ci block from the browser is removed; the answer equals the answer without it.
-  P7  MCP tools: get_game, get_ci_decisions, get_ci_move, get_recent_games, get_ci_configuration, get_ci_statistics
-      show persona, relationships, recovery and fallbacks; the historical game 3Ur7G42l has no record and says so.
 
 The records changed in P5 belong to the suite's own guest games only. lila (not lila-ws) is restarted once.
 
-Usage (on the dev server; passwords stay there; needs requests, websocket-client, python-chess, pymongo for P7):
+Usage (on the dev server; passwords stay there; needs requests, websocket-client, python-chess):
   cd ~/lila-fork && cp lila/chessmen/tests/ci_persona_test.py . && \\
   lila-db-seed/venv/bin/python ci_persona_test.py https://dev.chess.men seed-passwords.txt boris luis
 Options: --skip-restart, --out <dir> (default test-results). Writes <out>/ci-persona-<UTC time>.md and .json.
@@ -704,67 +702,6 @@ def p6_browser():
     check(rec, "no diagnostics in the answer", "diagnostics" not in b and "diagnostics" not in a)
 
 
-# ---------------------------------------------------------------- P7 MCP
-def p7_mcp(gids):
-    rec = new_rec("P7 MCP tools")
-    code = r'''
-import json, sys, os
-sys.path.insert(0, os.path.expanduser("~/lila-fork/mcp"))
-import chessmen_mcp as m
-gids = json.loads(sys.argv[1])
-out = {}
-for k, g in gids.items():
-    out[k] = json.loads(m.get_game(g))
-out["decisions"] = json.loads(m.get_ci_decisions(gids["p1"], 0, 40, 5))
-out["move"] = json.loads(m.get_ci_move(gids["p1"], out["decisions"]["decisions"][0]["ply"])) if out["decisions"].get("decisions") else {}
-out["config"] = json.loads(m.get_ci_configuration(""))
-out["stats"] = json.loads(m.get_ci_statistics("", "", "", ""))
-out["recent"] = json.loads(m.get_recent_games("9990000077", 5, True, "", 30))
-print(json.dumps(out, default=str))
-'''
-    env = dict(os.environ, CM_ENV="dev", CM_HOST="dev.chess.men", CM_TOOLS=f"{D}/lila/chessmen/tools",
-               CM_MCP_ADMINS="", CM_MCP_PLAYER_NUMBERS="9990000000-9990000999")
-    r = subprocess.run([f"{D}/mcp-venv/bin/python", "-c", code, json.dumps(gids)], capture_output=True, text=True, env=env)
-    try:
-        o = json.loads(r.stdout.strip().splitlines()[-1])
-    except Exception:
-        check(rec, "MCP functions ran", False, (r.stderr or r.stdout)[-400:])
-        return
-    p1 = (o.get("p1") or {}).get("ci") or {}
-    check(rec, "get_game: persona recorded with ids, thinking, strength, version, origin",
-          (p1.get("persona") or {}).get("status") == "recorded" and p1["persona"].get("playing") == "balanced@1"
-          and p1["persona"].get("thinking") and p1["persona"].get("configVersion"), p1.get("persona"))
-    check(rec, "get_game: rematch relationship (P1 lists its rematch)", (p1.get("persona") or {}).get("rematches"),
-          (p1.get("persona") or {}).get("rematches"))
-    check(rec, "get_game: ciRequests counts", p1.get("ciRequests"), p1.get("ciRequests"))
-    if "cont" in o:
-        c = (o["cont"].get("ci") or {}).get("persona") or {}
-        check(rec, "get_game: substitution relationship", c.get("origin") == "substitution" and c.get("substitutionOf") == gids.get("orig"),
-              (c.get("origin"), c.get("substitutionOf")))
-        orig = (o.get("orig") or {}).get("ci") or {}
-        check(rec, "get_game on the original game: continuedAs", (orig.get("continuedAs") or {}).get("gameId") == gids["cont"],
-              orig.get("continuedAs"))
-    if "normal" in o:
-        n = (o["normal"].get("ci") or {})
-        check(rec, "get_game: context recoveries after the restart", any(x.get("recovery") == "restored" for x in n.get("contextRecoveries") or []),
-              n.get("contextRecoveries"))
-    h = (o.get("hist") or {}).get("ci") or {}
-    check(rec, "3Ur7G42l (before phase 2): no persona record, said so; decision logs still complete",
-          (h.get("persona") or {}).get("status") == "none" and (h.get("decisionLogging") or {}).get("status") == "available"
-          and (h.get("decisionLogging") or {}).get("logged") == 15, (h.get("persona"), h.get("decisionLogging")))
-    d = o.get("decisions") or {}
-    check(rec, "get_ci_decisions: persona part on each decision", d.get("decisions") and all("persona" in x for x in d["decisions"]))
-    check(rec, "get_ci_move: persona conventions documented", "persona" in ((o.get("move") or {}).get("conventions") or {}))
-    cfg = o.get("config") or {}
-    check(rec, "get_ci_configuration: tbase capabilities and persona mix", cfg.get("ciCapabilities") and cfg.get("personaRecordedLast30Days"),
-          (cfg.get("ciCapabilities") or {}).get("ci"))
-    st = (o.get("stats") or {}).get("persona") or {}
-    check(rec, "get_ci_statistics: persona breakdown, fallbacks, recovery", st.get("gamesWithRecord") and "fallbacks" in st
-          and st.get("contextRecovery"), {k: st.get(k) for k in ("gamesWithRecord", "origin", "fallbacks", "contextRecovery")})
-    txt = json.dumps(o)
-    check(rec, "no user names in the MCP answers", A_ID not in txt.lower() and B_ID not in txt.lower())
-
-
 # ---------------------------------------------------------------- run
 members = (login(args.user_a), login(args.user_b))
 g1 = None
@@ -799,11 +736,6 @@ for f in ("p1", "p2", "p3", "p4", "p5", "p6"):
     except Exception as e:  # one broken scenario must not stop the suite
         rec = records[-1] if records else new_rec(f)
         check(rec, "scenario ran without an exception", False, f"{type(e).__name__}: {e}")
-time.sleep(5)
-try:
-    p7_mcp({k: v for k, v in gids.items() if v})
-except Exception as e:
-    check(records[-1], "scenario ran without an exception", False, f"{type(e).__name__}: {e}")
 
 fails = [r for r in results if not r[2]]
 os.makedirs(args.out, exist_ok=True)

@@ -11,9 +11,9 @@ import play.api.libs.ws.StandaloneWSClient
 import lila.core.chessmenAi as cai
 import lila.db.dsl.{ *, given }
 
-/* chessmen: CM-P054, playground settings kept by the chess.men site (SSCH) and changed by admins through the admin
- * MCP: the tester lists (master level, planted chances, characters) and a fixed list of switches (`switches` below,
- * each with its allowed values; anything else is ignored).
+/* chessmen: CM-P054, playground settings kept by the chess.men site (SSCH) and changed by admins through the site's
+ * admin tools: the tester lists (master level, planted chances, characters) and a fixed list of switches
+ * (`switches` below, each with its allowed values; anything else is ignored).
  *
  * Every `refresh` (60 s) lila asks the site (GET <chessmen.site-url>/api/play/settings) with a pass signed by its
  * own settings key (chessmen.settings.key-id / private-key; a key pair only for this, one per environment; act

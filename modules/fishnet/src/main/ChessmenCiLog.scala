@@ -146,7 +146,7 @@ final class ChessmenCiLog(
         )
       )
 
-  /* TASK #024 phase 2: what tbase said it can play, as lila last read it (for the MCP configuration tool) */
+  /* TASK #024 phase 2: what tbase said it can play, as lila last read it (for diagnostics) */
   def capabilities(answer: JsObject): Unit =
     write("capabilities"):
       metaColl.update.one(

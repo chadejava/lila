@@ -13,8 +13,6 @@ AI's persona (strategy queenOdds@1, start position) and the decision log's plan 
       level), origin rematch, start position switched.
   Q4  random colour (10+5): a queen-odds game with the computer's queen missing on its own side.
   Q5  bad input (time 1+0, colour green): no game, back to /queen-odds.
-  Q6  MCP: get_queen_odds_games lists Q1 with sources, book status, transition; get_game has the PGN with clocks;
-      get_ci_decisions has the plan.
 
 Usage (on the dev server):
   cd ~/lila-fork && cp lila/chessmen/tests/queen_odds_test.py . && lila-db-seed/venv/bin/python queen_odds_test.py https://dev.chess.men
@@ -499,41 +497,6 @@ def q5():
           r.status_code)
 
 
-def q6(gids):
-    rec = new_rec("Q6 MCP")
-    code = r'''
-import json, sys, os
-sys.path.insert(0, os.path.expanduser("~/lila-fork/mcp"))
-import chessmen_mcp as m
-gids = json.loads(sys.argv[1])
-out = {"list": json.loads(m.get_queen_odds_games(20, 2)), "game": json.loads(m.get_game(gids["q1"])),
-       "dec": json.loads(m.get_ci_decisions(gids["q1"], 0, 60, 60))}
-print(json.dumps(out, default=str))
-'''
-    env = dict(os.environ, CM_ENV="dev", CM_HOST="dev.chess.men", CM_TOOLS=f"{D}/lila/chessmen/tools",
-               CM_MCP_ADMINS="", CM_MCP_PLAYER_NUMBERS="9990000000-9990000999")
-    r = subprocess.run([f"{D}/mcp-venv/bin/python", "-c", code, json.dumps(gids)], capture_output=True, text=True, env=env)
-    try:
-        o = json.loads(r.stdout.strip().splitlines()[-1])
-    except Exception:
-        check(rec, "MCP functions ran", False, (r.stderr or r.stdout)[-400:])
-        return
-    lst = {x["gameId"]: x for x in (o.get("list") or {}).get("games", [])}
-    q = lst.get(gids["q1"]) or {}
-    check(rec, "get_queen_odds_games lists Q1 with sources, book status and transition",
-          q and q.get("sources") and q.get("bookStatus") and q.get("loggedDecisions"),
-          {k: q.get(k) for k in ("sources", "bookStatus", "playedWithoutBook", "transition", "missingPlies")})
-    check(rec, "get_queen_odds_games lists the rematch and Q2", all(gids[k] in lst for k in ("q3", "q2") if k in gids),
-          list(lst)[:6])
-    gm = o.get("game") or {}
-    check(rec, "get_game: PGN with clocks, persona queenOdds@1",
-          gm.get("pgn") and "%clk" in gm["pgn"] and ((gm.get("ci") or {}).get("persona") or {}).get("strategy") == "queenOdds@1",
-          ((gm.get("ci") or {}).get("persona") or {}).get("strategy"))
-    dec = (o.get("dec") or {}).get("decisions") or []
-    check(rec, "get_ci_decisions: plan on every decision", dec and all(d.get("plan") for d in dec), len(dec))
-    check(rec, "conventions explain queen odds", "queenOdds" in ((o.get("dec") or {}).get("conventions") or {}))
-
-
 # ---------------------------------------------------------------- run
 gids = {}
 g1 = None
@@ -557,12 +520,6 @@ for f in ("q1", "q2", "q3", "q4", "q5"):
 for r in records:
     if r.get("game"):
         gids[r["label"].split()[0].lower()] = r["game"]
-time.sleep(5)
-if "q1" in gids:
-    try:
-        q6(gids)
-    except Exception as e:
-        check(new_rec("Q6 MCP"), "ran", False, f"{type(e).__name__}: {e}")
 passed = sum(1 for x in results if x[2])
 failed = [x for x in results if not x[2]]
 print(f"\n{passed} passed, {len(failed)} failed")
