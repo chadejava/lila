@@ -49,7 +49,8 @@ final class Env(
     case "video" :: "sheet" :: Nil =>
       sheet.fetchAll.map(nb => s"Processed $nb videos")
 
-  if mode.isProd then
+  // chessmen: the video list downloads are off unless switched on
+  if mode.isProd && appConfig.getOptional[Boolean]("chessmen.video-sync").getOrElse(false) then
     scheduler.scheduleWithFixedDelay(6.hours, 6.hours): () =>
       sheet.fetchAll.logFailure(logger)
 

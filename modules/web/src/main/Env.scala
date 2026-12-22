@@ -114,7 +114,9 @@ final class Env(
     endpoint = config.influxEventEndpoint,
     env = config.influxEventEnv
   )
-  if mode.isProd then scheduler.scheduleOnce(5.seconds)(influxEvent.start())
+  // chessmen: no start event to the upstream monitoring server unless switched on
+  if mode.isProd && appConfig.getOptional[Boolean]("chessmen.start-event").getOrElse(false) then
+    scheduler.scheduleOnce(5.seconds)(influxEvent.start())
 
   wire[PagerDuty]
 

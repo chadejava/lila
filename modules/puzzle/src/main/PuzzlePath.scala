@@ -76,4 +76,4 @@ h":"5B7ADA38","planCacheKey":"7FF0C349","queryFramework":"classic","reslen":286,
   def isStale = colls
     .path(_.primitiveOne[Long](emptyBdoc, "gen"))
     .map:
-      _.forall(_ < nowInstant.minusDays(1).toMillis)
+      _.exists(_ < nowInstant.minusDays(1).toMillis) // chessmen: no paths at all is not stale

@@ -173,7 +173,9 @@ object Chessmen:
     )
     ChessmenServerApi.load(
       config.getOptional[String]("chessmen.server-api.key-id"),
-      config.getOptional[String]("chessmen.server-api.public-key")
+      config.getOptional[String]("chessmen.server-api.public-key"),
+      config.getOptional[String]("chessmen.server-api.next-key-id"),
+      config.getOptional[String]("chessmen.server-api.next-public-key")
     )
     // sign-in hand-over with the chess.men C# site (ChessmenHandover); site names as at Raynoe
     ChessmenHandover.load(

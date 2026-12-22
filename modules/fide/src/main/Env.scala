@@ -73,7 +73,8 @@ final class Env(
     appConfig.get[Url]("fide.ratings.url")
   )
 
-  if mode.isProd then
+  // chessmen: the FIDE player list download is off unless switched on
+  if mode.isProd && appConfig.getOptional[Boolean]("chessmen.fide-sync").getOrElse(false) then
     scheduler.scheduleWithFixedDelay(1.hour, 1.hour): () =>
       if nowDateTime.getHour == 4
       then fideSync()

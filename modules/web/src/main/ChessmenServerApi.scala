@@ -18,11 +18,13 @@ object ChessmenServerApi:
 
   @volatile private var keys: Map[String, PublicKey] = Map.empty
 
-  def load(kid: Option[String], pem: Option[String]): Unit =
-    keys = (for
-      k <- kid.filter(_.nonEmpty)
-      p <- pem.flatMap(readPem)
-    yield Map(k -> p)).getOrElse(Map.empty)
+  // a second key pair may be listed while the sender switches keys: both are accepted
+  def load(kid: Option[String], pem: Option[String], nextKid: Option[String] = None, nextPem: Option[String] = None): Unit =
+    def one(k: Option[String], p: Option[String]) = (for
+      k <- k.filter(_.nonEmpty)
+      p <- p.flatMap(readPem)
+    yield k -> p).toList
+    keys = (one(kid, pem) ++ one(nextKid, nextPem)).toMap
     lila
       .log("chessmen")
       .info(s"Server API (Chess Stream): ${if keys.isEmpty then "off, no public key" else keys.keys.mkString(", ")}")

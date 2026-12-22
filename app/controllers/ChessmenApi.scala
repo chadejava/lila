@@ -507,10 +507,12 @@ final class ChessmenApi(env: Env) extends LilaController(env):
             val coll = env.mongo.mainDb(lila.core.config.CollName(name))
             val parsed = for
               q <- (js \ "q").asOpt[JsObject].fold(Right(BSONDocument.empty))(doc(_, 0))
-              _ <- onlyFields.fold(Right(())): fs =>
-                if keysOf(q).forall(k => k.startsWith("$") || fs(k)) then Right(()) else Left("Field not allowed.")
+              _ <-
+                if keysOf(q).forall(k => k.startsWith("$") || onlyFields(top(k))) then Right(())
+                else Left("Field not allowed.")
               p <- projection((js \ "p").asOpt[JsObject], onlyFields)
               s <- (js \ "s").asOpt[JsObject].fold(Right(BSONDocument.empty))(sortDoc)
+              _ <- if s.elements.forall(e => onlyFields(top(e.name))) then Right(()) else Left("Field not allowed.")
             yield (q, p, s)
             parsed match
               case Left(why) => bad(why)
@@ -559,7 +561,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
         Json.obj(
           "files" -> files.map((f, at) => Json.obj("name" -> f, "modified" -> at.toString)),
           "matched" -> matched,
-          "lines" -> lines.map((i, l) => Json.arr(i, l))
+          "lines" -> lines.map((i, at, l) => Json.arr(i, l, at.fold[JsValue](JsNull)(a => JsString(a.toString))))
         )
       )
 
@@ -625,23 +627,41 @@ private object ChessmenRecords:
   import reactivemongo.api.bson.*
 
   val maxDocs = 5000
-  // collection -> the only fields that may be read or filtered (None = the whole record)
-  val collections: Map[String, Option[Set[String]]] = Map(
-    "game5" -> none,
-    "user_perf" -> none,
-    "user4" -> Set("_id", "createdAt").some,
-    "chessmen_ci_persona" -> none,
-    "chessmen_ci_move" -> none,
-    "chessmen_ci_game" -> none,
-    "chessmen_ci_config" -> none,
-    "chessmen_ci_meta" -> none,
-    "chessmen_internal_rating" -> none,
-    "chessmen_ai_rating" -> none
+  private def fields(s: String) = s.split(' ').toSet
+  // fixed list: collection -> the only top-level fields that may be read, filtered or sorted on;
+  // no account data beyond the id and the creation date
+  val collections: Map[String, Set[String]] = Map(
+    "game5" -> fields(
+      "_id us wid ca ua t an pgni pl p0 p1 is ps pg hp s st c ph cc cl ur cd mt cw cb ra v chd bm so tid iid sid tv w if ck do rules ab ai od ta"
+    ),
+    "user_perf" -> fields(
+      "_id antichess atomic blitz bullet chess960 classical correspondence crazyhouse horde kingOfTheHill puzzle racingkings rapid standard threeCheck ultrabullet"
+    ),
+    "user4" -> fields("_id createdAt"),
+    "chessmen_ci_persona" -> fields(
+      "_id aiColor algorithm artifacts assignment at book chances character configVersion difficulty easier event firstAiPly from ladder ladderBasis level master opponentBand opponentRating origin playing relief rematchDepth roam speed start steer strategy strength theme thinking timeControl unrated v"
+    ),
+    "chessmen_ci_move" -> fields(
+      "_id at attempts candidates ci color decision engine fen g move persona phase plan ply timing"
+    ),
+    "chessmen_ci_game" -> fields(
+      "_id aiColor at ci contextRecoveries end engine level origin originalGame persona personality previousGame profile rated speed startPly timeControl"
+    ),
+    "chessmen_ci_config" -> fields("_id algorithmVersion fetchedAt selector settings"),
+    "chessmen_ci_meta" -> fields(
+      "_id algorithmVersion at ci configVersion dropped failed maxPending retentionDays since updatedAt written"
+    ),
+    "chessmen_internal_rating" -> fields(
+      "_id at black counted plies reason relief reliefLosses speed status testGame testNote white winner"
+    ),
+    "chessmen_ai_rating" -> fields("_id at d key nb r seed speed v")
   )
+  def top(k: String) = k.takeWhile(_ != '.')
   val statFields = Set("count", "size", "storageSize", "totalIndexSize", "avgObjSize")
   private val operators =
     Set("$gte", "$gt", "$lte", "$lt", "$in", "$nin", "$exists", "$eq", "$ne", "$or", "$and", "$regex")
   val levelLine = "^\\S+ \\[(?i:error|warn)\\].*".r
+  private val lineTime = "^(\\d{2}):(\\d{2}):(\\d{2})[.,].*".r
 
   def keysOf(d: BSONDocument): List[String] = d.elements.toList.flatMap: e =>
     e.value match
@@ -678,13 +698,17 @@ private object ChessmenRecords:
         else if k == "$regex" && !v.asOpt[String].exists(_.startsWith("^")) then Left("Only a ^ prefix $regex.")
         else value(v, depth).map(k -> _)).map(BSONDocument(_))
 
-  def projection(p: Option[JsObject], only: Option[Set[String]]): Either[String, BSONDocument] =
-    val fields = p.fold(List.empty[(String, Int)])(_.fields.toList.map((k, v) => k -> v.asOpt[Int].getOrElse(1)))
-    only match
-      case Some(fs) => Right(BSONDocument(fs.toList.map(_ -> BSONInteger(1))))
-      case None =>
-        if fields.exists((k, _) => k.startsWith("$")) then Left("Bad projection.")
-        else Right(BSONDocument(fields.map((k, v) => k -> BSONInteger(if v == 0 then 0 else 1))))
+  // always an inclusion projection inside the fixed list: asked fields (dotted paths allowed)
+  // or, by default, every allowed field minus the excluded ones
+  def projection(p: Option[JsObject], only: Set[String]): Either[String, BSONDocument] =
+    val asked = p.fold(List.empty[(String, Int)])(_.fields.toList.map((k, v) => k -> v.asOpt[Int].getOrElse(1)))
+    if asked.exists((k, _) => k.startsWith("$") || !only(top(k))) then Left("Bad projection.")
+    else
+      val (in, out) = asked.partition(_._2 != 0)
+      val keep =
+        if in.nonEmpty then in.map(_._1).filterNot(k => out.exists(_._1 == k))
+        else (only -- out.map(_._1)).toList.sorted
+      Right(BSONDocument(keep.map(_ -> BSONInteger(1))))
 
   def sortDoc(s: JsObject): Either[String, BSONDocument] =
     if s.keys.exists(_.startsWith("$")) then Left("Bad sort.")
@@ -728,22 +752,43 @@ private object ChessmenRecords:
 
   def logLines(c: play.api.Configuration, hours: Int, limit: Int)(
       keep: String => Boolean
-  ): (List[(String, java.time.Instant)], List[(Int, String)], Int) =
-    val cutoff = System.currentTimeMillis - hours * 3600_000L
-    val chosen = files(c).filter(_.lastModified >= cutoff)
-    val buf = scala.collection.mutable.Queue.empty[(Int, String)]
+  ): (List[(String, java.time.Instant)], List[(Int, Option[java.time.Instant], String)], Int) =
+    val cutoffMs = System.currentTimeMillis - hours * 3600_000L
+    val chosen = files(c).filter(_.lastModified >= cutoffMs)
+    val zone = java.time.ZoneId.systemDefault
+    val buf = scala.collection.mutable.Queue.empty[(Int, Option[java.time.Instant], String)]
     var matched = 0
     chosen.zipWithIndex.foreach: (f, i) =>
       scala.util.Try:
+        // lines only carry the local time of day: count the day changes, then date them back
+        // from the file's last change
+        val kept = scala.collection.mutable.ArrayBuffer.empty[(Int, Int, String)] // day, second of day, line
+        var day = 0
+        var last = -1
         val raw = java.io.FileInputStream(f)
         val in = if f.getName.endsWith(".gz") then java.util.zip.GZIPInputStream(raw) else raw
         val src = scala.io.Source.fromInputStream(in)(using scala.io.Codec.UTF8.onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE))
         try
           src.getLines.foreach: raw =>
             val l = ansi.replaceAllIn(raw, "")
-            if keep(l) then
-              matched += 1
-              buf.enqueue(i -> l.take(2000))
-              if buf.sizeIs > limit then buf.dequeue()
+            val sec = l match
+              case lineTime(h, m, s) => h.toInt * 3600 + m.toInt * 60 + s.toInt
+              case _ => -1
+            if sec >= 0 then
+              if last >= 0 && sec + 3600 < last then day += 1
+              last = sec
+            if keep(l) then kept += ((day, last.atLeast(0), l.take(2000)))
         finally src.close()
+        val end = java.time.Instant.ofEpochMilli(f.lastModified).atZone(zone)
+        val endDate = if last > end.toLocalTime.toSecondOfDay + 3600 then end.toLocalDate.minusDays(1) else end.toLocalDate
+        kept.foreach: (d, sec, l) =>
+          val at = endDate
+            .minusDays(day - d)
+            .atStartOfDay(zone)
+            .plusSeconds(sec)
+            .toInstant
+          if at.toEpochMilli >= cutoffMs then
+            matched += 1
+            buf.enqueue((i, at.some, l))
+            if buf.sizeIs > limit then buf.dequeue()
     (chosen.map(f => f.getName -> java.time.Instant.ofEpochMilli(f.lastModified)), buf.toList, matched)
