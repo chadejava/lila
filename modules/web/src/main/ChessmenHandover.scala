@@ -54,6 +54,8 @@ object ChessmenHandover:
         s"out ${if own.isDefined && siteName.isDefined then "on" else "off"}"
 
   def canReceive = keys.nonEmpty && selfName.isDefined
+  // CM-P054: the C# site's name, also the audience of lila's settings requests (ChessmenSettings)
+  def siteAudience: Option[String] = siteName
   def canSend = own.isDefined && siteName.isDefined
 
   private def pemBody(pem: String, kind: String) =

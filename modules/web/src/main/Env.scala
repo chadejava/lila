@@ -62,6 +62,29 @@ final class Env(
     yield url -> host
   )
 
+  // chessmen: CM-P054, playground settings from the chess.men site (tester lists), 60 s cache, last known values in
+  // the database; chessmen.settings { enabled, override, key-id, private-key, refresh }
+  val chessmenSettings = ChessmenSettings(
+    ws,
+    db(CollName("chessmen_setting_cache")),
+    ChessmenSettings.Config(
+      enabled = appConfig.getOptional[Boolean]("chessmen.settings.enabled").getOrElse(false),
+      overrideConfig = appConfig.getOptional[Boolean]("chessmen.settings.override").getOrElse(false),
+      keyId = appConfig.getOptional[String]("chessmen.settings.key-id"),
+      privateKey = appConfig.getOptional[String]("chessmen.settings.private-key"),
+      refresh = appConfig
+        .getOptional[Int]("chessmen.settings.refresh-seconds")
+        .getOrElse(60)
+        .atLeast(15)
+        .atMost(600)
+        .seconds
+    ),
+    for
+      url <- appConfig.getOptional[String]("chessmen.site-direct").filter(_.startsWith("http"))
+      host <- appConfig.getOptional[String]("chessmen.site-direct-host").filter(_.nonEmpty)
+    yield url -> host
+  )
+
   // chessmen: anonymous visitor memory and the hidden guest estimate (TASK #026 phase 2B, dev only:
   // chessmen.guest.enabled; docs/GUEST_PERSONALIZATION.md)
   val chessmenGuest = ChessmenGuest(
