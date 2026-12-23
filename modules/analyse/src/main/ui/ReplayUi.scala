@@ -1,7 +1,6 @@
 package lila.analyse
 package ui
 
-import chess.format.Fen
 import chess.format.pgn.PgnStr
 import chess.variant.*
 import play.api.libs.json.*
@@ -57,14 +56,6 @@ final class ReplayUi(helpers: Helpers)(analyseUi: AnalyseUi):
   )(using ctx: Context) =
 
     import pov.*
-
-    val imageLinks = frag(
-      a(cls := "text game-gif", dataIcon := Icon.Download)(trans.site.gameAsGIF()),
-      copyMeLink(
-        fenThumbnailUrl(Fen.write(pov.game.position).opening, pov.color.some, pov.game.variant),
-        trans.site.positionAsImage()
-      )(cls := "position-gif")
-    )
 
     val shareLinks = frag(
       a(dataIcon := Icon.Expand, cls := "text embed-howto")(trans.site.embedInYourWebsite()),
@@ -185,10 +176,7 @@ final class ReplayUi(helpers: Helpers)(analyseUi: AnalyseUi):
                         strong("FEN"),
                         copyMeInput("")(cls := "analyse__underboard__fen")
                       ),
-                      div(
-                        strong("Image"),
-                        imageLinks
-                      ),
+                      // chessmen: no "Image" links (game GIF, position image): they need the upstream GIF server
                       div(
                         strong("Share"),
                         shareLinks

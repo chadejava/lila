@@ -31,6 +31,8 @@ object Chessmen:
     "study" -> List("/study", "/api/study"),
     // chessmen: fishnet worker endpoints and the "get fishnet" page: we run no fishnet workers (TASK #019)
     "fishnet" -> List("/fishnet", "/get-fishnet"),
+    // chessmen: game GIF and position images need the upstream GIF server (M-125)
+    "gif-export" -> List("/game/export/gif", "/export/fen.gif"),
     "broadcasts" -> List(
       "/broadcast",
       "/api/broadcast",
