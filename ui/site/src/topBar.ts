@@ -161,6 +161,44 @@ export default function () {
   }
 
   {
+    // chessmen: M-127, the person menu's items come from the chess.men site (one list for both sites). Read after
+    // the page is ready, with the chess.men cookie; no answer, a wrong account or an error: the page keeps its
+    // own My games and Sign out. Never waits longer than 4 seconds and never blocks the page or a game.
+    const menu = document.querySelector<HTMLElement>('#top details.cm-user[data-cm-menu]');
+    const url = menu?.dataset.cmMenu;
+    if (menu && url && 'AbortController' in window)
+      setTimeout(() => {
+        const abort = new AbortController();
+        const timer = setTimeout(() => abort.abort(), 4000);
+        fetch(url, { credentials: 'include', signal: abort.signal, cache: 'no-store' })
+          .then(r => (r.ok ? r.json() : undefined))
+          .then((d?: { items?: { key: string; label: string; url: string; badge?: string }[] | null }) => {
+            const list = menu.querySelector<HTMLElement>('.cm-user__menu');
+            const signOut = list?.querySelector('form');
+            if (!list || !signOut || !Array.isArray(d?.items) || !d.items.length) return;
+            list.querySelectorAll('a.cm-user__item').forEach(a => a.remove());
+            for (const item of d.items) {
+              if (item.key === 'signout') continue; // this site's own sign-out form (signs out of both sites)
+              if (!/^https?:\/\//.test(item.url)) continue;
+              const a = document.createElement('a');
+              a.className = 'cm-user__item' + (item.badge ? ' cm-user__item--notes' : '');
+              a.href = item.url;
+              a.textContent = item.label;
+              if (item.badge) {
+                const count = document.createElement('span');
+                count.className = 'cm-user__count';
+                count.textContent = item.badge;
+                a.appendChild(count);
+              }
+              list.insertBefore(a, signOut);
+            }
+          })
+          .catch(() => {})
+          .finally(() => clearTimeout(timer));
+      }, 50);
+  }
+
+  {
     // cli
     const $wrap = $('#clinput');
     if (!$wrap.length) return;

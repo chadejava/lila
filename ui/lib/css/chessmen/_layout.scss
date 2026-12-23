@@ -286,6 +286,27 @@ html:not(.transp) body {
       }
     }
 
+    // M-127: the unread count next to "Notifications" (the person menu from the chess.men site)
+    .cm-user__item--notes {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cm-user__count {
+      min-width: 20px;
+      padding: 0 6px;
+      box-sizing: border-box;
+      border-radius: 10px;
+      background: $c-primary;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 20px;
+      text-align: center;
+    }
+
     @media (max-width: 649.98px) {
       .cm-user__number {
         display: none;

@@ -52,7 +52,8 @@ trait AssetFullHelper:
     val sockets = webSocketConfig.csps.get().value.map(x => s"ws://$x")
     val localDev = secure.not.so(List("http://127.0.0.1:3000", "http://localhost:8666"))
     val csp = lila.web.ContentSecurityPolicy.page:
-      sockets ::: analyseEndpoints.explorer :: analyseEndpoints.tablebase :: localDev
+      sockets ::: analyseEndpoints.explorer :: analyseEndpoints.tablebase :: localDev :::
+        lila.web.Chessmen.siteUrl.toList // chessmen: M-127, the person menu list from the chess.men site
     // chessmen: Google Analytics only when it really collects (production, after the visitor's consent the page
     // script loads gtag.js); debug and off allow nothing from Google, so nothing can be sent by mistake
     if lila.web.ChessmenAnalytics.collects then

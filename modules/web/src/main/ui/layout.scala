@@ -152,8 +152,9 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
     )
 
   /* chessmen: the signed-in header ends like the chess.men C# site's: the person icon with the player's number
-   * (shown only to its owner) opening a small menu, then the settings button (lila's own account and settings
-   * menu, "dasher"). Coaching links go to the chess.men site through the sign-in hand-over. */
+   * (shown only to its owner) opening the person menu, then the settings button (lila's own settings menu,
+   * "dasher"). M-127: the menu's items come from the chess.men site (data-cm-menu, read by the page script after
+   * load, with the chess.men cookie); this page has only My games and Sign out, kept when the site does not answer. */
   def chessmenAccount(me: User)(using ctx: Context) =
     val number = me.username.value
     val prefs = trans.preferences.preferences.txt()
@@ -165,7 +166,10 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
       case Array(b) => (b, "")
       case _ => ("", "")
     frag(
-      tag("details")(cls := "cm-user")(
+      tag("details")(
+        cls := "cm-user",
+        Chessmen.siteUrl.map(s => attr("data-cm-menu") := s"${s.stripSuffix("/")}/api/play/menu?n=$number")
+      )(
         tag("summary")(cls := "cm-user__toggle", title := yours, aria.label := yours)(
           ChessmenUi.icon("user-round"),
           span(cls := "cm-user__number")(number)
