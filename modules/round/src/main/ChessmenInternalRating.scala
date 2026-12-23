@@ -302,7 +302,8 @@ object ChessmenInternalRating:
 
   // CM-P006: the ladder levels share one rating across speeds for now ("all"); other profiles have one per speed
   val sharedSpeed = "all"
-  def isLadder(key: String) = cai.Ladder.levelOf(key).isDefined
+  // chessmen: M-140, the rating steps too (one rating across speeds, measured for the step choice)
+  def isLadder(key: String) = cai.Ladder.levelOf(key).isDefined || cai.steps.has(key)
   def aiSpeed(key: String, pk: PerfKey) = if isLadder(key) then sharedSpeed else pk.value
   def aiId(key: String, pk: PerfKey) = s"$key:${aiSpeed(key, pk)}"
 

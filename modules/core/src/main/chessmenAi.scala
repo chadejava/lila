@@ -152,6 +152,9 @@ object chessmenAi:
       // CM-P006: the member's strength-ladder level 1-7 (tbase profile member-L<n>), pinned; None = no ladder
       ladder: Option[Int] = None,
       ladderBasis: Option[LadderBasis] = None,
+      // chessmen: M-140, a rating step (tbase profile key from chessmen.ai-fallback.steps), pinned; it replaces the
+      // ladder level and the event profile for members in the steps' rating range
+      step: Option[String] = None,
       // CM-P011: a relief game (after a losing streak): the streak, the difficulty it would have had, the one it plays
       relief: Option[ReliefInfo] = None,
       // CM-P021: the master level (tbase profile member-master), pinned; it replaces the ladder and the event profile
@@ -186,7 +189,7 @@ object chessmenAi:
     def difficulty: String = relief.fold(normalDifficulty)(_.played)
     def normalDifficulty: String =
       character.fold(
-        if master then Master.key else ladder.fold(event.fold(profile)(_ + profile))(Ladder.key)
+        if master then Master.key else step.getOrElse(ladder.fold(event.fold(profile)(_ + profile))(Ladder.key))
       )(Character.key(_, speed))
 
   object Persona:
@@ -268,6 +271,40 @@ object chessmenAi:
     val defaultTargets = Vector(300, 600, 900, 1200, 1500, 1800, 2100)
     def key(n: Int): String = s"member-L$n"
     def levelOf(key: String): Option[Int] = key.stripPrefix("member-L").toIntOption.filter(_ => key.startsWith("member-L"))
+  /* chessmen: M-140, rating steps. A member whose hidden rating for the speed is in [from, to) plays, in a new Quick
+   * Pairing game, an AI substitution or an assignment game in standard play, the step whose rating is closest to
+   * (rating - offset), as the ladder does (CM-P006): a step's rating is its target until its own hidden rating (shared
+   * across speeds) is settled, then the measured one. It replaces the ladder level and the event profile; master and
+   * characters come first. Relief plays the step below, or `reliefBelow` below the first step; a rematch keeps the
+   * step. Members outside the range are not affected. The profile keys and targets are config only:
+   * chessmen.ai-fallback.steps { enabled, from, to, offset, levels = [{ key, target }], relief-below,
+   * settled-deviation }. Off unless configured; needs persona records. Guests never. */
+  case class Steps(
+      enabled: Boolean = false,
+      from: Int = 0,
+      to: Int = 0,
+      offset: Int = 120,
+      levels: Vector[(String, Int)] = Vector.empty,
+      reliefBelow: Option[String] = None,
+      settledDeviation: Double = 100
+  ):
+    def has(key: String): Boolean = levels.exists(_._1 == key)
+    def below(key: String): Option[String] = levels.indexWhere(_._1 == key) match
+      case 0 => reliefBelow
+      case i if i > 0 => levels(i - 1)._1.some
+      case _ => none
+  @volatile private var stepsV = Steps()
+  def steps: Steps = stepsV
+  def setSteps(st: Steps): Unit = stepsV = st
+  def stepPick(rating: Int, st: Steps = stepsV): Option[String] =
+    if !st.enabled || st.levels.isEmpty || rating < st.from || rating >= st.to then None
+    else
+      val goal = rating - st.offset
+      val rated = st.levels.zipWithIndex.map { case ((key, target), i) =>
+        val r = ladderMeasuredV.get(key).filter(_._2 < st.settledDeviation).fold(target)(_._1.round.toInt)
+        (key, r, i)
+      }
+      rated.minBy((_, r, i) => (math.abs(r - goal), i))._1.some // a tie: the lower step
   /* CM-P021 (lila-fork/docs/reports/CM-P021_MASTER_DESIGN.md): the master level above expert (tbase profile
    * member-master, about 2400, with its opening book). A member's new Quick Pairing game against the AI Player, or an AI
    * substitution for a member, in standard play, plays it when the member's hidden rating for the speed is at least
@@ -588,6 +625,14 @@ object chessmenAi:
             startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
         )
         .flatMap(ladderPick(_))
+      // chessmen: M-140, a rating step replaces the ladder level for members in the steps' range
+      val usualStep = opponentRating
+        .filter(_ =>
+          !usualMaster && ch.isEmpty && !pinned && memberGame && strategy == Persona.baselineStrategy &&
+            startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
+        )
+        .flatMap(stepPick(_))
+      val step = usualStep.map(k => if easier > 0 then stepsV.below(k).getOrElse(k) else k)
       val picked =
         if easier == 0 then usualPick
         else if usualMaster then
@@ -618,8 +663,9 @@ object chessmenAi:
                 opponentBand.exists(b => b >= 1 && b <= 5)
           ),
           opponentRating = opponentRating.filter(_ => s.logRating),
-          ladder = picked.map(_._1),
-          ladderBasis = picked.map(_._2),
+          ladder = if step.isDefined then None else picked.map(_._1),
+          ladderBasis = if step.isDefined then None else picked.map(_._2),
+          step = step,
           master = isMaster,
           // CM-P028: a character plays its own book (tbase profile), no persona letter
           book = Persona.bookFor(
@@ -636,7 +682,7 @@ object chessmenAi:
           steer = steer.filter(_ => origin == "assignment" && startFen.isEmpty).take(40) // CM-P037 A4
           ),
           reliefLosses,
-          picked.map(_._1),
+          if step.isDefined then None else picked.map(_._1),
           rating = opponentRating,
           member = member
         )
@@ -664,7 +710,9 @@ object chessmenAi:
       // CM-P021: from master one step down is expert (ladder off) or the top ladder level
       val played =
         if p.master then (if ladderV.enabled && ladderV.targets.nonEmpty then Ladder.key(ladderV.targets.size) else "member-expert")
-        else normalLevel.fold(reliefBand(p.level))(l => Ladder.key(math.max(1, l - r.steps)))
+        else
+          p.step.fold(normalLevel.fold(reliefBand(p.level))(l => Ladder.key(math.max(1, l - r.steps)))): k =>
+            stepsV.below(k).getOrElse(reliefBand(p.level)) // chessmen: M-140, one step down
       // CM-P039: a strong player keeps the level; tbase plants chances instead
       if c.allows(member) && rating.exists(_ >= c.reliefFrom) then
         p.copy(relief = ReliefInfo(n, p.normalDifficulty, p.normalDifficulty, chance = true).some)
@@ -723,6 +771,7 @@ object chessmenAi:
               // CM-P006: a rematch keeps the level (as it keeps the strength)
               ladder = prev.flatMap(_.ladder),
               ladderBasis = prev.flatMap(_.ladderBasis),
+              step = prev.flatMap(_.step), // chessmen: M-140, a rematch keeps the step
               // CM-P011: a rematch after a relief loss or draw stays relief; after the member's win it is a normal game
               relief = prev.flatMap(_.relief).filter(_ => reliefV.enabled && !memberWon),
               // CM-P021: a rematch keeps the master level (as it keeps the strength)

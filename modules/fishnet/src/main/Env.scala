@@ -263,6 +263,30 @@ final class Env(
         settledDeviation = (ladderConf.getOptional[Int]("settled-deviation") | 100).toDouble
       )
     if cai.ladder.enabled then lila.log("chessmenAi").info(s"AI strength ladder: ${cai.ladder}")
+    // chessmen: M-140, rating steps (chessmen.ai-fallback.steps { enabled, from, to, offset, levels = [{ key, target }],
+    // relief-below, settled-deviation }); a key must be a tbase profile key
+    val stepsConf = aiConf.getOptional[Configuration]("steps") | Configuration.empty
+    val keyOk = "^[a-z][a-z0-9-]{1,63}$".r
+    val stepLevels = stepsConf
+      .getOptional[Seq[Configuration]]("levels")
+      .getOrElse(Nil)
+      .flatMap: c =>
+        for
+          k <- c.getOptional[String]("key").map(_.trim).filter(keyOk.matches)
+          t <- c.getOptional[Int]("target")
+        yield k -> t
+      .toVector
+    cai.setSteps:
+      cai.Steps(
+        enabled = cai.personaSettings.enabled && (stepsConf.getOptional[Boolean]("enabled") | false) && stepLevels.nonEmpty,
+        from = stepsConf.getOptional[Int]("from") | 0,
+        to = stepsConf.getOptional[Int]("to") | 0,
+        offset = (stepsConf.getOptional[Int]("offset") | 120).atLeast(0).atMost(600),
+        levels = stepLevels,
+        reliefBelow = stepsConf.getOptional[String]("relief-below").map(_.trim).filter(keyOk.matches),
+        settledDeviation = (stepsConf.getOptional[Int]("settled-deviation") | 100).toDouble
+      )
+    if cai.steps.enabled then lila.log("chessmenAi").info(s"AI rating steps: ${cai.steps}")
     // CM-P011: relief after a losing streak (chessmen.ai-fallback.relief { enabled, losses, window-hours, steps, min-plies })
     val reliefConf = aiConf.getOptional[Configuration]("relief") | Configuration.empty
     cai.setRelief:
