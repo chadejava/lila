@@ -55,7 +55,12 @@ def home(
         .map(c => lobby.currentGameInfo(c.pov, c.opponent))
         .orElse(hasUnreadLichessMessage.option(lobby.showUnreadLichessMessage))
         .orElse(playban.map(ban => lobby.playbanInfo(timeRemaining(ban.endsAt))))
-        .getOrElse(if ctx.blind then views.round.ui.blindLobby(blindGames) else cm.appPlaceholder)
+        .getOrElse:
+          if ctx.blind then views.round.ui.blindLobby(blindGames)
+          else
+            // chessmen (M-149): the player's own time-control tiles (cookie), as the lobby script draws them
+            val tcs = cm.myTcs(ctx.req.cookies.get(cm.tcsCookie).map(_.value), lila.pool.PoolList.clockStringSet)
+            cm.appPlaceholder(tcs)
       main(
         cls := List(
           "cm-home" -> true,

@@ -251,8 +251,9 @@ def ai_case(uid, sess, perf, tc, rating):
 
 
 def lose_short(uid, sess):
-    set_rating(uid, "blitz", 1500)
-    fid = pool_game(sess, "5+3")
+    perf, tc = SPEEDS[0]  # the run's own pool: parallel runs (one per speed) never meet each other
+    set_rating(uid, perf, 1500)
+    fid = pool_game(sess, tc)
     if not fid:
         return False
     games.append(fid[:8])
@@ -295,12 +296,12 @@ try:
     # the master mix: never twice in a row, about 40%
     seq = []
     for _ in range(args.mix_games):  # (none when --mix-games 0)
-        p = ai_case(A, sa, "blitz", "5+3", 2250) or {}
+        p = ai_case(A, sa, "blitz", "3+2", 2250) or {}  # 3+2: not the blitz table's pool
         seq.append("M" if p.get("difficulty") == "member-master" else "E")
     if seq:
         twice = any(a == b == "M" for a, b in zip(seq, seq[1:]))
         share = seq.count("M") / max(1, len(seq))
-        check(f"2250 blitz, {len(seq)} games in a row: {''.join(seq)}", not twice and 0.15 <= share <= 0.6,
+        check(f"2250 blitz 3+2, {len(seq)} games in a row: {''.join(seq)}", not twice and 0.15 <= share <= 0.6,
               f"master {share:.0%}, never twice in a row: {not twice}")
 finally:
     def restore(coll, key, doc):

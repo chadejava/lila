@@ -4,24 +4,16 @@ import { bind, div, spinnerVdom as spinner } from 'lib/view';
 
 import type LobbyController from '../ctrl';
 import { iconSvg, type IconName } from './chessmenIcons';
+import { maxTiles, speedOf } from './myTimeControls';
 import renderSeeks from './correspondence';
 import renderPlaying from './playing';
 import * as renderPools from './pools';
 import renderRealTime from './realTime/main';
 import renderTabs from './tabs';
 
-// chessmen: the home page play card shows four time-control presets; the full lobby
-// (all pools, custom game, lobby list, correspondence) is behind "More time controls".
-type Preset = { id: string; speed: 'bullet' | 'blitz' | 'rapid' | 'classical'; icon: IconName };
-
-export const presets: Preset[] = [
-  // longest first, all with increment: our philosophy is to enjoy the game
-  { id: '25+5', speed: 'classical', icon: 'hourglass' },
-  { id: '10+5', speed: 'rapid', icon: 'timer' },
-  { id: '5+3', speed: 'blitz', icon: 'flame' },
-  { id: '2+1', speed: 'bullet', icon: 'zap' },
-];
-
+// chessmen: the home page play card shows four time-control tiles, the player's own (view/myTimeControls.ts:
+// the ones picked most recently, 25+5 / 10+5 / 5+3 / 2+1 at first); the full lobby (all pools, custom game,
+// lobby list, correspondence) is behind "More time controls".
 export const icon = (name: IconName, sel = 'span.cm-icon-wrap'): VNode =>
   h(sel, { props: { innerHTML: iconSvg(name) } });
 
@@ -101,7 +93,7 @@ function renderPresets(ctrl: LobbyController) {
   return div(
     '.cm-presets',
     { attrs: { role: 'group', 'aria-label': cmText(ctrl, 'play.timeControls', 'Time controls') } },
-    presets.map(p => {
+    ctrl.myTcs.tiles().map(p => {
       const active = searched.includes(p.id);
       return h(
         'button.cm-preset',
@@ -139,20 +131,14 @@ const mmss = (sec: number) =>
 
 const waitStage = (sec: number): number => (sec < 15 ? 0 : sec < 30 ? 1 : sec < 60 ? 2 : 3);
 
-const tcLine = (id: string) => {
-  const preset = presets.find(p => p.id === id);
-  return preset ? `${i18n.site[preset.speed]} · ${id}` : id;
-};
+const tcLine = (id: string) => (id ? `${i18n.site[speedOf(id)]} · ${id}` : id);
 
 // chessmen: all time controls searched at once (multi-time-control Quick Pairing)
 const tcsLine = (ids: string[]) =>
   ids.length < 2
     ? tcLine(ids[0] ?? '')
     : ids
-        .map(id => {
-          const preset = presets.find(p => p.id === id);
-          return preset ? `${i18n.site[preset.speed]} ${id}` : id;
-        })
+        .map(id => `${i18n.site[speedOf(id)]} ${id}`)
         .join('  ·  ');
 
 function renderSearching(ctrl: LobbyController) {
@@ -201,7 +187,7 @@ function renderSearching(ctrl: LobbyController) {
     ),
     stage >= 2 && ctrl.waitKept < stage ? renderWaitOptions(ctrl, stage) : null,
     // chessmen: most players don't know they may search several time controls at once
-    ctrl.searchTcs().length < presets.length
+    ctrl.searchTcs().length < maxTiles
       ? h(
           'p.cm-wait__hint.cm-wait__add-hint',
           t(

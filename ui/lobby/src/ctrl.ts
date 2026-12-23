@@ -6,6 +6,8 @@ import { wsPingInterval } from 'lib/socket';
 import { cmTrack, cmWaitBucket } from 'lib/chessmenAnalytics';
 import { storage, type LichessStorage } from 'lib/storage';
 
+import { MyTimeControls } from './view/myTimeControls';
+
 import Filter from './filter';
 import LobbyHooks from './hooks';
 import type {
@@ -58,6 +60,7 @@ export default class LobbyController {
     };
     this.me = opts.data.me;
     this.pools = opts.pools;
+    this.myTcs = new MyTimeControls(opts.pools.map(p => p.id)); // chessmen
     this.playban = opts.playban;
     this.hooks = new LobbyHooks();
     this.filter = new Filter(storage.make('lobby.filter'), this);
@@ -256,6 +259,8 @@ export default class LobbyController {
 
   // chessmen: home page presets and the "More time controls" panel (view/main.ts)
   moreOpen = false;
+  // chessmen: the player's own four time-control tiles (view/myTimeControls.ts)
+  myTcs!: MyTimeControls;
 
   toggleMore = () => {
     this.moreOpen = !this.moreOpen;
@@ -386,6 +391,8 @@ export default class LobbyController {
     const s = this.cmSearch;
     if (!s) return;
     this.cmSearch = undefined;
+    // chessmen (M-149): a game found with one time control becomes the home page tile of its speed
+    if (event === 'matchmaking_completed' && this.extra.every(t => t === s.tc)) this.myTcs.use(s.tc);
     cmTrack(event, {
       time_control: s.tc,
       entry_point: s.entry,

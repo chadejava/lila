@@ -114,13 +114,26 @@ object ChessmenUi:
       p(cls := "cm-hero__sub")(t("hero.sub"))
     )
 
-  private val presets = List(
-    // longest first, all with increment: our philosophy is to enjoy the game
+  /* The play card's four tiles, one per speed (M-149): a matchmaking game with one time control makes it the
+   * tile of its speed, kept in the cm_tcs cookie (cm_tcs_dev outside prod) by ui/lobby/src/view/myTimeControls.ts
+   * (same rules there). A slot that is not a pool time control of its own speed shows the default: 25+5, 10+5,
+   * 5+3, 2+1, all with increment, our philosophy is to enjoy the game. */
+  private val slots = List(
     ("25+5", trans.site.classical, "hourglass"),
     ("10+5", trans.site.rapid, "timer"),
     ("5+3", trans.site.blitz, "flame"),
     ("2+1", trans.site.bullet, "zap")
   )
+  def tcsCookie: String = if lila.web.Chessmen.isProd then "cm_tcs" else "cm_tcs_dev"
+  private def speedIndex(tc: String): Int =
+    val total = tc.split('+') match
+      case Array(a, b) => (a.toIntOption | 0) * 60 + (b.toIntOption | 0) * 40 // as lib/game clockToSpeed
+      case _ => 0
+    if total < 180 then 3 else if total < 480 then 2 else if total < 1500 then 1 else 0
+  def myTcs(cookie: Option[String], valid: Set[String]): List[String] =
+    val parts = cookie.so(_.split('_').toList).toVector
+    slots.zipWithIndex.map: (slot, i) =>
+      parts.lift(i).filter(tc => valid.contains(tc) && speedIndex(tc) == i) | slot._1
 
   /* ---------- "Under development" placeholders with a count-up ----------
    * Features that are planned but not built are shown as such (Product Direction §13), with
@@ -827,10 +840,11 @@ object ChessmenUi:
     )
 
   /* Placeholder of the lobby app, same layout as ui/lobby/src/view/main.ts to avoid a jump. */
-  def appPlaceholder(using Translate) =
+  def appPlaceholder(tcs: List[String])(using Translate) =
     div(cls := "lobby__app cm-app")(
       div(cls := "cm-presets")(
-        presets.map: (clock, speed, iconName) =>
+        tcs.zip(slots).map: (clock, slot) =>
+          val (_, speed, iconName) = slot
           button(cls := "cm-preset", tpe := "button", st.disabled)(
             span(cls := "cm-icon-wrap")(icon(iconName)),
             span(cls := "cm-preset__name")(speed()),
