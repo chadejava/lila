@@ -326,7 +326,8 @@ final class Env(
         clockDivisor = (masterConf.getOptional[Int]("clock-divisor") | masterDefaults.clockDivisor).atLeast(5),
         minSearchMs = (masterConf.getOptional[Int]("min-search-ms") | masterDefaults.minSearchMs).atLeast(20),
         aiRatingExcluded =
-          (masterConf.getOptional[Seq[String]]("ai-rating-excluded") | Nil).map(_.trim.toLowerCase).filter(_.nonEmpty).toSet
+          (masterConf.getOptional[Seq[String]]("ai-rating-excluded") | Nil).map(_.trim.toLowerCase).filter(_.nonEmpty).toSet,
+        mix = (masterConf.getOptional[Double]("mix") | 1.0).atLeast(0.0).atMost(1.0) // chessmen: M-146
       )
     if cai.master.enabled then lila.log("chessmenAi").info(s"AI master level on: ${cai.master}")
     // CM-P028: the characters (chessmen.ai-fallback.character.<id> { enabled, testers, strengths }); off unless

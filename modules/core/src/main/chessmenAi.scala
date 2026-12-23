@@ -322,9 +322,16 @@ object chessmenAi:
       clockDivisor: Int = 40,
       minSearchMs: Int = 100,
       // CM-P023: members whose games against master leave master's own AI rating unchanged (their own rating counts)
-      aiRatingExcluded: Set[String] = Set.empty
+      aiRatingExcluded: Set[String] = Set.empty,
+      // chessmen: M-146, the share of a member's new games and substitutions (rating from `from`, not a tester) that
+      // play master; the others play the member's usual level (step or band). Never master twice in a row, and a relief
+      // game always plays the level below master. 1 = always master (as before).
+      mix: Double = 1.0
   ):
     def applies(userId: String, rating: Int): Boolean = enabled && (rating >= from || testers(userId))
+    def mixes(member: Option[String]): Boolean = mix < 1 && member.forall(m => !testers(m.toLowerCase))
+    // the chance after a game without master, so that the long-run share is `mix` (p / (1 + p) = mix)
+    def mixChance: Double = if mix >= 1 then 1.0 else if mix <= 0 then 0.0 else math.min(1.0, mix / (1 - mix))
     /* (nodes, movetime ms) of one search; clockMs: the AI's clock before the move (None = no clock) */
     def search(speed: String, clockMs: Option[Int]): (Int, Int) =
       val cap = searchMs.getOrElse(speed, 600)
@@ -460,6 +467,17 @@ object chessmenAi:
   @volatile private var masterV = Master()
   def master: Master = masterV
   def setMaster(m: Master): Unit = masterV = m
+  // chessmen: M-146, whether a member's last new game or substitution against the AI played master (in memory: after a
+  // restart unknown, which counts as master, so the next game is never master twice in a row)
+  private val lastMasterGame = scala.collection.concurrent.TrieMap.empty[String, (Boolean, Long)]
+  def lastWasMaster(member: String): Boolean = lastMasterGame.get(member.toLowerCase).forall(_._1)
+  private def noteMaster(member: Option[String], played: Boolean): Unit = member.foreach: m =>
+    val now = System.currentTimeMillis
+    if lastMasterGame.size > 50000 then lastMasterGame.filterInPlace((_, v) => now - v._2 < 7 * 24 * 3600 * 1000L)
+    lastMasterGame.put(m.toLowerCase, played -> now)
+  /* M-146: does this game play master? `drawn` is a random number in [0, 1) */
+  def masterMixKeeps(member: Option[String], relief: Boolean, drawn: Double, m: Master = masterV): Boolean =
+    !m.mixes(member) || relief || (!member.exists(lastWasMaster) && drawn < m.mixChance)
 
   // how a level was chosen: the member's rating, the goal (rating - offset), the level's rating then and its source
   case class LadderBasis(rating: Int, goal: Int, levelRating: Int, source: String) // source: "target" | "measured"
@@ -612,8 +630,14 @@ object chessmenAi:
       // CM-P021: the master level, only for a member's new game or substitution in standard play
       // (CM-P037: or a coach's assignment game)
       val memberGame = origin == "new-game" || origin == "substitution" || origin == "assignment"
-      val usualMaster = ch.isEmpty && master && memberGame &&
+      val masterLevel = ch.isEmpty && master && memberGame &&
         strategy == Persona.baselineStrategy && startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
+      // chessmen: M-146, the master mix (new games and substitutions only; relief always goes through master to the
+      // level below it)
+      val mixGame = masterLevel && origin != "assignment" && masterV.mixes(member)
+      val mixRelief = mixGame && reliefV.enabled && reliefLosses.isDefined
+      val usualMaster = masterLevel && (!mixGame ||
+        masterMixKeeps(member, mixRelief, java.util.concurrent.ThreadLocalRandom.current().nextDouble()))
       // CM-P049 T1: one level easier: master gives way to the top ladder level, a ladder level to the one below
       val easier = if origin == "assignment" && !pinned then math.max(0, math.min(1, down)) else 0
       val isMaster = usualMaster && easier == 0
@@ -640,7 +664,7 @@ object chessmenAi:
             .when(ladderV.enabled && ladderV.targets.nonEmpty)(ladderV.targets.size)
             .map(n => n -> LadderBasis(opponentRating.getOrElse(0), opponentRating.getOrElse(0), ladderV.targets.last, "below-master"))
         else usualPick.map((n, b) => math.max(1, n - easier) -> b)
-      save:
+      val persona =
         withRelief(
           Persona(
             gameId = gameId,
@@ -684,8 +708,11 @@ object chessmenAi:
           reliefLosses,
           if step.isDefined then None else picked.map(_._1),
           rating = opponentRating,
-          member = member
+          member = member,
+          noChance = mixGame // M-146: in the mix, 2 losses always give the level below master
         )
+      if origin == "new-game" || origin == "substitution" then noteMaster(member, persona.difficulty == Master.key)
+      save(persona)
 
   /* CM-P011b: without the ladder, relief plays one band lower: expert -> advanced -> intermediate -> casual ->
    * member-easy (a tbase profile between member-beginner and member-casual); beginner stays member-beginner */
@@ -702,7 +729,8 @@ object chessmenAi:
       r: Relief = reliefV,
       rating: Option[Int] = None, // CM-P039: the member's hidden rating for the speed
       c: Chance = chanceV,
-      member: Option[String] = None // CM-P051: the member, for the chance testers
+      member: Option[String] = None, // CM-P051: the member, for the chance testers
+      noChance: Boolean = false // chessmen: M-146, the master mix: relief plays the level below, no chances
   ): Persona =
     val eligible = r.enabled && p.character.isEmpty && (p.origin == "new-game" || p.origin == "substitution") &&
       p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.opponentBand.isDefined
@@ -714,7 +742,7 @@ object chessmenAi:
           p.step.fold(normalLevel.fold(reliefBand(p.level))(l => Ladder.key(math.max(1, l - r.steps)))): k =>
             stepsV.below(k).getOrElse(reliefBand(p.level)) // chessmen: M-140, one step down
       // CM-P039: a strong player keeps the level; tbase plants chances instead
-      if c.allows(member) && rating.exists(_ >= c.reliefFrom) then
+      if !noChance && c.allows(member) && rating.exists(_ >= c.reliefFrom) then
         p.copy(relief = ReliefInfo(n, p.normalDifficulty, p.normalDifficulty, chance = true).some)
       else p.copy(relief = ReliefInfo(n, p.normalDifficulty, played).some)
 
