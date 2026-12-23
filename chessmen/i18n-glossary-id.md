@@ -23,6 +23,7 @@ Use them in every Indonesian text: CMS pages (`chessmen/cms/id/`) and, later, in
 | opponent / potential opponent | **lawan** / **calon lawan** | |
 | online | **daring** / **dunia maya** | "identitas catur di dunia maya" |
 | matchmaking | **pencarian lawan** | |
+| Classical / Rapid / Blitz / Bullet (game speeds) | **Klasik** / **Rapid** / **Blitz** / **Bullet** | The same on Play and chess.men (Chacha, M-152); not "Klasikal", "Cepat" or "Peluru". "cepat" stays fine as an ordinary word |
 | authentication | **autentikasi** | KBBI form, not "otentikasi" |
 | browser | **peramban** | |
 | cookie, hosting | **cookie**, **hosting** | Loanwords kept |
