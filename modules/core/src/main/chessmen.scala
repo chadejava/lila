@@ -31,6 +31,12 @@ object chessmen:
     if casualPicked then _root_.chess.Rated.No else rated
   def setAliasSecret(secret: String): Unit = mac = newMac(secret)
 
+  /* M-139: the language chosen on the chess.men site, a cookie on .chess.men ("en" or "id"): cm_lang in
+   * production, cm_lang_dev elsewhere (set by lila.web.Chessmen from chessmen.env). LangPicker puts it first. */
+  @volatile private var langCookieName = "cm_lang"
+  def langCookie: String = langCookieName
+  def setLangCookie(name: String): Unit = langCookieName = name
+
   /* Server-side game analysis (fishnet) is off for the MVP (TASK #019): no request is queued, from the
    * button, studies or automatic triggers; browser analysis is unaffected. Config chessmen.server-analysis,
    * default false. Later: an entitlement check per user can replace this switch (Analyser.allowed). */

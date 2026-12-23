@@ -226,6 +226,7 @@ object Chessmen:
     environment = Env.values.find(e => key.contains(e.key)).getOrElse:
       key.foreach(k => lila.log("chessmen").warn(s"Unknown chessmen.env \"$k\", using prod"))
       Env.Prod
+    lila.core.chessmen.setLangCookie(if environment == Env.Prod then "cm_lang" else "cm_lang_dev") // M-139
     val default = environment match
       case Env.Dev => Some("https://web.chess.men")
       case Env.Stage => None

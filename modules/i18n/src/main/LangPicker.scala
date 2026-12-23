@@ -16,12 +16,23 @@ import lila.core.net.CountryCode
 object LangPicker extends lila.core.i18n.LangPicker:
 
   def apply(req: Req, userLang: Option[LangTag] = None): Lang =
-    userLang
-      .orElse(LangTag.from(req.session.get("lang")))
-      .flatMap(toLang)
-      .flatMap(findCloser)
+    chessmenSiteLang(req) // chessmen: the chess.men site's language choice comes first (M-139)
+      .orElse(
+        userLang
+          .orElse(LangTag.from(req.session.get("lang")))
+          .flatMap(toLang)
+          .flatMap(findCloser)
+      )
       .orElse(bestFromRequestHeaders(req))
       .getOrElse(defaultLang)
+
+  // chessmen: cookie cm_lang (cm_lang_dev on dev) set by the chess.men site on .chess.men, "en" or "id"
+  private def chessmenSiteLang(req: Req): Option[Lang] =
+    req.cookies
+      .get(lila.core.chessmen.langCookie)
+      .map(_.value)
+      .filter(v => v == "en" || v == "id")
+      .flatMap(byStr)
 
   def bestFromRequestHeaders(req: Req): Option[Lang] =
     acceptLanguages(req).collectFirstSome(findCloser)
