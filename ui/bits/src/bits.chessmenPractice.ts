@@ -121,7 +121,8 @@ export function initModule(opts: PracticeOpts): void {
 
   // the end-of-game message from the API's outcome code, in the visitor's language (the API's message is English)
   const outcomeText = (outcome: string, englishMessage: string) => {
-    const goal = opts.position.goal || 'win';
+    // M-153: against Strong or Human the goal of a Survive position is a draw, so a mate is "the draw slipped away"
+    const goal = ciMode() && opts.position.goal === 'save' ? 'draw' : opts.position.goal || 'win';
     const key = outcome === 'loss' && goal !== 'win' ? `practice.outcome.loss.${goal}` : `practice.outcome.${outcome}`;
     const playerMoves = Math.ceil(moves.length / 2);
     const text = opts.text?.[key];
