@@ -18,7 +18,7 @@
 
 import { Chessground } from '@lichess-org/chessground';
 import type { Api as CgApi } from '@lichess-org/chessground/api';
-import { Chess, parseUci } from 'chessops';
+import { Chess, makeUci, parseUci } from 'chessops';
 import { chessgroundDests } from 'chessops/compat';
 import { makeFen, parseFen } from 'chessops/fen';
 import { makeSan } from 'chessops/san';
@@ -28,7 +28,7 @@ import type { Step } from 'lib/ceval';
 import { cmTrack } from 'lib/chessmenAnalytics';
 import * as xhr from 'lib/xhr';
 
-import { browserEngine, choosePromotion } from './chessmenBoard';
+import { browserEngine, browserEngineLines, choosePromotion } from './chessmenBoard';
 
 interface PracticePosition {
   id: number;
@@ -86,6 +86,14 @@ export function initModule(opts: PracticeOpts): void {
   let keys: string[] = []; // board, side, castling, en passant after each move (threefold repetition)
   const engineMode = opts.position.source === 'engine';
   const goal = opts.position.goal || 'win';
+  // M-153: the AI Playing Strength. Perfect = the page's own AI Player (the tablebase, or Stockfish for engine positions);
+  // Strong or Human = Chess Intelligence in tbase choosing among the browser's Stockfish moves (/position/ai-move), a
+  // practice game in the browser like the engine positions. Against them a losing position can really be saved: the
+  // goal becomes "Can you hold a draw?" and a draw or a win solves it; Survival's "Survived x of y" is for Perfect only.
+  let strength: 'perfect' | 'strong' | 'human' = 'perfect';
+  const ciMode = () => strength !== 'perfect';
+  const objectiveEl = document.querySelector<HTMLElement>('.cm-flagship__objective strong');
+  const objectiveText = objectiveEl?.textContent || '';
   // the API sends the target; the objective's wording only as a fallback for an older API
   const holdMoves =
     opts.position.targetMoves || Number(/(\d+) moves/.exec(opts.position.objective || '')?.[1] || 20);
@@ -96,6 +104,7 @@ export function initModule(opts: PracticeOpts): void {
   // "Your move." and, for "hold the draw", the player's progress: "Move 3 of 10." (the player's moves only)
   const yourMove = () => {
     const text = txt('practice.yourMove', 'Your move.');
+    if (ciMode() && goal === 'save') return text;
     if (survivalMax) {
       const survived = txt('practice.survival.progress', 'Survived {0} of {1} moves.')
         .replace('{0}', String(Math.floor(moves.length / 2)))
@@ -214,7 +223,7 @@ export function initModule(opts: PracticeOpts): void {
   }
 
   async function send(uci: string) {
-    if (engineMode) return playEngine(uci);
+    if (engineMode || ciMode()) return playEngine(uci);
     const before = { pos: pos.clone(), sans: [...sans] };
     const last = play(uci);
     if (!last) return sync();
@@ -399,10 +408,10 @@ export function initModule(opts: PracticeOpts): void {
 
   // the game is over: the outcome code (the same codes as the API, texts practice.outcome.*), else undefined
   function gameEnd(): string | undefined {
-    if (pos.isCheckmate()) return pos.turn === player ? 'loss' : 'win-clean';
+    if (pos.isCheckmate()) return pos.turn === player ? 'loss' : goal === 'save' ? 'win-recovered' : 'win-clean';
     const repetition = keys.filter(k => k === keys[keys.length - 1]).length >= 3;
     if (pos.isStalemate() || pos.isInsufficientMaterial() || pos.halfmoves >= 100 || repetition)
-      return goal === 'draw' ? 'held' : 'draw';
+      return goal === 'draw' ? 'held' : goal === 'save' ? 'saved' : 'draw';
     return undefined;
   }
 
@@ -424,7 +433,7 @@ export function initModule(opts: PracticeOpts): void {
     busy = true;
     sync(last);
     status(txt('practice.thinking', 'AI Player is thinking…'));
-    const best = await engineMove();
+    const best = ciMode() ? await ciMove() : await engineMove();
     busy = false;
     const lastMove = best ? play(best) : undefined;
     if (!best || !lastMove) {
@@ -442,6 +451,110 @@ export function initModule(opts: PracticeOpts): void {
     sync(lastMove);
     status(yourMove());
   }
+
+  // ---------- M-153: Strong or Human, Chess Intelligence in tbase ----------
+
+  type CiSession = {
+    sessionId: string;
+    sessionToken: string;
+    expires: string;
+    engine?: { multiPv?: number; searchTimeMs?: number };
+  };
+  type CiCandidate = { move: string; score: { type: 'cp' | 'mate'; value: number } };
+  let ciSession: CiSession | undefined;
+  const lines = browserEngineLines(opts.position.fen);
+  let ciTurn = 0;
+  let ciGame = Date.now().toString(36);
+
+  async function ciSessionGet(fresh = false): Promise<CiSession> {
+    if (!fresh && ciSession && Date.parse(ciSession.expires) > Date.now() + 60_000) return ciSession;
+    const res = await xhr.jsonAnyResponse('/position/ai-session', { method: 'POST', body: '{}' });
+    const js = (await res.json().catch(() => undefined)) as (CiSession & { ok?: boolean }) | undefined;
+    if (!res.ok || !js?.ok) throw new Error('session');
+    return (ciSession = js);
+  }
+
+  // the AI Player's move at the chosen strength, or undefined when it cannot be had
+  async function ciMove(): Promise<string | undefined> {
+    const fen = makeFen(pos.toSetup());
+    const legal: string[] = [];
+    for (const [from, tos] of pos.allDests()) for (const to of tos) legal.push(makeUci({ from, to }));
+    try {
+      let s = await ciSessionGet();
+      let candidates: CiCandidate[] = [];
+      let depth = 0;
+      let millis = 0;
+      const promotes = legal.some(u => pos.board.get(parseSquareOf(u))?.role === 'pawn' && /[18]$/.test(u));
+      if (legal.length === 1 && !promotes) candidates = [{ move: legal[0], score: { type: 'cp', value: 0 } }];
+      else {
+        const found = await lines(steps, s.engine?.multiPv || 10, s.engine?.searchTimeMs || 300);
+        if (!found?.lines.length) return undefined;
+        depth = found.depth;
+        millis = found.millis;
+        for (const l of found.lines) {
+          const m = parseUci(l.uci);
+          if (!m || !pos.isLegal(m) || candidates.some(c => c.move === l.uci)) continue;
+          candidates.push({
+            move: l.uci,
+            score: l.mate !== undefined ? { type: 'mate', value: l.mate } : { type: 'cp', value: l.cp ?? 0 },
+          });
+        }
+      }
+      if (!candidates.length) return undefined;
+      const requestId = `p${steps[steps.length - 1].ply}-${++ciTurn}`;
+      const body = (sess: CiSession) => ({
+        sessionId: sess.sessionId,
+        sessionToken: sess.sessionToken,
+        requestId,
+        fen,
+        ply: steps[steps.length - 1].ply,
+        difficulty: strength,
+        gameId: `practice-${opts.position.id}-${ciGame}`,
+        timing: { timeControl: 'rapid' },
+        engine: { name: 'Stockfish', depth, searchTimeMs: Math.round(millis), scorePerspective: 'white' },
+        candidates,
+      });
+      const ask = async (sess: CiSession) => {
+        const res = await xhr.jsonAnyResponse('/position/ai-move', {
+          method: 'POST',
+          body: JSON.stringify(body(sess)),
+        });
+        return (await res.json().catch(() => undefined)) as
+          | { ok?: boolean; code?: string; move?: string }
+          | undefined;
+      };
+      let answer = await ask(s);
+      if (answer?.code === 'session') {
+        s = await ciSessionGet(true);
+        answer = await ask(s);
+      }
+      return answer?.ok && answer.move && legal.includes(answer.move.slice(0, 4)) ? answer.move : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  function parseSquareOf(uci: string) {
+    const m = parseUci(uci);
+    return m && 'from' in m ? m.from : 0;
+  }
+
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="cm-strength"]'))
+    radio.addEventListener('change', () => {
+      if (!radio.checked) return;
+      if (busy) {
+        // the AI Player is moving: the choice waits for the next game
+        const current = document.querySelector<HTMLInputElement>(`input[name="cm-strength"][value="${strength}"]`);
+        if (current) current.checked = true;
+        return;
+      }
+      strength = radio.value === 'strong' || radio.value === 'human' ? radio.value : 'perfect';
+      ciGame = Date.now().toString(36);
+      if (objectiveEl)
+        objectiveEl.textContent =
+          ciMode() && goal === 'save' ? txt('practice.holdDraw', 'Can you hold a draw?') : objectiveText;
+      reset();
+    });
 
   function renderMoves() {
     listEl.replaceChildren(

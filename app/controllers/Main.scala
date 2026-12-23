@@ -159,6 +159,23 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
 
   /* chessmen: "Remember my progress on this device" (TASK #026 phase 2B): yes = the guest cookie and profile live
    * 90 days after the last visit, no = this browser session only (and the question is not asked again). */
+  /* chessmen: M-153, the practice page's AI strength Strong or Human: the browser's Stockfish candidates go to Chess
+   * Intelligence as on /ai (a practice session: unrated, no lila game), always available on the practice page. The
+   * strength is mapped here: Strong = expert, Human = the level a member meets at Rapid (casual for guests). */
+  def practiceAiSession = Anon:
+    env.web.chessmenPractice.aiSession.map((status, json) => Status(status)(json).as(JSON))
+
+  def practiceAiMove = OpenBodyOf(parse.tolerantText): ctx ?=>
+    val body = ctx.body.body
+    if body.length > 16000 then BadRequest(jsonError("Too large."))
+    else
+      ctx.me
+        .fold(fuccess(none[Int])): me =>
+          env.user.perfsRepo.perfOf(me.userId, PerfKey.rapid).dmap(_.intRating.value.some)
+        .flatMap: rating =>
+          env.web.chessmenPractice.practiceAiMove(body, lila.core.chessmenAi.practiceHuman(rating))
+        .map((status, json) => Status(status)(json).as(JSON))
+
   def guestRemember = OpenBodyOf(parse.tolerantText): ctx ?=>
     val yes = ctx.body.body.trim == "yes"
     if ctx.isAuth then NoContent

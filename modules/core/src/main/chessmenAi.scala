@@ -296,6 +296,14 @@ object chessmenAi:
   @volatile private var stepsV = Steps()
   def steps: Steps = stepsV
   def setSteps(st: Steps): Unit = stepsV = st
+  /* chessmen: M-153, the practice page's "Human" AI strength: the level a member would meet at Rapid by the rating
+   * steps (M-140/M-146), else the ladder (CM-P006); guests and anyone outside both: casual. Never shown to the player. */
+  def practiceHuman(rapidRating: Option[Int]): String =
+    rapidRating
+      .flatMap(stepPick(_))
+      .orElse(rapidRating.flatMap(ladderPick(_)).map(p => Ladder.key(p._1)))
+      .getOrElse("casual")
+
   def stepPick(rating: Int, st: Steps = stepsV): Option[String] =
     if !st.enabled || st.levels.isEmpty || rating < st.from || rating >= st.to then None
     else

@@ -148,6 +148,22 @@ final class ChessmenPracticeApi(
       case Some(js) =>
         postJson("action=select", ChessmenPracticeApi.browserAiBody(js).toString, ci = true)
 
+  /* chessmen: M-153, a move of the practice page's AI Player at Strong (expert) or Human (`human`, the level the
+   * controller found); any other strength is refused, so the page cannot pick a level by name */
+  def practiceAiMove(body: String, human: String): Fu[(Int, String)] =
+    scala.util.Try(Json.parse(body)).toOption.flatMap(_.asOpt[JsObject]) match
+      case None => fuccess(400 -> Json.obj("ok" -> false, "code" -> "body", "error" -> "Bad request.").toString)
+      case Some(js) =>
+        (js \ "difficulty").asOpt[String] match
+          case Some(choice @ ("strong" | "human")) =>
+            val level = if choice == "strong" then "expert" else human
+            postJson(
+              "action=select",
+              ChessmenPracticeApi.browserAiBody(js ++ Json.obj("difficulty" -> level)).toString,
+              ci = true
+            )
+          case _ => fuccess(400 -> Json.obj("ok" -> false, "code" -> "body", "error" -> "Bad request.").toString)
+
   private def postJson(
       query: String,
       body: String,

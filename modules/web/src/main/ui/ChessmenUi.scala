@@ -344,13 +344,10 @@ object ChessmenUi:
           ),
           lila.web.Chessmen.homeWip.option(
             dl(cls := "cm-measures")(
-              div(
-                dt(t("practice.difficulty")),
-                dd(pos.difficulty.fold(underDevelopment("difficulty"))(d => strong(d.toString)))
-              ),
+              difficultyRow(pos), // M-153: only when known
               div(
                 dt(t("practice.aiPlayer")),
-                dd(strong(pos.aiPlayer), " ", underDevelopment("opponents"))
+                dd(strong(pos.aiPlayer))
               )
             )
           ),
@@ -487,6 +484,16 @@ object ChessmenUi:
   /* ---------- Practice page (/position/:id): played against the chess.men practice API ----------
    * The board is driven by ui/bits/src/bits.chessmenPractice.ts; moves go to lila (/position/move),
    * which forwards them to the API. Visitors play it out: no hints, no evaluation during the game. */
+  /* M-153: Easy, Medium or Hard, calculated once per position on our side (tbase); no row when it is not known */
+  private def difficultyRow(pos: lila.web.ChessmenPractice.Position)(using Translate) =
+    pos.difficulty
+      .filter(d => d >= 1 && d <= 3)
+      .map: d =>
+        div(
+          dt(t("practice.difficulty")),
+          dd(strong(t(s"practice.difficulty.$d")))
+        )
+
   def practicePage(pos: lila.web.ChessmenPractice.Position, apiPosition: JsObject)(using Translate) =
     Page(pos.title)
       // chessmen: Stockfish (WebAssembly) runs in the browser: it plays the engine positions, and in the
@@ -516,7 +523,8 @@ object ChessmenUi:
               "practice.puzzleReset",
               "practice.solvedCheer",
               "practice.remember.",
-              "practice.engineFailed"
+              "practice.engineFailed",
+              "practice.holdDraw"
             )
           )
         )
@@ -541,15 +549,24 @@ object ChessmenUi:
                     details(cls := "cm-measures__engine")(summary(t("practice.engineNumber")), span(n))
                 )
               ),
+              difficultyRow(pos),
+              // M-153: the AI Playing Strength: Perfect (the page's own AI Player, the default), Strong or Human
+              // (Chess Intelligence in tbase; the page script plays these). Only the three words, never a level or rating.
               div(
-                dt(t("practice.difficulty")),
-                dd(pos.difficulty.fold(underDevelopment("difficulty"))(d => strong(d.toString)))
-              ),
-              div(
-                dt(t("practice.aiPlayer")),
+                dt(id := "cm-strength-label")(t("practice.strength")),
                 dd(
-                  strong(pos.aiPlayer),
-                  div(cls := "cm-measures__more")(t("practice.choiceOfStrength"), " ", underDevelopment("opponents"))
+                  div(cls := "cm-strength", role := "radiogroup", aria.labelledby := "cm-strength-label")(
+                    List("perfect", "strong", "human").map: k =>
+                      label(cls := "cm-strength__choice")(
+                        input(
+                          tpe := "radio",
+                          name := "cm-strength",
+                          value := k,
+                          (k == "perfect").option(checked)
+                        ),
+                        span(t(s"practice.strength.$k"))
+                      )
+                  )
                 )
               )
             )),

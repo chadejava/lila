@@ -960,6 +960,8 @@ GET   /api/chessmen/server           controllers.ChessmenApi.serverStatus
 GET   /position/next                   controllers.Main.practiceNext(exclude: Int ?= 0, goal: String ?= "win", collection: Option[String])
 GET   /position/random                 controllers.Main.practiceRandom(exclude: Int ?= 0, goal: String ?= "win")
 POST  /position/move                   controllers.Main.practiceMove
+POST  /position/ai-session             controllers.Main.practiceAiSession
+POST  /position/ai-move                controllers.Main.practiceAiMove
 POST  /guest/remember                  controllers.Main.guestRemember
 GET   /guest/handoff                   controllers.Main.guestHandoff(t: String ?= "", next: String ?= "/")
 GET   /position/$id<\d+>               controllers.Main.practicePosition(id: Int)
