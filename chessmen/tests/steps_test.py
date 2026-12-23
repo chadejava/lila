@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """chessmen: M-140 rating steps (Improver 500 / 650 / 800), live check on dev.
 
-Two seed users. Their blitz hidden rating is set for the test only, then Quick Pairing AI games (5+3) are started:
-  user A: 400 and 1000 -> no step (the game is aborted at once); 900 -> member-improver-800, played to the end.
-  user B: 620 -> member-improver-500 and 770 -> member-improver-650, both played to the end (the test side plays
-          random quiet moves, so it usually loses); then 900 -> a relief game after the two losses: normal
-          member-improver-800, played member-improver-650, played to the end.
+Three seed users. Their blitz hidden rating is set for the test only, then Quick Pairing AI games (5+3) are started:
+  user A (with 2 losses since the last win in 24 h): 400 and 1000 -> no step (aborted at once); 900 -> a relief
+          game: normal member-improver-800, played member-improver-650, played to the end.
+  user B (no relief): 900 -> member-improver-800 and 620 -> member-improver-500, played to the end.
+  user C (no relief): 770 -> member-improver-650, played to the end.
+The test side plays random quiet moves, so it usually loses.
 Checked per game: persona step / difficulty / relief, and for a counted game the AI side's internal-rating key
 (member-improver-<n>, one rating across speeds: speed "all") and its seed.
 Afterwards the users' user_perf and playban documents are restored, the member-improver-* AI rating documents are
@@ -13,7 +14,7 @@ deleted (they start again from the seeds) and the games' internal-rating records
 
 Usage (on the dev server; needs requests, websocket-client, python-chess):
   cd ~/lila-fork && cp lila/chessmen/tests/steps_test.py . && \\
-  lila-db-seed/venv/bin/python steps_test.py https://dev.chess.men seed-passwords.txt luis boris
+  lila-db-seed/venv/bin/python steps_test.py https://dev.chess.men seed-passwords.txt luis boris bobby
 """
 import argparse
 import json
@@ -34,6 +35,8 @@ ap.add_argument("base")
 ap.add_argument("pwfile")
 ap.add_argument("user_a")
 ap.add_argument("user_b")
+ap.add_argument("user_c")
+ap.add_argument("--skip-outside", action="store_true", help="skip the 400 and 1000 checks")
 ap.add_argument("--max-plies", type=int, default=400)
 args = ap.parse_args()
 
@@ -293,34 +296,38 @@ def case(uid, sess, rating, want_step, want_played, end):
     mongo("db.chessmen_internal_rating.updateOne({_id:%s},{$set:{testGame:true}}); print(1)" % json.dumps(gid))
 
 
-A, B = args.user_a.lower(), args.user_b.lower()
+A, B, C = args.user_a.lower(), args.user_b.lower(), args.user_c.lower()
+USERS = (A, B, C)
 backup = {u: {"perf": ejson("db.user_perf.findOne({_id:%s})" % json.dumps(u)),
-              "playban": ejson("db.playban.findOne({_id:%s})" % json.dumps(u))} for u in (A, B)}
+              "playban": ejson("db.playban.findOne({_id:%s})" % json.dumps(u))} for u in USERS}
 backup["ai"] = mongo("print(JSON.stringify(db.chessmen_ai_rating.find({_id:/^member-improver-/}).toArray()))")
 with open("steps-test-backup.json", "w") as f:
     json.dump(backup, f)
 print("backup kept in steps-test-backup.json", flush=True)
 try:
     sa = login(A)
-    case(A, sa, 400, None, None, False)
-    case(A, sa, 1000, None, None, False)
-    case(A, sa, 900, "member-improver-800", "member-improver-800", True)
+    if not args.skip_outside:
+        case(A, sa, 400, None, None, False)
+        case(A, sa, 1000, None, None, False)
+    # user A must have 2 losses since the last win in the last 24 h: a relief game, one step down
+    case(A, sa, 900, "member-improver-800", "member-improver-650", True)
     sb = login(B)
+    case(B, sb, 900, "member-improver-800", "member-improver-800", True)
     case(B, sb, 620, "member-improver-500", "member-improver-500", True)
-    case(B, sb, 770, "member-improver-650", "member-improver-650", True)
-    case(B, sb, 900, "member-improver-800", "member-improver-650", True)
+    sc = login(C)
+    case(C, sc, 770, "member-improver-650", "member-improver-650", True)
 finally:
     def restore(coll, key, doc):
         if doc == "null":
             mongo("db.%s.deleteOne({_id:%s}); print(1)" % (coll, json.dumps(key)))
         else:
             mongo("db.%s.replaceOne({_id:%s}, EJSON.parse(%s), {upsert:true}); print(1)" % (coll, json.dumps(key), json.dumps(doc)))
-    for u in (A, B):
+    for u in USERS:
         restore("user_perf", u, backup[u]["perf"])
         restore("playban", u, backup[u]["playban"])
     mongo("db.chessmen_ai_rating.deleteMany({_id:/^member-improver-/}); print(1)")
     check("restored: users' ratings; improver AI ratings back to their seeds",
-          all(ejson("db.user_perf.findOne({_id:%s})" % json.dumps(u)) == backup[u]["perf"] for u in (A, B)))
+          all(ejson("db.user_perf.findOne({_id:%s})" % json.dumps(u)) == backup[u]["perf"] for u in USERS))
     print("games:", played, "(marked testGame)")
 
 fails = [r for r in results if not r[1]]
