@@ -208,7 +208,12 @@ def play_out(sess, fid):
                 if (game_doc(fid[:8]) or {}).get("s", 20) >= 30:
                     break
                 return sock, f"no AI move at ply {target - 1}"
-            board.push_uci(r[1]["uci"])
+            u = r[1]["uci"]
+            try:
+                board.push_uci(u)
+            except ValueError:  # a promotion comes without its piece letter (the piece is in "promotion")
+                pc = (r[1].get("promotion") or {}).get("pieceClass", "queen") if isinstance(r[1].get("promotion"), dict) else "queen"
+                board.push_uci(u + {"queen": "q", "rook": "r", "bishop": "b", "knight": "n"}.get(pc, "q"))
     if (game_doc(fid[:8]) or {}).get("s", 20) < 30:
         sock.send("resign")
     time.sleep(4)
