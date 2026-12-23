@@ -3,6 +3,10 @@
 // Palette and fonts: ui/lib/css/theme/_theme.chessmen.scss. Home page: ui/lobby/css/_chessmen-home.scss.
 // Spacing uses a 4px / 8px scale; radius 8 to 12px; borders instead of heavy shadows; no gradients.
 
+// M-151: board coordinates (a-h, 1-8) for our own boards that use only this bundle (position, AI Player, lessons),
+// same style and Board settings (inside, outside, none) as the game boards
+@import '../theme/board/coords';
+
 $cm-header-height: 64px;
 $cm-header-height-mobile: 56px;
 $cm-content-max: 1100px;
