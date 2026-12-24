@@ -693,9 +693,13 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                     val result =
                       if !g.finished || g.status == chess.Status.Aborted || g.status == chess.Status.NoStart then none
                       else g.winnerColor.fold("draw")(c => if c == human then "win" else "loss").some
+                    // chessmen: a guest who never moved for 2 minutes has left; the site frees the slot
+                    val idle = !g.finishedOrAborted && g.playerMoves(human) == 0 &&
+                      g.createdAt.isBefore(nowInstant.minusSeconds(120))
                     Json
                       .obj("game" -> id, "known" -> true, "over" -> g.finishedOrAborted, "moves" -> g.ply.value)
                       .add("result" -> result)
+                      .add("idle" -> idle)
                       .add("member" -> g.player(human).userId.isDefined)
             case _ => fuccess(Json.obj("game" -> id, "known" -> false))
       .map(list => JsonOk(Json.obj("games" -> list)))
