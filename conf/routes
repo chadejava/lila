@@ -959,6 +959,10 @@ GET   /api/chessmen/log-lines        controllers.ChessmenApi.logLines(kind: Stri
 GET   /api/chessmen/server           controllers.ChessmenApi.serverStatus
 # chessmen: M-162, a coach watches the games of their own students (signed; delayed by the chess.men site)
 POST  /api/chessmen/live-games      controllers.ChessmenApi.liveGames
+# chessmen: M-165, play links of the chess.men site (signed): start a game, its status, a guest keeps it after sign-in
+POST  /api/chessmen/play-link/game   controllers.ChessmenApi.playLinkGame
+POST  /api/chessmen/play-link/status controllers.ChessmenApi.playLinkStatus
+POST  /api/chessmen/play-link/claim  controllers.ChessmenApi.playLinkClaim
 GET   /position/next                   controllers.Main.practiceNext(exclude: Int ?= 0, goal: String ?= "win", collection: Option[String])
 GET   /position/random                 controllers.Main.practiceRandom(exclude: Int ?= 0, goal: String ?= "win")
 POST  /position/move                   controllers.Main.practiceMove
@@ -976,6 +980,8 @@ POST  /queen-odds                      controllers.Setup.queenOdds
 POST  /ai/character                    controllers.Setup.character
 # chessmen: the signed-in player's own games (Chacha 2026-12-15)
 GET   /my-games                        controllers.Main.myGames(page: Int ?= 1)
+# chessmen: M-165, the after-game panel of a play-link game (the game's own player)
+GET   /play-link/after/$fullId<\w{12}> controllers.Main.playLinkAfter(fullId: GameFullId)
 POST  /ai/session                      controllers.Main.aiSession
 POST  /ai/move                         controllers.Main.aiMove
 GET   /lesson/$key<[A-Za-z0-9_-]{3,40}> controllers.Main.lessonPage(key: String, chapter: Option[String] ?= None)

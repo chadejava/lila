@@ -181,7 +181,9 @@ object chessmenAi:
       theme: Option[String] = None,
       easier: Int = 0,
       // chessmen: CM-P049 correction, false = an unrated game: not in the internal rating (member nor AI)
-      counted: Boolean = true
+      counted: Boolean = true,
+      // chessmen: M-165, the chess.men play link (its short name) this game came from: the after-game panel only
+      playLink: Option[String] = None
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
@@ -615,7 +617,8 @@ object chessmenAi:
       theme: Option[String] = None, // CM-P049 T1: the site's theme id (an assignment game from Practice)
       down: Int = 0, // CM-P049 T1: levels below the usual one (ladder level - down; master: the top ladder level)
       counted: Boolean = true, // CM-P049 correction: false = unrated (not in the internal rating)
-      member: Option[String] = None // CM-P051: the member (user id), for the chance testers in relief
+      member: Option[String] = None, // CM-P051: the member (user id), for the chance testers in relief
+      playLink: Option[String] = None // chessmen: M-165, the chess.men play link's short name
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
@@ -703,7 +706,8 @@ object chessmenAi:
           easier = easier,
           counted = counted,
           assignment = assignment.filter(_ => origin == "assignment"), // CM-P037
-          steer = steer.filter(_ => origin == "assignment" && startFen.isEmpty).take(40) // CM-P037 A4
+          steer = steer.filter(_ => origin == "assignment" && startFen.isEmpty).take(40), // CM-P037 A4
+          playLink = playLink // chessmen: M-165
           ),
           reliefLosses,
           if step.isDefined then None else picked.map(_._1),

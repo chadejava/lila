@@ -225,6 +225,44 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
       val from = get("from").filter(Set("hero", "menu")) | "menu"
       Ok.page(lila.web.ui.ChessmenUi.queenOddsPage(busy = get("busy").contains("1"), color, from))
 
+  /* chessmen: M-165, the after-game panel of a game from a chess.men play link: only for the game's own player, once
+   * the game is over. A guest who won is asked to sign in and keep the game (the text Chacha approved); after a loss or
+   * a draw "Play again" and a small sign-in link; a member only "Play again". The links go to the chess.men site,
+   * which keeps the link's rules. Other games: 404. */
+  def playLinkAfter(fullId: GameFullId) = Open:
+    import lila.core.chessmenAi as cai
+    import lila.web.ChessmenText as T
+    lila.web.Chessmen.siteUrl match
+      case None => NotFound(jsonError("Not available."))
+      case Some(site) =>
+        env.round.proxyRepo
+          .pov(fullId)
+          .flatMap:
+            case Some(pov) if pov.game.finishedOrAborted =>
+              cai
+                .personaOf(pov.gameId.value)
+                .map:
+                  case Some(p) if p.aiColor != pov.color.name && p.playLink.isDefined =>
+                    val link = p.playLink.get
+                    val again = Json.obj("text" -> T("playLink.again"), "href" -> s"$site/play/$link")
+                    val signIn =
+                      Json.obj("text" -> T("playLink.signIn"), "href" -> s"$site/play/$link/signin?g=${pov.gameId}")
+                    val guest = pov.player.userId.isEmpty
+                    val won = pov.game.winnerColor.contains(pov.color)
+                    JsonOk:
+                      if !guest then Json.obj("kind" -> "member", "again" -> again)
+                      else if won then
+                        Json.obj(
+                          "kind" -> "win",
+                          "title" -> T("playLink.win.title"),
+                          "body" -> T("playLink.win.body"),
+                          "signIn" -> signIn,
+                          "again" -> again
+                        )
+                      else Json.obj("kind" -> "guest", "again" -> again, "signIn" -> signIn)
+                  case _ => NotFound(jsonError("Not a play-link game."))
+            case _ => fuccess(NotFound(jsonError("Not a play-link game.")))
+
   /* chessmen: the signed-in player's own games, newest first (Chacha 2026-12-15). Only the player sees the
    * list: profiles and other players' game lists stay hidden. Opponents are shown by their per-game alias,
    * an AI Player by its strength once the game is over; no ratings. */

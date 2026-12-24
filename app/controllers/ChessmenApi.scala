@@ -617,6 +617,129 @@ final class ChessmenApi(env: Env) extends LilaController(env):
       .add("winner" -> g.winnerColor.map(_.name))
       .add("clock" -> g.clock.map(c => Json.obj("limit" -> c.config.limitSeconds.value, "increment" -> c.config.incrementSeconds.value)))
 
+  /* ---- chessmen: M-165, play links (chess.men/play/<name>): the site keeps the links, counts and limits ---- */
+
+  /* POST {"number"?, "clock" (minutes 1-60), "increment" (0-60), "color" (white|black|random), "opponent" ("auto" or
+   * the level 1-6, 6 = master), "easier" (guests: one level easier), "link" (the short name)}. No number = a guest's
+   * anonymous game: whoever opens the path plays it. A guest never gets master: refused here. */
+  def playLinkGame = Signed: body =>
+    import lila.core.chessmenAi as cai
+    jsonBody(body) match
+      case None => bad("Invalid JSON.")
+      case Some(js) =>
+        val number = (js \ "number").asOpt[String].filter(_.nonEmpty)
+        val clock = (js \ "clock").asOpt[Int].filter(c => c >= 1 && c <= 60)
+        val inc = (js \ "increment").asOpt[Int].filter(i => i >= 0 && i <= 60)
+        val white = (js \ "color").asOpt[String] match
+          case Some("white") => true.some
+          case Some("black") => false.some
+          case Some("random") | None => scala.util.Random.nextBoolean().some
+          case _ => none
+        val opponent = (js \ "opponent").asOpt[String].getOrElse("auto")
+        val fixed = opponent.toIntOption.filter(l => l >= 1 && l <= cai.profiles.size + 1)
+        val link = (js \ "link").asOpt[String].filter(_.matches("[a-z][a-z-]{1,39}"))
+        val easier = (js \ "easier").asOpt[Boolean].getOrElse(false)
+        (clock, inc, white, link) match
+          case _ if number.exists(!_.matches(numberRegex)) => bad("Invalid number.")
+          case _ if opponent != "auto" && fixed.isEmpty => bad("Invalid opponent.")
+          case _ if number.isEmpty && fixed.exists(_ > cai.profiles.size) => bad("A guest never plays master.")
+          case (Some(c), Some(i), Some(w), Some(l)) =>
+            if !cai.canStartGame then fuccess(ServiceUnavailable(jsonError("busy")))
+            else
+              val config = lila.setup.AiConfig(
+                variant = chess.variant.Standard,
+                timeMode = lila.setup.TimeMode.RealTime,
+                time = c.toDouble,
+                increment = chess.Clock.IncrementSeconds(i),
+                days = scalalib.model.Days(2),
+                level = cai.level(1, cai.settings.drawPersonality), // replaced by the processor
+                color = if w then lila.lobby.TriColor.White else lila.lobby.TriColor.Black
+              )
+              number
+                .fold(fuccess(none[lila.user.User].some))(n => ensurePlayer(n).map(_.map(_.some)))
+                .flatMap:
+                  case None => fuccess(NotFound(jsonError("No such player.")))
+                  case Some(user) =>
+                    env.setup.processor
+                      .playLink(config, user, fixed, easier && user.isEmpty, l)
+                      .map: pov =>
+                        JsonOk(
+                          Json.obj("game" -> pov.gameId.value, "path" -> s"/${pov.fullId}", "color" -> pov.color.name)
+                        )
+          case _ => bad("Invalid play-link game.")
+
+  /* POST {"games":["abcd1234", ...]} (at most 200): per play-link game whether it is over and the human side's result
+   * (win, loss, draw; none while it runs or when aborted). Other games: unknown. */
+  def playLinkStatus = Signed: body =>
+    import lila.core.chessmenAi as cai
+    val ids = jsonBody(body)
+      .flatMap(js => (js \ "games").asOpt[List[String]])
+      .getOrElse(Nil)
+      .filter(_.matches("""\w{8}"""))
+      .distinct
+      .take(200)
+    ids
+      .parallel: id =>
+        cai
+          .personaOf(id)
+          .flatMap:
+            case Some(p) if p.playLink.isDefined =>
+              env.game.gameRepo
+                .game(GameId(id))
+                .map:
+                  case None => Json.obj("game" -> id, "known" -> false)
+                  case Some(g) =>
+                    val human = Color.fromWhite(p.aiColor == "black")
+                    val result =
+                      if !g.finished || g.status == chess.Status.Aborted || g.status == chess.Status.NoStart then none
+                      else g.winnerColor.fold("draw")(c => if c == human then "win" else "loss").some
+                    Json
+                      .obj("game" -> id, "known" -> true, "over" -> g.finishedOrAborted, "moves" -> g.ply.value)
+                      .add("result" -> result)
+                      .add("member" -> g.player(human).userId.isDefined)
+            case _ => fuccess(Json.obj("game" -> id, "known" -> false))
+      .map(list => JsonOk(Json.obj("games" -> list)))
+
+  /* POST {"game":"abcd1234","number":"1001001001"}: a guest who signed in keeps a finished play-link game (My games).
+   * Only a finished, casual play-link game against the AI Player whose human side has no account yet. The site
+   * checked that this browser played it. No rating changes. */
+  def playLinkClaim = Signed: body =>
+    import lila.core.chessmenAi as cai
+    import lila.db.dsl.{ *, given }
+    val js = jsonBody(body)
+    val id = js.flatMap(j => (j \ "game").asOpt[String]).filter(_.matches("""\w{8}"""))
+    val number = js.flatMap(j => (j \ "number").asOpt[String]).filter(_.matches(numberRegex))
+    (id, number) match
+      case (Some(gid), Some(n)) =>
+        cai
+          .personaOf(gid)
+          .flatMap:
+            case Some(p) if p.playLink.isDefined =>
+              env.game.gameRepo
+                .game(GameId(gid))
+                .flatMap:
+                  case Some(g) if g.finished && g.rated.no =>
+                    val human = Color.fromWhite(p.aiColor == "black")
+                    if g.player(human).userId.isDefined then fuccess(Conflict(jsonError("taken")))
+                    else if g.player(!human).userId.isDefined || g.player(!human).aiLevel.isEmpty then
+                      fuccess(Conflict(jsonError("Not an AI game.")))
+                    else
+                      ensurePlayer(n).flatMap:
+                        case None => fuccess(NotFound(jsonError("No such player.")))
+                        case Some(u) =>
+                          val us = if human.white then List(u.id.value) else List("", u.id.value)
+                          env.game.gameRepo.coll.update
+                            .one($id(g.id) ++ $doc("us" -> $doc("$exists" -> false)), $set("us" -> us))
+                            .map: r =>
+                              if r.n == 1 then
+                                lila.log("chessmen").info(s"play link: game ${g.id} kept by its player")
+                                JsonOk(Json.obj("ok" -> true))
+                              else Conflict(jsonError("taken"))
+                  case Some(_) => fuccess(Conflict(jsonError("Not finished.")))
+                  case None => fuccess(NotFound(jsonError("No such game.")))
+            case _ => fuccess(NotFound(jsonError("Not a play-link game.")))
+      case _ => bad("Invalid claim.")
+
   def serverStatus = Signed: _ =>
     import lila.core.chessmenAi as ai
     import lila.db.dsl.{ *, given }

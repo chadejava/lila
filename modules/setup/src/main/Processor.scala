@@ -136,6 +136,94 @@ final private[setup] class Processor(
           fen.fold("")(_ => " fen=yes") + (if counted then "" else " unrated") // CM-P049 correction
       pov
 
+  /* chessmen: M-165, a game from a chess.men play link, started by the site (ChessmenApi.playLinkGame). A member plays
+   * by the Quick Pairing rules (hidden rating: steps, ladder, master, relief, roaming characters); a guest plays the
+   * guest profile, one easier when the site saw 2 losses in a row. fixed: the level the site chose (1-5 = beginner..
+   * expert, 6 = master); a guest never gets master (checked by the caller and here). Casual, like every AI game; the
+   * persona keeps the link's short name for the after-game panel. No link rules in lila. */
+  def playLink(
+      config: AiConfig,
+      user: Option[lila.core.user.User],
+      fixed: Option[Int],
+      easier: Boolean,
+      link: String
+  ): Fu[Pov] =
+    import lila.core.chessmenAi as cai
+    val settings = cai.settings
+    def clamp(f: Int) = math.min(cai.profiles.size, math.max(1, f))
+    user match
+      case Some(u) =>
+        for
+          me <- userApi.withPerf(u, config.perfType)
+          perf = me.perf
+          rating = perf.intRating.value
+          reliefLosses <- if fixed.isEmpty then cai.reliefFor(gameRepo, u.id) else fuccess(none)
+          roam <-
+            if fixed.isDefined then fuccess(none)
+            else
+              cai.roamFor(
+                gameRepo,
+                u.id,
+                cai.speedOf(chess.Clock.Config(chess.Clock.LimitSeconds((config.time * 60).toInt), config.increment)),
+                rating.some.filter(_ => cai.knownRating(perf.nb, perf.glicko.rating, perf.glicko.deviation)),
+                reliefLosses
+              )
+          master = fixed.fold(roam.isEmpty && cai.master.applies(u.id.value, rating))(_ > cai.profiles.size)
+          profile = fixed.fold(
+            if master then cai.profiles.size else settings.profileForRating(roam.fold(rating)(_._2))
+          )(clamp)
+          level = cai.level(profile, settings.drawPersonality)
+          pov <- config.copy(level = level).pov(me.some)
+          _ <- gameRepo.insertDenormalized(pov.game)
+          _ <- cai.newPersona(
+            pov.gameId.value,
+            level,
+            aiWhite = pov.color.black,
+            origin = "new-game",
+            from = none,
+            startPly = pov.game.ply.value,
+            opponentBand = cai.strengthBand(rating).some,
+            clock = pov.game.clock.map(_.config),
+            opponentRating = rating.some,
+            reliefLosses = reliefLosses,
+            master = master,
+            character = roam.map(_._1),
+            roam = roam.isDefined,
+            pinned = fixed.isDefined,
+            member = u.id.value.some,
+            playLink = link.some
+          )
+          _ = onStart.exec(pov.gameId)
+        yield
+          lila.log("chessmenAi").info:
+            s"cmai t=${java.time.Instant.now} ev=start game=${pov.gameId} who=member origin=play-link " +
+              s"tc=${pov.game.clock.fold("-")(_.config.show)} fixed=${fixed.fold("-")(_.toString)} master=$master"
+          pov
+      case None =>
+        val profile0 = fixed.filter(_ <= cai.profiles.size).fold(settings.guestProfile)(clamp) // never master
+        val profile = if easier then math.max(1, profile0 - 1) else profile0
+        val level = cai.level(profile, settings.drawPersonality)
+        for
+          pov <- config.copy(level = level).pov(none)
+          _ <- gameRepo.insertDenormalized(pov.game)
+          _ <- cai.newPersona(
+            pov.gameId.value,
+            level,
+            aiWhite = pov.color.black,
+            origin = "new-game",
+            from = none,
+            startPly = pov.game.ply.value,
+            opponentBand = none,
+            clock = pov.game.clock.map(_.config),
+            playLink = link.some
+          )
+          _ = onStart.exec(pov.gameId)
+        yield
+          lila.log("chessmenAi").info:
+            s"cmai t=${java.time.Instant.now} ev=start game=${pov.gameId} who=guest origin=play-link " +
+              s"tc=${pov.game.clock.fold("-")(_.config.show)} profile=${cai.profileOf(level)} easier=$easier"
+          pov
+
   def apiAi(config: ApiAiConfig)(using me: Me): Fu[Pov] = for
     me <- userApi.withPerf(me, config.perfType)
     pov <- config.pov(me.some)
