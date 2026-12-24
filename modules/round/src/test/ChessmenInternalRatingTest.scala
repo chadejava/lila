@@ -273,10 +273,10 @@ class ChessmenInternalRatingTest extends munit.FunSuite:
     val lostOnTime = game(status = Status.Outoftime, winner = Color.Black.some) // the member is white, the AI black
     def d(g: lila.core.game.Game, eval: Option[Int], cp: Int = 300) =
       decide(g, vsAi, None, false, 4, aiEval = eval, timeWinCp = cp)
-    assertEquals(d(lostOnTime, -350.some), Left(TimeWin))
-    assertEquals(d(lostOnTime, -300.some), Left(TimeWin))
-    assert(d(lostOnTime, -250.some).isRight) // not far enough ahead
+    assertEquals(d(lostOnTime, Some(-350)), Left(TimeWin))
+    assertEquals(d(lostOnTime, Some(-300)), Left(TimeWin))
+    assert(d(lostOnTime, Some(-250)).isRight) // not far enough ahead
     assert(d(lostOnTime, none).isRight) // no evaluation known
-    assert(d(lostOnTime, -900.some, cp = 0).isRight) // the rule switched off
-    assert(d(game(status = Status.Resign, winner = Color.Black.some), -900.some).isRight) // only on time
+    assert(d(lostOnTime, Some(-900), cp = 0).isRight) // the rule switched off
+    assert(d(game(status = Status.Resign, winner = Color.Black.some), Some(-900)).isRight) // only on time
     assert(d(game(status = Status.Outoftime, winner = Color.White.some), 900.some).isRight) // the AI lost on time
