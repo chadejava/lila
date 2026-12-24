@@ -280,6 +280,31 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
                   case _ => NotFound(jsonError("Not a play-link game."))
             case _ => fuccess(NotFound(jsonError("Not a play-link game.")))
 
+  /* chessmen: a guest's play-link game is made by the chess.men site, server to server, so the guest's browser has
+   * no player cookie for it yet. This sets it (only for the human side of a play-link game that has no account)
+   * and opens the game. The full id is the guest's own secret, as with any guest game. */
+  def playLinkEnter(fullId: GameFullId) = Open:
+    import lila.core.chessmenAi as cai
+    env.round.proxyRepo
+      .pov(fullId)
+      .flatMap:
+        case Some(pov) if pov.player.userId.isEmpty && !pov.player.isAi =>
+          cai
+            .personaOf(pov.gameId.value)
+            .map:
+              case Some(p) if p.aiColor != pov.color.name && p.playLink.isDefined =>
+                Redirect(routes.Round.player(pov.fullId)).withCookies(
+                  env.security.lilaCookie.cookie(
+                    lila.game.AnonCookie.name,
+                    pov.playerId.value,
+                    maxAge = lila.game.AnonCookie.maxAge.some,
+                    httpOnly = false.some
+                  )
+                )
+              case _ => Redirect(routes.Round.player(pov.fullId))
+        case Some(pov) => fuccess(Redirect(routes.Round.player(pov.fullId)))
+        case None => notFound
+
   /* chessmen: the signed-in player's own games, newest first (Chacha 2026-12-15). Only the player sees the
    * list: profiles and other players' game lists stay hidden. Opponents are shown by their per-game alias,
    * an AI Player by its strength once the game is over; no ratings. */
