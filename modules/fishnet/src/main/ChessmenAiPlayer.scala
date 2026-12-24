@@ -184,6 +184,8 @@ final class ChessmenAiPlayer(
         yield ChessmenCiContext.Premove(game.ply.value + 2, x, y, cp)
         val eval = ChessmenAiPlayer.evalOf(found, game.ply.value)
         eval.foreach(ctx.addEval(_, chessmenAi.personaSettings.maxEvalHistory))
+        // chessmen: M-191, the AI's last evaluation, for the time-loss rule of the internal rating
+        eval.flatMap(ChessmenAiPlayer.evalCp).foreach(chessmenAi.noteAiEval(game.id.value, _))
         // chessmen: CM-P031b, a character resigns by its profile's rule (lost for movesInRow own moves, opponent's clock)
         val opponentClock = game.clock.map(_.remainingTime(!aiColor).millis.toInt)
         val resign = answer.resign.map: rule =>

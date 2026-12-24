@@ -90,7 +90,12 @@ final class ChessmenInternalRating(
       personaFu
         .flatMap: persona =>
           val who = users.map(_.map(u => Who(u.id, u.user.isBot, u.user.lame)))
-          decide(game, who, persona, technical, settings.minPlies, settings.aiMinPlies) match
+          // chessmen: M-191, the AI's last evaluation, for the time-loss rule
+          val aiEval = cai.takeAiEval(game.id.value)
+          decide(game, who, persona, technical, settings.minPlies, settings.aiMinPlies, aiEval = aiEval) match
+            case Left(TimeWin) =>
+              cmLog.info(s"chessmen internal rating ${game.id}: won on the board, lost on time (AI eval ${aiEval | 0})")
+              queue(skip(game, TimeWin).flatMap(_ => cai.markTimeWin(game.id.value)))
             case Left(reason) => queue(skip(game, reason))
             case Right(sides) => queue(update(game, sides, persona.flatMap(_.relief)))
         .recover { case e: Exception => cmLog.warn(s"chessmen internal rating ${game.id}", e) }
@@ -290,6 +295,9 @@ object ChessmenInternalRating:
       case Member(_, perf) => perf.toGlickoPlayer
       case Ai(_, _, _, p) => p
 
+  // chessmen: M-191, the reason logged for "won on the board, lost on time" (not counted)
+  val TimeWin = "time-win"
+
   val countedStatuses: Set[Status] = Set(
     Status.Mate,
     Status.Resign,
@@ -318,7 +326,9 @@ object ChessmenInternalRating:
       technical: Boolean,
       minPlies: Int,
       aiMinPlies: Int = 0,
-      masterExcluded: Set[String] = cai.master.aiRatingExcluded // CM-P023
+      masterExcluded: Set[String] = cai.master.aiRatingExcluded, // CM-P023
+      aiEval: Option[Int] = None, // chessmen: M-191, the AI's last evaluation (centipawns, from the AI's side)
+      timeWinCp: Int = cai.style.timeWinCp // chessmen: M-191, 0 = off
   ): Either[String, ByColor[Side]] =
     val aiCounts = game.playedPlies.value >= aiMinPlies // shorter: the member counts, the AI does not
     if game.rated.yes then Left("rated")
@@ -354,6 +364,15 @@ object ChessmenInternalRating:
         black <- side(Color.Black)
         _ <- (white, black) match
           case (Side.Ai(_, _), Side.Ai(_, _)) => Left("ai-vs-ai")
+          case _ => Right(())
+        // chessmen: M-191, a member who lost on time to the AI while clearly ahead at the AI's last evaluation: the
+        // shown result stays, the hidden ratings (member and AI level) do not change
+        _ <- game.winnerColor match
+          case Some(w)
+              if timeWinCp > 0 && game.status == Status.Outoftime && aiEval.exists(_ <= -timeWinCp) &&
+                (ByColor(white, black)(w) match { case Side.Ai(_, _) => true; case _ => false }) &&
+                (ByColor(white, black)(!w) match { case Side.Member(_) => true; case _ => false }) =>
+            Left(TimeWin)
           case _ => Right(())
       yield
         // CM-P023: the master level's own rating ignores the games of the excluded accounts (the member still counts)

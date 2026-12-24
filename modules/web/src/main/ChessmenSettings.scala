@@ -6,6 +6,7 @@ import java.util.Base64
 
 import play.api.libs.json.*
 import play.api.libs.ws.DefaultBodyReadables.*
+import play.api.libs.ws.DefaultBodyWritables.writeableOf_String // chessmen: M-191, the level request's body
 import play.api.libs.ws.StandaloneWSClient
 
 import lila.core.chessmenAi as cai
@@ -37,7 +38,7 @@ final class ChessmenSettings(
   private val path = "/api/play/settings"
 
   // the config file's values, as the AI module loaded them at start (lila.fishnet.Env is built before this module)
-  private val base = Base(cai.chance, cai.master, cai.characters, cai.settings, cai.relief, cai.substitution, cai.roam)
+  private val base = Base(cai.chance, cai.master, cai.characters, cai.settings, cai.relief, cai.substitution, cai.roam, cai.style)
 
   // chessmen: M-186, the four level borders (cai.Settings.bands: the lowest rating of casual, intermediate, advanced
   // and expert), steps of 50; together they must rise and stay below ai.master.from, else the last good ones stay
@@ -58,7 +59,10 @@ final class ChessmenSettings(
       "ai.relief.enabled" -> onOff,
       "ai.substitution.enabled" -> onOff,
       "character.roam.enabled" -> onOff,
-      "character.roam.share" -> Set("0.10", "0.25", "0.50")
+      "character.roam.share" -> Set("0.10", "0.25", "0.50"),
+      // chessmen: M-191, easier games per member (the site decides) and the time-loss rule
+      "ai.style.enabled" -> onOff,
+      "ai.timewin.cp" -> Set("0", "200", "300", "400", "500")
     ) ++ borderKeys.map(_ -> borderValues) ++ base.characters.keys.map(id => s"character.$id.enabled" -> onOff)
 
   @volatile private var current: Map[String, String] = Map.empty
@@ -80,6 +84,7 @@ final class ChessmenSettings(
     logger.warn("Settings from chess.men: not set up (settings key, site name or site address missing)")
   else
     logger.info(s"Settings from chess.men: on, every ${conf.refresh.toSeconds} s")
+    cai.setLevelAsker(askLevel) // chessmen: M-191
     loadSaved()
     summon[Scheduler].scheduleWithFixedDelay(5.seconds, conf.refresh): () =>
       refresh()
@@ -139,6 +144,56 @@ final class ChessmenSettings(
                 case None if rest.nonEmpty => attempt(rest)
                 case found => fuccess(found)
     attempt(viaDirect.toList ::: viaSite.toList)
+
+  /* chessmen: M-191, asks the site for a member's level plan (POST <site>/api/play/level); the pass (act "level")
+   * carries the SHA-256 of the body, so the body cannot be changed on the way. One attempt, at most `levelTimeout`:
+   * no answer = no plan (lila then uses today's rule). */
+  private val levelPath = "/api/play/level"
+  private val levelTimeout = 700.millis
+  private def askLevel(q: cai.LevelAsk): Fu[Option[cai.Plan]] =
+    val body = Json.stringify(
+      Json.obj(
+        "member" -> q.member,
+        "speed" -> q.speed,
+        "rating" -> q.rating,
+        "losses" -> q.losses,
+        "last" -> q.last,
+        "history" -> q.history.map((g, s, e) => Json.obj("g" -> g, "s" -> s, "e" -> e))
+      )
+    )
+    val req = direct
+      .map((url, host) => ws.url(s"${url.stripSuffix("/")}$levelPath").withVirtualHost(host))
+      .orElse(Chessmen.siteUrl.map(u => ws.url(s"${u.stripSuffix("/")}$levelPath")))
+    (req, pass("level", Some(sha256(body)))) match
+      case (Some(r), Some(p)) =>
+        r.withRequestTimeout(levelTimeout)
+          .addHttpHeaders("X-Chessmen-Pass" -> p, "Content-Type" -> "application/json")
+          .post(body)
+          .map: res =>
+            if res.status != 200 then
+              logger.info(s"Level plan from chess.men: status ${res.status}")
+              none
+            else
+              Json.parse(res.body[String]).asOpt[JsObject].filter(js => (js \ "ok").asOpt[Boolean].contains(true)).flatMap {
+                js =>
+                  for
+                    st <- (js \ "style").asOpt[String].filter(Set("relaxed", "balanced", "challenge"))
+                    why <- (js \ "why").asOpt[String].filter(Set("normal", "plan", "losses"))
+                  yield cai.Plan(
+                    st,
+                    why,
+                    (js \ "g").asOpt[Int].getOrElse(0).atLeast(0),
+                    (js \ "s").asOpt[Int].getOrElse(0).atLeast(0).atMost(2)
+                  )
+              }
+          .recover { case e: Exception =>
+            logger.info(s"Level plan from chess.men not read: ${e.getClass.getSimpleName}")
+            none
+          }
+      case _ => fuccess(none)
+
+  private def sha256(s: String): String =
+    java.security.MessageDigest.getInstance("SHA-256").digest(s.getBytes("UTF-8")).map("%02x".format(_)).mkString
 
   /* Applies the answer's tester lists and switches; true when it was readable. What the answer does not have (or
    * has with a value not allowed) keeps the config file's value. */
@@ -209,6 +264,12 @@ final class ChessmenSettings(
               share = dbl("character.roam.share", base.roam.share)
             )
           )
+          cai.setStyle( // chessmen: M-191
+            base.style.copy(
+              enabled = on("ai.style.enabled", base.style.enabled),
+              timeWinCp = int("ai.timewin.cp", base.style.timeWinCp)
+            )
+          )
         val now = lists.view.mapValues(_.toList.sorted.mkString("[", ",", "]")).toMap ++ sw
         if now != current then
           logger.info(
@@ -237,13 +298,15 @@ final class ChessmenSettings(
 
   /* ---------- the pass: base64url(JSON) "." base64url(RSA-SHA256), as the hand-over (ChessmenHandover) ---------- */
 
-  private def pass(): Option[String] =
+  // chessmen: M-191, act "level" with the body's hash for the level plan
+  private def pass(act: String = "settings", bodyHash: Option[String] = None): Option[String] =
     for
       (kid, k) <- key
       aud <- ChessmenHandover.siteAudience
     yield
       val iat = java.time.Instant.now.getEpochSecond
-      val json = Json.obj("iat" -> iat, "exp" -> (iat + 60), "nonce" -> nonce(), "kid" -> kid, "aud" -> aud, "act" -> "settings")
+      val json = Json.obj("iat" -> iat, "exp" -> (iat + 60), "nonce" -> nonce(), "kid" -> kid, "aud" -> aud, "act" -> act) ++
+        bodyHash.fold(Json.obj())(h => Json.obj("body" -> h))
       val head = b64(Json.stringify(json).getBytes("UTF-8"))
       val s = Signature.getInstance("SHA256withRSA")
       s.initSign(k)
@@ -267,7 +330,8 @@ object ChessmenSettings:
       settings: cai.Settings,
       relief: cai.Relief,
       substitution: cai.Substitution,
-      roam: cai.Roam
+      roam: cai.Roam,
+      style: cai.Style // chessmen: M-191
   )
 
   private val random = SecureRandom()

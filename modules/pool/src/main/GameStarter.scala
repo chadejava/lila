@@ -46,14 +46,18 @@ final private class GameStarter(
         id <- idGenerator.game
         perf <- perfs.get(member.userId).fold(fufail(s"No perf for ${member.userId}"))(fuccess)
         settings = cai.settings
-        reliefLosses <- cai.reliefFor(gameRepo, member.userId) // chessmen: CM-P011
+        // chessmen: CM-P011 relief, M-191 the chess.men site's level plan (a plan's easier game: no roaming either)
+        knownRating = perf.intRating.value.some.filter(_ => cai.knownRating(perf.nb, perf.glicko.rating, perf.glicko.deviation))
+        levelPlan <- cai.levelFor(gameRepo, member.userId, cai.speedOf(pool.clock), knownRating)
+        (reliefLosses, plan) = levelPlan
+        noRoam = if plan.exists(_.why == "plan") then reliefLosses.orElse(0.some) else reliefLosses
         // chessmen: CM-P047, a roaming character (never in relief); its own rating picks the aiLevel band
         roam <- cai.roamFor(
           gameRepo,
           member.userId,
           cai.speedOf(pool.clock),
-          perf.intRating.value.some.filter(_ => cai.knownRating(perf.nb, perf.glicko.rating, perf.glicko.deviation)),
-          reliefLosses
+          knownRating,
+          noRoam
         )
         // chessmen: CM-P021, the master level (strength expert in aiLevel, tbase profile member-master)
         master = roam.isEmpty && cai.master.applies(member.userId.value, perf.intRating.value)
@@ -92,7 +96,8 @@ final private class GameStarter(
           member = member.userId.value.some, // chessmen: CM-P051
           master = master,
           character = roam.map(_._1), // CM-P047
-          roam = roam.isDefined
+          roam = roam.isDefined,
+          plan = plan // chessmen: M-191
         )
       yield
         onStart(game.id)

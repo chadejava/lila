@@ -309,6 +309,14 @@ final class Env(
         testers = (chanceConf.getOptional[Seq[String]]("testers") | Nil).map(_.trim.toLowerCase).filter(_.nonEmpty).toSet
       )
     if cai.chance.enabled then lila.log("chessmenAi").info(s"AI chances on: ${cai.chance}")
+    // chessmen: M-191, easier games per member (the chess.men site decides) and the time-loss rule
+    // (chessmen.ai-fallback.style { enabled, timewin-cp }); the live switches ai.style.enabled and ai.timewin.cp replace them
+    val styleConf = aiConf.getOptional[Configuration]("style") | Configuration.empty
+    cai.setStyle:
+      cai.Style(
+        enabled = styleConf.getOptional[Boolean]("enabled") | false,
+        timeWinCp = (styleConf.getOptional[Int]("timewin-cp") | 0).atLeast(0).atMost(2000)
+      )
     // CM-P021: the master level (chessmen.ai-fallback.master { enabled, from, testers, multipv, nodes {..}, search-ms {..},
     // clock-divisor, min-search-ms }); off unless configured, needs persona records
     val masterConf = aiConf.getOptional[Configuration]("master") | Configuration.empty
