@@ -68,6 +68,16 @@ final class ChessmenCiPersona(coll: Coll)(using Executor) extends lila.core.ches
         log.warn(s"cmai ev=chance-count-unsaved game=$gameId error=${e.getClass.getSimpleName}")
       }
 
+  /* chessmen: M-191, lost on time while winning: set once when the game ends, the cache follows */
+  def markTimeWin(gameId: String): Funit =
+    cache.computeIfPresent(gameId, (_, v) => (v._1.copy(timeWin = true), v._2))
+    coll.update
+      .one(bid(gameId), bdoc("$set" -> bdoc("timeWin" -> true)))
+      .void
+      .recover { case e: Exception =>
+        log.warn(s"cmai ev=time-win-unsaved game=$gameId error=${e.getClass.getSimpleName}")
+      }
+
 object ChessmenCiPersona:
 
   def write(p: Persona): Bdoc =
@@ -102,6 +112,11 @@ object ChessmenCiPersona:
       "playLink" -> p.playLink, // chessmen: M-165, the chess.men play link's short name
       "welcome" -> p.welcome, // chessmen: M-184, a guest's welcome game number
       "welcomeGuest" -> p.welcomeGuest, // chessmen: M-184, the anonymous guest key (a hash)
+      // chessmen: M-191, the site's level plan: style, why (normal, plan, losses), group, slot, lower level played
+      "plan" -> p.plan.map(pl =>
+        bdoc("style" -> pl.style, "why" -> pl.why, "g" -> pl.group, "s" -> pl.slot, "lower" -> pl.lower)
+      ),
+      "timeWin" -> Option.when(p.timeWin)(true),
       "difficulty" -> p.difficulty,
       // CM-P011: a relief game: the member's losses since the last win, the normal and the played difficulty
       "relief" -> p.relief.map(r =>
@@ -151,6 +166,14 @@ object ChessmenCiPersona:
       playLink = d.string("playLink"), // chessmen: M-165
       welcome = d.int("welcome"), // chessmen: M-184
       welcomeGuest = d.string("welcomeGuest"),
+      plan = d
+        .child("plan")
+        .flatMap: pl =>
+          for
+            st <- pl.string("style")
+            why <- pl.string("why")
+          yield cai.Plan(st, why, pl.int("g") | 0, pl.int("s") | 0, pl.getAsOpt[Boolean]("lower") | false),
+      timeWin = d.getAsOpt[Boolean]("timeWin") | false,
       ladderBasis = d
         .child("ladderBasis")
         .flatMap: b =>

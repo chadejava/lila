@@ -819,7 +819,7 @@ private object ChessmenRecords:
     ),
     "user4" -> fields("_id createdAt"),
     "chessmen_ci_persona" -> fields(
-      "_id aiColor algorithm artifacts assignment at book chances character configVersion difficulty easier event firstAiPly from ladder ladderBasis level master opponentBand opponentRating origin playing relief rematchDepth roam speed start steer strategy strength theme thinking timeControl unrated v"
+      "_id aiColor algorithm artifacts assignment at book chances character configVersion difficulty easier event firstAiPly from ladder ladderBasis level master opponentBand opponentRating origin plan playing relief rematchDepth roam speed start steer strategy strength theme thinking timeControl timeWin unrated v"
     ),
     "chessmen_ci_move" -> fields(
       "_id at attempts candidates ci color decision engine fen g move persona phase plan ply timing"

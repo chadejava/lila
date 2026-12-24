@@ -26,6 +26,7 @@ final class ChessmenCiContextTest extends munit.FunSuite:
       Future.successful(m.putIfAbsent(p.gameId, p).getOrElse(p))
     def get(id: String) = Future.successful(m.get(id))
     def addChance(id: String) = Future.successful(m.updateWith(id)(_.map(p => p.copy(chances = p.chances + 1)))).map(_ => ())(using scala.concurrent.ExecutionContext.parasitic)
+    def markTimeWin(id: String) = Future.successful(m.updateWith(id)(_.map(p => p.copy(timeWin = true)))).map(_ => ())(using scala.concurrent.ExecutionContext.parasitic)
 
   private val caps = Capabilities(
     configVersion = "cfg-649150d8c1a2",

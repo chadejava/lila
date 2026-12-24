@@ -186,7 +186,12 @@ object chessmenAi:
       playLink: Option[String] = None,
       // chessmen: M-184, a guest's welcome game: its number for the guest (1 = first) and the anonymous guest key
       welcome: Option[Int] = None,
-      welcomeGuest: Option[String] = None
+      welcomeGuest: Option[String] = None,
+      // chessmen: M-191, the chess.men site's level plan for a member's Quick Pairing game (style, easier or normal
+      // and why); a rematch copies it
+      plan: Option[Plan] = None,
+      // chessmen: M-191, "won on the board, lost on time": the hidden ratings did not change (set when the game ends)
+      timeWin: Boolean = false
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
@@ -216,6 +221,8 @@ object chessmenAi:
     def create(p: Persona): Fu[Persona] // the record that is kept (the first one, when it already existed)
     def get(gameId: String): Fu[Option[Persona]]
     def addChance(gameId: String): Funit // chessmen: CM-P039, one more planted chance in this game
+    // chessmen: M-191, the member lost on time while clearly ahead at the AI's last evaluation
+    def markTimeWin(gameId: String): Funit
 
   /* what tbase's ci.ashx?action=config says it can play (TASK #024 phase 1/2), fetched by lila.fishnet.ChessmenAiPlayer */
   case class Capabilities(
@@ -550,6 +557,84 @@ object chessmenAi:
   @volatile private var welcomeCounter: Option[String => Future[Int]] = None
   def setWelcomeCounter(f: String => Future[Int]): Unit = welcomeCounter = f.some
 
+  /* chessmen: M-191 (lila-fork/docs/reports/M-191_REPORT.md), easier games per member. The chess.men site decides
+   * (its play styles Relaxed / Balanced / Challenge, kept with the live play settings): lila only asks it once per new
+   * Quick Pairing game, with the member, the speed, the hidden rating, today's relief state (2 losses in a row, until a
+   * win) and the plan records of the member's last games, and plays what it answers: the normal level or one lower.
+   * No answer in time (or the switch off): today's rule alone. Plan: why = "normal" | "plan" | "losses"; group and
+   * slot = the place in the site's groups of 3 games (0 for a relief game, which stays outside the groups);
+   * lower = the game really played a lower level (false when there was none).
+   * timeWinCp: a member who loses on time while ahead by at least this much at the AI's last evaluation keeps their
+   * hidden rating (and the AI level its rating); 0 = off. Live switches ai.style.enabled and ai.timewin.cp. */
+  case class Plan(style: String, why: String, group: Int, slot: Int, lower: Boolean = false):
+    def easier: Boolean = why != "normal"
+  case class Style(enabled: Boolean = false, timeWinCp: Int = 0)
+  @volatile private var styleV = Style()
+  def style: Style = styleV
+  def setStyle(s: Style): Unit = styleV = s
+  // the question to the site: plan records newest first (group, slot, the plan's own easier game), last = the newest
+  // counted result (1 win, 0 draw, -1 loss; a game lost on time while winning does not count)
+  case class LevelAsk(
+      member: String,
+      speed: String,
+      rating: Option[Int],
+      losses: Option[Int],
+      last: Option[Int],
+      history: List[(Int, Int, Boolean)]
+  )
+  @volatile private var levelAsker: Option[LevelAsk => Future[Option[Plan]]] = None
+  def setLevelAsker(f: LevelAsk => Future[Option[Plan]]): Unit = levelAsker = f.some
+
+  /* the AI's last evaluation (centipawns from the AI's side) per running game, for the time-loss rule; in memory
+   * (a restart forgets it: the game then counts as before) */
+  private val aiEvals = scala.collection.concurrent.TrieMap.empty[String, (Int, Long)]
+  def noteAiEval(gameId: String, cp: Int): Unit =
+    val now = System.currentTimeMillis
+    if aiEvals.size > 5000 then aiEvals.filterInPlace((_, v) => now - v._2 < 6 * 3600 * 1000)
+    aiEvals.put(gameId, cp -> now)
+  def takeAiEval(gameId: String): Option[Int] = aiEvals.remove(gameId).map(_._1)
+  def markTimeWin(gameId: String): Funit =
+    personaStore.fold(Future.unit)(_.markTimeWin(gameId).recover { case _: Exception => () })
+
+  /* a member's new Quick Pairing game: (today's relief losses, the site's plan); never fails, no answer = no plan */
+  def levelFor(
+      repo: lila.core.game.GameRepo,
+      user: lila.core.userId.UserId,
+      speed: String,
+      rating: Option[Int]
+  )(using Executor): Future[(Option[Int], Option[Plan])] =
+    val r = reliefV
+    val st = styleV
+    if !r.enabled && !st.enabled then Future.successful(none -> none)
+    else
+      val now = java.time.Instant.now
+      repo
+        .chessmenRecentFinished(user, now.minusSeconds(7 * 24 * 3600L), 30)
+        .flatMap: gs =>
+          Future.traverse(gs): g =>
+            if g.aiLevel.exists(is) then personaOf(g.id.value).map(g -> _).recover { case _: Exception => g -> none }
+            else Future.successful(g -> none)
+        .flatMap: games =>
+          val counted = games.filterNot(_._2.exists(_.timeWin)) // lost on time while winning: not a loss
+          val since = now.minusSeconds(r.windowHours * 3600L)
+          val losses =
+            reliefLosses(counted.filter(_._1.createdAt.isAfter(since)).flatMap((g, _) => reliefOutcome(g, user, r)), r)
+          levelAsker.filter(_ => st.enabled) match
+            case None => Future.successful(losses -> none)
+            case Some(ask) =>
+              val history = games
+                .flatMap(_._2)
+                .filter(_.origin == "new-game")
+                .flatMap(_.plan)
+                .filter(_.group > 0)
+                .take(3)
+                .map(p => (p.group, p.slot, p.why == "plan"))
+              val last = games.headOption.flatMap((g, p) => if p.exists(_.timeWin) then none else reliefOutcome(g, user, r))
+              ask(LevelAsk(user.value, speed, rating, losses, last, history))
+                .map(plan => losses -> plan)
+                .recover { case _: Exception => losses -> none }
+        .recover { case _: Exception => none -> none }
+
   /* the anonymous guest key: a one-way hash (32 hex) of where the guest comes from; no name, address or other data */
   def guestKey(source: String): String =
     java.security.MessageDigest
@@ -666,7 +751,8 @@ object chessmenAi:
       member: Option[String] = None, // CM-P051: the member (user id), for the chance testers in relief
       playLink: Option[String] = None, // chessmen: M-165, the chess.men play link's short name
       welcome: Option[Int] = None, // chessmen: M-184, a guest's welcome game number (welcomeGame), with its key
-      welcomeGuest: Option[String] = None
+      welcomeGuest: Option[String] = None,
+      plan: Option[Plan] = None // chessmen: M-191, the site's level plan (Quick Pairing): "plan" = one level lower
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
@@ -691,7 +777,10 @@ object chessmenAi:
       // chessmen: M-146, the master mix (new games and substitutions only; relief always goes through master to the
       // level below it)
       val mixGame = masterLevel && origin != "assignment" && masterV.mixes(member)
-      val mixRelief = mixGame && reliefV.enabled && reliefLosses.isDefined
+      // chessmen: M-191, the plan's easier game goes one level lower like relief (even with relief switched off)
+      val planEasier = plan.exists(_.why == "plan") && origin == "new-game"
+      val reliefNow = if planEasier then reliefV.copy(enabled = true) else reliefV
+      val mixRelief = mixGame && reliefNow.enabled && reliefLosses.isDefined
       val usualMaster = masterLevel && (!mixGame ||
         masterMixKeeps(member, mixRelief, java.util.concurrent.ThreadLocalRandom.current().nextDouble()))
       // CM-P049 T1: one level easier: master gives way to the top ladder level, a ladder level to the one below
@@ -764,12 +853,22 @@ object chessmenAi:
           welcome = welcomeOk, // chessmen: M-184
           welcomeGuest = welcomeGuest.filter(_ => welcomeOk.isDefined)
           ),
-          reliefLosses,
+          if planEasier then reliefLosses.orElse(0.some) else reliefLosses,
           if step.isDefined then None else picked.map(_._1),
+          r = reliefNow,
           rating = opponentRating,
           member = member,
-          noChance = mixGame // M-146: in the mix, 2 losses always give the level below master
-        )
+          // M-146: in the mix, 2 losses always give the level below master; M-191: a plan's easier game too
+          noChance = mixGame || planEasier
+        ) match
+          // chessmen: M-191, the plan is kept only on a member's standard Quick Pairing game (not a character)
+          case p0 =>
+            p0.copy(plan = plan
+              .filter(_ =>
+                origin == "new-game" && p0.character.isEmpty && strategy == Persona.baselineStrategy &&
+                  startFen.isEmpty && p0.opponentBand.isDefined
+              )
+              .map(_.copy(lower = p0.relief.exists(r => r.played != r.normal))))
       if origin == "new-game" || origin == "substitution" then noteMaster(member, persona.difficulty == Master.key)
       save(persona)
 
@@ -863,7 +962,9 @@ object chessmenAi:
                 ladderBasis = prev.flatMap(_.ladderBasis),
                 step = prev.flatMap(_.step), // chessmen: M-140, a rematch keeps the step
                 // CM-P011: a rematch after a relief loss or draw stays relief; after the member's win it is a normal game
-                relief = prev.flatMap(_.relief).filter(_ => reliefV.enabled && !memberWon),
+                // chessmen: M-191, a planned game's rematch keeps its level (and its plan record, for the statistics)
+                relief = prev.flatMap(_.relief).filter(_ => prev.exists(_.plan.isDefined) || (reliefV.enabled && !memberWon)),
+                plan = prev.flatMap(_.plan),
                 // CM-P021: a rematch keeps the master level (as it keeps the strength)
                 master = prev.exists(_.master),
                 // chessmen: CM-P022, a rematch keeps the opening-book persona (standard play only)
