@@ -540,7 +540,8 @@ object chessmenAi:
    * the game number, the key and the rate; tbase decides every move. Members are never affected. Config
    * chessmen.ai-fallback.welcome { enabled, second-rate, normal-from }; live switches from the chess.men site
    * (ai.welcome.enabled, ai.welcome.second-rate, ai.welcome.normal-from). Off unless configured. */
-  case class Welcome(enabled: Boolean = false, secondRate: Double = 0.75, normalFrom: Int = 3)
+  // chances: welcome games get planted chances, independent of ai.chance.enabled and its testers (M-189)
+  case class Welcome(enabled: Boolean = false, secondRate: Double = 0.75, normalFrom: Int = 3, chances: Boolean = true)
   object Welcome:
     val key = "member-welcome"
   @volatile private var welcomeV = Welcome()

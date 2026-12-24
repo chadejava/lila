@@ -967,9 +967,9 @@ object ChessmenAiPlayer:
 
   /* a member's or guest's standard game from the start: not a character, an assignment, a thematic opening or queen odds */
   // CM-P051: member = the human player's user id (chance testers)
-  // chessmen: M-184, a guest's welcome game too, whenever chances are on (not only for the testers)
+  // chessmen: M-184/M-189, a guest's welcome game too, by its own switch ai.welcome.chances (not ai.chance.enabled)
   def chanceEligible(p: chessmenAi.Persona, fromStart: Boolean, standard: Boolean, member: Option[String] = None): Boolean =
-    (chessmenAi.chance.allows(member) || (p.welcome.isDefined && chessmenAi.chance.enabled)) && fromStart && standard && p.startFen.isEmpty && p.character.isEmpty && p.assignment.isEmpty &&
+    (chessmenAi.chance.allows(member) || (p.welcome.isDefined && chessmenAi.welcome.chances)) && fromStart && standard && p.startFen.isEmpty && p.character.isEmpty && p.assignment.isEmpty &&
       p.steer.isEmpty && p.strategy == chessmenAi.Persona.baselineStrategy
 
   def chanceBlock(g: ChessmenCiContext.Game, reply: Option[String], results: List[JsObject]): JsObject =

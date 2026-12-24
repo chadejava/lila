@@ -63,7 +63,8 @@ final class ChessmenSettings(
       // chessmen: M-184, the welcome AI for a guest's first games
       "ai.welcome.enabled" -> onOff,
       "ai.welcome.second-rate" -> Set("0.60", "0.65", "0.70", "0.75", "0.80", "0.85", "0.90"),
-      "ai.welcome.normal-from" -> Set("2", "3", "4", "5")
+      "ai.welcome.normal-from" -> Set("2", "3", "4", "5"),
+      "ai.welcome.chances" -> onOff // M-189
     ) ++ borderKeys.map(_ -> borderValues) ++ base.characters.keys.map(id => s"character.$id.enabled" -> onOff)
 
   @volatile private var current: Map[String, String] = Map.empty
@@ -218,7 +219,8 @@ final class ChessmenSettings(
             base.welcome.copy(
               enabled = on("ai.welcome.enabled", base.welcome.enabled),
               secondRate = dbl("ai.welcome.second-rate", base.welcome.secondRate),
-              normalFrom = int("ai.welcome.normal-from", base.welcome.normalFrom)
+              normalFrom = int("ai.welcome.normal-from", base.welcome.normalFrom),
+              chances = on("ai.welcome.chances", base.welcome.chances)
             )
           )
         val now = lists.view.mapValues(_.toList.sorted.mkString("[", ",", "]")).toMap ++ sw

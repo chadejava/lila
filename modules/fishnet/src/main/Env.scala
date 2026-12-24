@@ -310,13 +310,14 @@ final class Env(
       )
     if cai.chance.enabled then lila.log("chessmenAi").info(s"AI chances on: ${cai.chance}")
     // chessmen: M-184, the welcome AI for a guest's first games (chessmen.ai-fallback.welcome { enabled, second-rate,
-    // normal-from }); the live switches ai.welcome.* from the chess.men site replace these values
+    // normal-from, chances }); the live switches ai.welcome.* from the chess.men site replace these values
     val welcomeConf = aiConf.getOptional[Configuration]("welcome") | Configuration.empty
     cai.setWelcome:
       cai.Welcome(
         enabled = welcomeConf.getOptional[Boolean]("enabled") | false,
         secondRate = (welcomeConf.getOptional[Double]("second-rate") | 0.75).atLeast(0.3).atMost(1.0),
-        normalFrom = (welcomeConf.getOptional[Int]("normal-from") | 3).atLeast(1).atMost(10)
+        normalFrom = (welcomeConf.getOptional[Int]("normal-from") | 3).atLeast(1).atMost(10),
+        chances = welcomeConf.getOptional[Boolean]("chances") | true // M-189
       )
     cai.setWelcomeCounter: key =>
       import lila.db.dsl.*
