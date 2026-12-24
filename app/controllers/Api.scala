@@ -230,7 +230,9 @@ final class Api(env: Env, gameC: => Game) extends LilaController(env):
     }
 
   def gameChat(gameId: GameId) = Anon:
-    Found(env.chat.api.userChat.findOption(ChatId(s"$gameId/w"))): chat =>
+    // chessmen: M-159, no spectator room: its messages are not served
+    if lila.core.chessmen.anonymous then notFoundJson()
+    else Found(env.chat.api.userChat.findOption(ChatId(s"$gameId/w"))): chat =>
       Ok(Json.obj("lines" -> env.chat.json.boardApi(chat)))
 
   def roomChat(roomId: RoomId) = SecuredScoped(_.ViewPrivateComms): _ ?=>

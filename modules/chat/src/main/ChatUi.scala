@@ -61,7 +61,8 @@ object ChatUi:
       localMod: Boolean = false,
       broadcastMod: Boolean = false,
       hostIds: List[UserId] = Nil,
-      opponentId: Option[UserId] = None
+      opponentId: Option[UserId] = None,
+      notesOnly: Boolean = false // chessmen: M-159, no spectator room, only the player's private notes
   )(using ctx: Context): JsObject =
     val noteId = (withNoteAge.isDefined && ctx.noBlind).option(chat.id.value.take(8))
     Json
@@ -70,7 +71,7 @@ object ChatUi:
           .obj(
             "id" -> chat.id,
             "name" -> name,
-            "lines" -> (if ctx.kid.no then lines else Json.arr()),
+            "lines" -> (if ctx.kid.no && !notesOnly then lines else Json.arr()),
             "resourceType" -> resource.typeName,
             "resourceId" -> resource.resourceId
           )
@@ -79,7 +80,7 @@ object ChatUi:
           .add("loginRequired" -> chat.loginRequired)
           .add("restricted" -> restricted)
           .add("opponentId" -> opponentId),
-        "writeable" -> writeable,
+        "writeable" -> (writeable && !notesOnly),
         "public" -> public,
         "permissions" -> Json
           .obj("local" -> (public && localMod))
@@ -87,7 +88,7 @@ object ChatUi:
           .add("timeout" -> (public && Granter.opt(_.ChatTimeout)))
           .add("shadowban" -> (public && Granter.opt(_.Shadowban)))
       )
-      .add("kidMode" -> ctx.kid)
+      .add("kidMode" -> (ctx.kid.yes || notesOnly))
       .add("kobold" -> ctx.me.exists(_.marks.troll))
       .add("blind" -> ctx.blind)
       .add("timeout" -> timeout)

@@ -175,7 +175,8 @@ final class RoundMobile(
       yield Chat.RestrictedLines(lines, restricted = game.sourceIs(_.Lobby) && !isAuth).some
 
   private def getWatcherChat(game: Game)(using myId: Option[MyId]): Fu[Option[Chat.RestrictedLines]] =
-    game.hasChat.so:
+    // chessmen: M-159, no spectator room
+    (game.hasChat && !lila.core.chessmen.anonymous).so:
       for
         me <- myId.so(userApi.me)
         chat <- chatApi.userChat.findMine(ChatId(s"${game.id}/w"), !game.justCreated)(using me)

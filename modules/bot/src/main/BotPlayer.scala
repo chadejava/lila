@@ -31,7 +31,8 @@ final class BotPlayer(
           case _: lila.core.round.GameIsFinishedError if ~offeringDraw => ()
 
   def chat(gameId: GameId, d: BotForm.ChatData)(using me: Me) =
-    (!spam.detect(d.text))
+    // chessmen: M-159, no spectator room
+    (!spam.detect(d.text) && !(d.room == "spectator" && lila.core.chessmen.anonymous))
       .so(fuccess:
         lila.mon.bot.chats(me.username.value).increment()
         val chatId = ChatId(if d.room == "player" then gameId.value else s"$gameId/w")

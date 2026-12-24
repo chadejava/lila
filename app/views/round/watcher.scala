@@ -16,7 +16,8 @@ def watcher(
     bookmarked: Boolean
 )(using ctx: Context) =
 
-  val chatJson = chatOption.map: c =>
+  // chessmen: M-159, no spectator room: only the private Notes tab, for signed-in people
+  val chatJson = chatOption.filter(_ => !lila.core.chessmen.anonymous || (ctx.isAuth && ctx.noBlind)).map: c =>
     views.chat.json(
       c.chat,
       c.lines,
@@ -25,7 +26,8 @@ def watcher(
       withNoteAge = ctx.isAuth.option(pov.game.secondsSinceCreation),
       public = true,
       resource = lila.core.chat.PublicSource.Watcher(pov.gameId),
-      opponentId = pov.opponent.userId
+      opponentId = pov.opponent.userId,
+      notesOnly = lila.core.chessmen.anonymous
     )
 
   ui.RoundPage(pov.game.variant, s"${gameVsText(pov.game, withRatings = ctx.pref.showRatings)} • spectator")
