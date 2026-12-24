@@ -58,7 +58,10 @@ final private class Biter(
     val settings = cai.settings
     val level = cai.level(settings.guestProfile, settings.drawPersonality)
     val humanColor = Color.fromWhite(java.util.concurrent.ThreadLocalRandom.current().nextBoolean())
+    // chessmen: M-184, a guest's first games play the welcome AI; the key is a hash of the guest's session cookie
+    val welcomeKey = hook.sid.map(s => cai.guestKey("sid:" + s.value))
     for
+      welcome <- cai.welcomeGame(welcomeKey)
       game <- idGenerator.withUniqueId:
         lila.core.game
           .newGame(
@@ -72,11 +75,22 @@ final private class Biter(
           .start
       _ <- gameRepo.insertDenormalized(game)
       // TASK #024 phase 2: the AI's persona, before its first move (a guest: opponent band unknown)
-      _ <- cai.newPersona(game.id.value, level, aiWhite = !humanColor.white, "new-game", none, 0, none, game.clock.map(_.config))
+      _ <- cai.newPersona(
+        game.id.value,
+        level,
+        aiWhite = !humanColor.white,
+        "new-game",
+        none,
+        0,
+        none,
+        game.clock.map(_.config),
+        welcome = welcome,
+        welcomeGuest = welcomeKey
+      )
     yield
       lila.log("chessmenAi").info:
         s"cmai t=${java.time.Instant.now} ev=start game=${game.id} who=guest tc=${hook.clock.show} " +
-          s"profile=${cai.profileOf(level)} personality=${cai.personalityOf(level)}"
+          s"profile=${cai.profileOf(level)} personality=${cai.personalityOf(level)} welcome=${welcome.fold("-")(_.toString)}"
       AiJoined(hook.sri, hook, game, humanColor)
 
   private def assignCreatorColor(

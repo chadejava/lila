@@ -183,16 +183,21 @@ object chessmenAi:
       // chessmen: CM-P049 correction, false = an unrated game: not in the internal rating (member nor AI)
       counted: Boolean = true,
       // chessmen: M-165, the chess.men play link (its short name) this game came from: the after-game panel only
-      playLink: Option[String] = None
+      playLink: Option[String] = None,
+      // chessmen: M-184, a guest's welcome game: its number for the guest (1 = first) and the anonymous guest key
+      welcome: Option[Int] = None,
+      welcomeGuest: Option[String] = None
   ):
     def profile: String = profileOf(level)
     def thinking: String = personalityOf(level)
     // the difficulty sent to tbase: the ladder level, the event's hidden profile (e.g. pulung-expert) or the normal one
     def difficulty: String = relief.fold(normalDifficulty)(_.played)
     def normalDifficulty: String =
-      character.fold(
-        if master then Master.key else step.getOrElse(ladder.fold(event.fold(profile)(_ + profile))(Ladder.key))
-      )(Character.key(_, speed))
+      if welcome.isDefined then Welcome.key // chessmen: M-184
+      else
+        character.fold(
+          if master then Master.key else step.getOrElse(ladder.fold(event.fold(profile)(_ + profile))(Ladder.key))
+        )(Character.key(_, speed))
 
   object Persona:
     // chessmen: CM-P022, the persona opening books (CM-P017 A-F; O is chosen by tbase for 500-1000 levels)
@@ -529,6 +534,38 @@ object chessmenAi:
   def chance: Chance = chanceV
   def setChance(c: Chance): Unit = chanceV = c
 
+  /* chessmen: M-184, the welcome AI for a guest's first games (tbase profile member-welcome, CL Lab M-181): games
+   * 1 .. normalFrom - 1 of a guest play it; game 2 aims at secondRate (tbase moves its window). lila only counts the
+   * guest's games by an anonymous key (a hash of the guest's session, or of the chess.men site's guest key) and passes
+   * the game number, the key and the rate; tbase decides every move. Members are never affected. Config
+   * chessmen.ai-fallback.welcome { enabled, second-rate, normal-from }; live switches from the chess.men site
+   * (ai.welcome.enabled, ai.welcome.second-rate, ai.welcome.normal-from). Off unless configured. */
+  case class Welcome(enabled: Boolean = false, secondRate: Double = 0.75, normalFrom: Int = 3)
+  object Welcome:
+    val key = "member-welcome"
+  @volatile private var welcomeV = Welcome()
+  def welcome: Welcome = welcomeV
+  def setWelcome(w: Welcome): Unit = welcomeV = w
+  @volatile private var welcomeCounter: Option[String => Future[Int]] = None
+  def setWelcomeCounter(f: String => Future[Int]): Unit = welcomeCounter = f.some
+
+  /* the anonymous guest key: a one-way hash (32 hex) of where the guest comes from; no name, address or other data */
+  def guestKey(source: String): String =
+    java.security.MessageDigest
+      .getInstance("SHA-256")
+      .digest(("chessmen-welcome:" + source).getBytes("UTF-8"))
+      .take(16)
+      .map("%02x".format(_))
+      .mkString
+
+  /* counts one more game for the guest and gives its number when the welcome AI plays it (None: normal guest AI) */
+  def welcomeGame(key: Option[String])(using Executor): Future[Option[Int]] =
+    val w = welcomeV
+    (key.filter(_ => w.enabled && personaSettingsV.enabled), welcomeCounter) match
+      case (Some(k), Some(count)) =>
+        count(k).map(n => Option.when(n >= 1 && n < w.normalFrom)(n)).recover { case _: Exception => none }
+      case _ => Future.successful(none)
+
   /* a counted game's result for the member: 1 win, 0 draw, -1 loss; None = not counted */
   def reliefOutcome(g: lila.core.game.Game, user: lila.core.userId.UserId, r: Relief = reliefV): Option[Int] =
     import _root_.chess.Status
@@ -626,7 +663,9 @@ object chessmenAi:
       down: Int = 0, // CM-P049 T1: levels below the usual one (ladder level - down; master: the top ladder level)
       counted: Boolean = true, // CM-P049 correction: false = unrated (not in the internal rating)
       member: Option[String] = None, // CM-P051: the member (user id), for the chance testers in relief
-      playLink: Option[String] = None // chessmen: M-165, the chess.men play link's short name
+      playLink: Option[String] = None, // chessmen: M-165, the chess.men play link's short name
+      welcome: Option[Int] = None, // chessmen: M-184, a guest's welcome game number (welcomeGame), with its key
+      welcomeGuest: Option[String] = None
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
@@ -637,6 +676,11 @@ object chessmenAi:
       val ch = character.filter(_ =>
         (origin == "new-game" || (roam && origin == "substitution")) && strategy == Persona.baselineStrategy && startFen.isEmpty &&
           opponentBand.exists(b => b >= 1 && b <= 5)
+      )
+      // chessmen: M-184, the welcome AI only in a guest's new game in standard play
+      val welcomeOk = welcome.filter(_ =>
+        origin == "new-game" && member.isEmpty && opponentRating.isEmpty && opponentBand.isEmpty && ch.isEmpty &&
+          strategy == Persona.baselineStrategy && startFen.isEmpty
       )
       // CM-P021: the master level, only for a member's new game or substitution in standard play
       // (CM-P037: or a coach's assignment game)
@@ -715,7 +759,9 @@ object chessmenAi:
           counted = counted,
           assignment = assignment.filter(_ => origin == "assignment"), // CM-P037
           steer = steer.filter(_ => origin == "assignment" && startFen.isEmpty).take(40), // CM-P037 A4
-          playLink = playLink // chessmen: M-165
+          playLink = playLink, // chessmen: M-165
+          welcome = welcomeOk, // chessmen: M-184
+          welcomeGuest = welcomeGuest.filter(_ => welcomeOk.isDefined)
           ),
           reliefLosses,
           if step.isDefined then None else picked.map(_._1),
@@ -777,57 +823,62 @@ object chessmenAi:
         .fold(Future.successful(none[Persona]))(_.get(previous))
         .recover { case _: Exception => none }
         .flatMap: prev =>
-          save:
-            Persona(
-              gameId = gameId,
-              level = level,
-              aiColor = if aiWhite then "white" else "black",
-              playing = prev.fold(Persona.baselinePlaying)(_.playing),
-              strategy = prev.fold(Persona.baselineStrategy)(_.strategy),
-              algorithm = prev.fold(Persona.baselineAlgorithm)(_.algorithm),
-              configVersion = prev.flatMap(_.configVersion).orElse(capabilities.map(_.configVersion).filter(_.nonEmpty)),
-              origin = "rematch",
-              from = previous.some,
-              firstAiPly = firstAiPly(startPly, aiWhite),
-              opponentBand = prev.flatMap(_.opponentBand),
-              // queen odds: the AI changed colour, so its start position is the other queen-odds one
-              startFen = startFen.orElse(
-                prev
-                  .flatMap(_.startFen)
-                  .map(f => if queenOdds.aiWhiteOf(f).isDefined then queenOdds.fenFor(aiWhite) else f)
-              ),
-              timeControl = clock.map(_.show),
-              speed = clock.fold("rapid")(speedOf),
-              rematchDepth = prev.fold(1)(_.rematchDepth + 1),
-              // TASK #035: a rematch started during the event, of a member's standard game that was not a substitution
-              event = eventNow.filter(_ =>
-                prev.exists(p =>
-                  p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.origin != "substitution" &&
-                    p.opponentBand.isDefined && p.character.isEmpty
-                )
-              ),
-              // CM-P003: AI games are casual, so the rating is still the one the previous game started with
-              opponentRating = prev.flatMap(_.opponentRating).filter(_ => personaSettings.logRating),
-              // CM-P006: a rematch keeps the level (as it keeps the strength)
-              ladder = prev.flatMap(_.ladder),
-              ladderBasis = prev.flatMap(_.ladderBasis),
-              step = prev.flatMap(_.step), // chessmen: M-140, a rematch keeps the step
-              // CM-P011: a rematch after a relief loss or draw stays relief; after the member's win it is a normal game
-              relief = prev.flatMap(_.relief).filter(_ => reliefV.enabled && !memberWon),
-              // CM-P021: a rematch keeps the master level (as it keeps the strength)
-              master = prev.exists(_.master),
-              // chessmen: CM-P022, a rematch keeps the opening-book persona (standard play only)
-              book = Persona.bookFor(
-                startFen.isEmpty && prev.forall(p =>
-                  p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.character.isEmpty
+          // chessmen: M-184, a guest's rematch counts as the guest's next game (still welcome while under normalFrom)
+          val guest = prev.flatMap(_.welcomeGuest).filter(_ => startFen.isEmpty && prev.exists(_.startFen.isEmpty))
+          welcomeGame(guest).flatMap: welcomeN =>
+            save:
+              Persona(
+                gameId = gameId,
+                level = level,
+                aiColor = if aiWhite then "white" else "black",
+                playing = prev.fold(Persona.baselinePlaying)(_.playing),
+                strategy = prev.fold(Persona.baselineStrategy)(_.strategy),
+                algorithm = prev.fold(Persona.baselineAlgorithm)(_.algorithm),
+                configVersion = prev.flatMap(_.configVersion).orElse(capabilities.map(_.configVersion).filter(_.nonEmpty)),
+                origin = "rematch",
+                from = previous.some,
+                firstAiPly = firstAiPly(startPly, aiWhite),
+                opponentBand = prev.flatMap(_.opponentBand),
+                // queen odds: the AI changed colour, so its start position is the other queen-odds one
+                startFen = startFen.orElse(
+                  prev
+                    .flatMap(_.startFen)
+                    .map(f => if queenOdds.aiWhiteOf(f).isDefined then queenOdds.fenFor(aiWhite) else f)
                 ),
-                prev.flatMap(_.book),
-                java.util.concurrent.ThreadLocalRandom.current().nextDouble()
-              ),
-              // CM-P028: a rematch keeps the character (its tbase profile follows the rematch's speed)
-              character = prev.flatMap(_.character),
-              roam = prev.exists(p => p.roam && p.character.isDefined) // CM-P047: the rematch of a roaming game
-            )
+                timeControl = clock.map(_.show),
+                speed = clock.fold("rapid")(speedOf),
+                rematchDepth = prev.fold(1)(_.rematchDepth + 1),
+                // TASK #035: a rematch started during the event, of a member's standard game that was not a substitution
+                event = eventNow.filter(_ =>
+                  prev.exists(p =>
+                    p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.origin != "substitution" &&
+                      p.opponentBand.isDefined && p.character.isEmpty
+                  )
+                ),
+                // CM-P003: AI games are casual, so the rating is still the one the previous game started with
+                opponentRating = prev.flatMap(_.opponentRating).filter(_ => personaSettings.logRating),
+                // CM-P006: a rematch keeps the level (as it keeps the strength)
+                ladder = prev.flatMap(_.ladder),
+                ladderBasis = prev.flatMap(_.ladderBasis),
+                step = prev.flatMap(_.step), // chessmen: M-140, a rematch keeps the step
+                // CM-P011: a rematch after a relief loss or draw stays relief; after the member's win it is a normal game
+                relief = prev.flatMap(_.relief).filter(_ => reliefV.enabled && !memberWon),
+                // CM-P021: a rematch keeps the master level (as it keeps the strength)
+                master = prev.exists(_.master),
+                // chessmen: CM-P022, a rematch keeps the opening-book persona (standard play only)
+                book = Persona.bookFor(
+                  startFen.isEmpty && prev.forall(p =>
+                    p.strategy == Persona.baselineStrategy && p.startFen.isEmpty && p.character.isEmpty
+                  ),
+                  prev.flatMap(_.book),
+                  java.util.concurrent.ThreadLocalRandom.current().nextDouble()
+                ),
+                // CM-P028: a rematch keeps the character (its tbase profile follows the rematch's speed)
+                character = prev.flatMap(_.character),
+                roam = prev.exists(p => p.roam && p.character.isDefined), // CM-P047: the rematch of a roaming game
+                welcome = welcomeN, // chessmen: M-184
+                welcomeGuest = guest.filter(_ => welcomeN.isDefined)
+              )
 
   /* TASK #027 (lila-fork/docs/QUEEN_ODDS.md): queen odds against the AI Player on /queen-odds (dev only). The
    * computer always starts without its queen; White moves first. tbase plays the queenOdds@1 strategy (CI-QO). */

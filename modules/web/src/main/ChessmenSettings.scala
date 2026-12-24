@@ -37,7 +37,8 @@ final class ChessmenSettings(
   private val path = "/api/play/settings"
 
   // the config file's values, as the AI module loaded them at start (lila.fishnet.Env is built before this module)
-  private val base = Base(cai.chance, cai.master, cai.characters, cai.settings, cai.relief, cai.substitution, cai.roam)
+  private val base =
+    Base(cai.chance, cai.master, cai.characters, cai.settings, cai.relief, cai.substitution, cai.roam, cai.welcome)
 
   // the fixed list of switches and their allowed values (the same list as the chess.men site's catalog)
   private val switches: Map[String, Set[String]] =
@@ -52,7 +53,11 @@ final class ChessmenSettings(
       "ai.relief.enabled" -> onOff,
       "ai.substitution.enabled" -> onOff,
       "character.roam.enabled" -> onOff,
-      "character.roam.share" -> Set("0.10", "0.25", "0.50")
+      "character.roam.share" -> Set("0.10", "0.25", "0.50"),
+      // chessmen: M-184, the welcome AI for a guest's first games
+      "ai.welcome.enabled" -> onOff,
+      "ai.welcome.second-rate" -> Set("0.60", "0.65", "0.70", "0.75", "0.80", "0.85", "0.90"),
+      "ai.welcome.normal-from" -> Set("2", "3", "4", "5")
     ) ++ base.characters.keys.map(id => s"character.$id.enabled" -> onOff)
 
   @volatile private var current: Map[String, String] = Map.empty
@@ -185,6 +190,13 @@ final class ChessmenSettings(
               share = dbl("character.roam.share", base.roam.share)
             )
           )
+          cai.setWelcome( // chessmen: M-184
+            base.welcome.copy(
+              enabled = on("ai.welcome.enabled", base.welcome.enabled),
+              secondRate = dbl("ai.welcome.second-rate", base.welcome.secondRate),
+              normalFrom = int("ai.welcome.normal-from", base.welcome.normalFrom)
+            )
+          )
         val now = lists.view.mapValues(_.toList.sorted.mkString("[", ",", "]")).toMap ++ sw
         if now != current then
           logger.info(
@@ -243,7 +255,8 @@ object ChessmenSettings:
       settings: cai.Settings,
       relief: cai.Relief,
       substitution: cai.Substitution,
-      roam: cai.Roam
+      roam: cai.Roam,
+      welcome: cai.Welcome // chessmen: M-184
   )
 
   private val random = SecureRandom()

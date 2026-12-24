@@ -639,6 +639,8 @@ final class ChessmenApi(env: Env) extends LilaController(env):
         val fixed = opponent.toIntOption.filter(l => l >= 1 && l <= cai.profiles.size + 1)
         val link = (js \ "link").asOpt[String].filter(_.matches("[a-z][a-z-]{1,39}"))
         val easier = (js \ "easier").asOpt[Boolean].getOrElse(false)
+        // chessmen: M-184, the site's anonymous guest key (a hash, 16-64 hex); lila hashes it again
+        val guest = (js \ "guest").asOpt[String].map(_.trim.toLowerCase).filter(_.matches("[0-9a-f]{16,64}"))
         (clock, inc, white, link) match
           case _ if number.exists(!_.matches(numberRegex)) => bad("Invalid number.")
           case _ if opponent != "auto" && fixed.isEmpty => bad("Invalid opponent.")
@@ -661,7 +663,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                   case None => fuccess(NotFound(jsonError("No such player.")))
                   case Some(user) =>
                     env.setup.processor
-                      .playLink(config, user, fixed, easier && user.isEmpty, l)
+                      .playLink(config, user, fixed, easier && user.isEmpty, l, guest.filter(_ => user.isEmpty))
                       .map: pov =>
                         JsonOk(
                           Json.obj("game" -> pov.gameId.value, "path" -> s"/${pov.fullId}", "color" -> pov.color.name)

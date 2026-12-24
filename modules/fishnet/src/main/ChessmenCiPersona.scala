@@ -100,6 +100,8 @@ object ChessmenCiPersona:
       ),
       "step" -> p.step, // chessmen: M-140, the rating step (tbase profile key), internal only
       "playLink" -> p.playLink, // chessmen: M-165, the chess.men play link's short name
+      "welcome" -> p.welcome, // chessmen: M-184, a guest's welcome game number
+      "welcomeGuest" -> p.welcomeGuest, // chessmen: M-184, the anonymous guest key (a hash)
       "difficulty" -> p.difficulty,
       // CM-P011: a relief game: the member's losses since the last win, the normal and the played difficulty
       "relief" -> p.relief.map(r =>
@@ -147,6 +149,8 @@ object ChessmenCiPersona:
       ladder = d.int("ladder"),
       step = d.string("step"), // chessmen: M-140
       playLink = d.string("playLink"), // chessmen: M-165
+      welcome = d.int("welcome"), // chessmen: M-184
+      welcomeGuest = d.string("welcomeGuest"),
       ladderBasis = d
         .child("ladderBasis")
         .flatMap: b =>

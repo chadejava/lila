@@ -441,7 +441,13 @@ final class ChessmenAiPlayer(
                           game.players.find(!_.isAi).flatMap(_.userId).map(_.value)) then
                         // chessmen: CM-P039, the chance state; tbase decides per level whether and when to plant
                         Json.obj("chance" -> ChessmenAiPlayer.chanceBlock(gctx, stdMoves.lastOption, chanceResults))
-                      else Json.obj()) ++ (if gctx.persona.difficulty == chessmenAi.Master.key then
+                      else Json.obj()) ++ gctx.persona.welcome.fold(Json.obj())(n =>
+                        // chessmen: M-184, a guest's welcome game: its number, the anonymous key, game 2's aim
+                        Json.obj(
+                          "welcome" -> (Json.obj("game" -> n, "secondRate" -> chessmenAi.welcome.secondRate) ++
+                            gctx.persona.welcomeGuest.fold(Json.obj())(g => Json.obj("guest" -> g)))
+                        )
+                      ) ++ (if gctx.persona.difficulty == chessmenAi.Master.key then
                         // chessmen: CM-P021, the master level's cap on deliberate mistakes per game
                         Json.obj("mistakes" -> ctx.previous.fold(0)(_.mistakes))
                       else Json.obj()))
@@ -823,7 +829,16 @@ object ChessmenAiPlayer:
   /* chessmen: CM-P031b. A profile's resign rule, from tbase's answer (any character with a "resign" block): resign when
    * the AI's own evaluation is at or below thresholdCp for movesInRow of its own moves in a row (this move included),
    * but never while the opponent's clock is under minOpponentClockS. */
-  case class ResignRule(thresholdCp: Int, movesInRow: Int, minOpponentClockS: Int, probability: Double = 1.0)
+  // chessmen: M-184, shortClockCp (0 = none): also resign at or below it while the opponent's clock is under
+  // shortClockS, so a player who is winning but short of time is not robbed by the clock (the welcome AI)
+  case class ResignRule(
+      thresholdCp: Int,
+      movesInRow: Int,
+      minOpponentClockS: Int,
+      probability: Double = 1.0,
+      shortClockCp: Int = 0,
+      shortClockS: Int = 20
+  )
 
   /* decision: "resign", "clock" (lost long enough, but the opponent is short of time: play on), "roll" (the rule fired,
    * but the streak's probability roll says play on; CM-P031b note, CM-P031c) or "play". roll: the streak's draw, when
@@ -850,7 +865,8 @@ object ChessmenAiPlayer:
       "probability" -> rule.probability,
       "roll" -> roll.map(r => Math.round(r * 10000) / 10000d),
       "streakStartPly" -> streakStartPly
-    )
+    ) ++ (if rule.shortClockCp != 0 then Json.obj("shortClockCp" -> rule.shortClockCp, "shortClockS" -> rule.shortClockS)
+          else Json.obj())
     def logText =
       s"evalCp=${evalCp.fold("-")(_.toString)} streak=$streak/${rule.movesInRow} thresholdCp=${rule.thresholdCp} " +
         s"opponentClockMs=${opponentClockMs.fold("-")(_.toString)} minOpponentClockS=${rule.minOpponentClockS} " +
@@ -867,7 +883,9 @@ object ChessmenAiPlayer:
           t,
           n.atLeast(1),
           (o \ "minOpponentClockS").asOpt[Int].getOrElse(0).atLeast(0),
-          (o \ "probability").asOpt[Double].filter(p => p > 0 && p <= 1).getOrElse(1.0)
+          (o \ "probability").asOpt[Double].filter(p => p > 0 && p <= 1).getOrElse(1.0),
+          (o \ "shortClockCp").asOpt[Int].filter(_ < 0).getOrElse(0), // chessmen: M-184
+          (o \ "shortClockS").asOpt[Int].getOrElse(20).atLeast(1).atMost(120)
         )
 
   /* an evaluation in centipawns from the AI's side; a mate counts as +/- 100000 */
@@ -900,8 +918,12 @@ object ChessmenAiPlayer:
     val fired = lost && !shortClock
     val start = ply - 2 * (streak - 1)
     val roll = Option.when(fired)(rollFor(start))
+    // chessmen: M-184, the opponent is short of time and the AI is clearly lost: resign now
+    val clockResign = rule.shortClockCp < 0 && opponentClockMs.exists(_ < rule.shortClockS * 1000) &&
+      byPly.get(ply).flatMap(evalCp).exists(_ <= rule.shortClockCp)
     val decision =
-      if !lost then "play"
+      if clockResign then "resign"
+      else if !lost then "play"
       else if shortClock then "clock"
       else if roll.exists(_ < rule.probability) then "resign"
       else "roll"
@@ -945,8 +967,9 @@ object ChessmenAiPlayer:
 
   /* a member's or guest's standard game from the start: not a character, an assignment, a thematic opening or queen odds */
   // CM-P051: member = the human player's user id (chance testers)
+  // chessmen: M-184, a guest's welcome game too, whenever chances are on (not only for the testers)
   def chanceEligible(p: chessmenAi.Persona, fromStart: Boolean, standard: Boolean, member: Option[String] = None): Boolean =
-    chessmenAi.chance.allows(member) && fromStart && standard && p.startFen.isEmpty && p.character.isEmpty && p.assignment.isEmpty &&
+    (chessmenAi.chance.allows(member) || (p.welcome.isDefined && chessmenAi.chance.enabled)) && fromStart && standard && p.startFen.isEmpty && p.character.isEmpty && p.assignment.isEmpty &&
       p.steer.isEmpty && p.strategy == chessmenAi.Persona.baselineStrategy
 
   def chanceBlock(g: ChessmenCiContext.Game, reply: Option[String], results: List[JsObject]): JsObject =

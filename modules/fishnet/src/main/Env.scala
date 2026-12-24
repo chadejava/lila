@@ -309,6 +309,35 @@ final class Env(
         testers = (chanceConf.getOptional[Seq[String]]("testers") | Nil).map(_.trim.toLowerCase).filter(_.nonEmpty).toSet
       )
     if cai.chance.enabled then lila.log("chessmenAi").info(s"AI chances on: ${cai.chance}")
+    // chessmen: M-184, the welcome AI for a guest's first games (chessmen.ai-fallback.welcome { enabled, second-rate,
+    // normal-from }); the live switches ai.welcome.* from the chess.men site replace these values
+    val welcomeConf = aiConf.getOptional[Configuration]("welcome") | Configuration.empty
+    cai.setWelcome:
+      cai.Welcome(
+        enabled = welcomeConf.getOptional[Boolean]("enabled") | false,
+        secondRate = (welcomeConf.getOptional[Double]("second-rate") | 0.75).atLeast(0.3).atMost(1.0),
+        normalFrom = (welcomeConf.getOptional[Int]("normal-from") | 3).atLeast(1).atMost(10)
+      )
+    cai.setWelcomeCounter: key =>
+      import lila.db.dsl.{ *, given }
+      import reactivemongo.api.bson.{ BSONDateTime, BSONDocument }
+      val now = System.currentTimeMillis
+      val fresh = now - 30L * 24 * 3600 * 1000 // a guest unseen for 30 days starts again (the TTL index forgets them)
+      val coll = db(CollName("chessmen_welcome"))
+      coll
+        .findAndUpdateSimplified[Bdoc](
+          selector = BSONDocument("_id" -> key),
+          update = BSONDocument("$inc" -> BSONDocument("n" -> 1), "$set" -> BSONDocument("at" -> BSONDateTime(now))),
+          fetchNewObject = false,
+          upsert = true
+        )
+        .flatMap:
+          case Some(old) if old.getAsOpt[BSONDateTime]("at").exists(_.value >= fresh) =>
+            fuccess((old.int("n") | 0) + 1)
+          case Some(_) =>
+            coll.update.one(BSONDocument("_id" -> key), BSONDocument("$set" -> BSONDocument("n" -> 1))).inject(1)
+          case None => fuccess(1)
+    if cai.welcome.enabled then lila.log("chessmenAi").info(s"AI welcome on: ${cai.welcome}")
     // CM-P021: the master level (chessmen.ai-fallback.master { enabled, from, testers, multipv, nodes {..}, search-ms {..},
     // clock-divisor, min-search-ms }); off unless configured, needs persona records
     val masterConf = aiConf.getOptional[Configuration]("master") | Configuration.empty

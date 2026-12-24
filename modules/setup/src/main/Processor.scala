@@ -146,7 +146,8 @@ final private[setup] class Processor(
       user: Option[lila.core.user.User],
       fixed: Option[Int],
       easier: Boolean,
-      link: String
+      link: String,
+      guest: Option[String] = None // chessmen: M-184, the chess.men site's anonymous guest key
   ): Fu[Pov] =
     import lila.core.chessmenAi as cai
     val settings = cai.settings
@@ -203,7 +204,10 @@ final private[setup] class Processor(
         val profile0 = fixed.filter(_ <= cai.profiles.size).fold(settings.guestProfile)(clamp) // never master
         val profile = if easier then math.max(1, profile0 - 1) else profile0
         val level = cai.level(profile, settings.drawPersonality)
+        // chessmen: M-184, a guest's first games play the welcome AI (not when the link fixes the opponent)
+        val welcomeKey = guest.filter(_ => fixed.isEmpty).map(g => cai.guestKey("site:" + g))
         for
+          welcome <- cai.welcomeGame(welcomeKey)
           pov <- config.copy(level = level).pov(none)
           _ <- gameRepo.insertDenormalized(pov.game)
           _ <- cai.newPersona(
@@ -215,13 +219,16 @@ final private[setup] class Processor(
             startPly = pov.game.ply.value,
             opponentBand = none,
             clock = pov.game.clock.map(_.config),
-            playLink = link.some
+            playLink = link.some,
+            welcome = welcome,
+            welcomeGuest = welcomeKey
           )
           _ = onStart.exec(pov.gameId)
         yield
           lila.log("chessmenAi").info:
             s"cmai t=${java.time.Instant.now} ev=start game=${pov.gameId} who=guest origin=play-link " +
-              s"tc=${pov.game.clock.fold("-")(_.config.show)} profile=${cai.profileOf(level)} easier=$easier"
+              s"tc=${pov.game.clock.fold("-")(_.config.show)} profile=${cai.profileOf(level)} easier=$easier " +
+              s"welcome=${welcome.fold("-")(_.toString)}"
           pov
 
   def apiAi(config: ApiAiConfig)(using me: Me): Fu[Pov] = for

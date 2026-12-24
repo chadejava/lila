@@ -101,3 +101,14 @@ final class ChessmenResignTest extends munit.FunSuite:
     val rs = (1 to 5000).map(g => ChessmenAiPlayer.streakRoll(s"x$g", 20))
     assert(rs.forall(r => r >= 0 && r < 1))
     assert(math.abs(rs.sum / rs.size - 0.5) < 0.02)
+
+  // chessmen: M-184, the welcome AI resigns a clearly lost game when the player is short of time
+  test("shortClockCp: resign at or below it while the opponent's clock is under shortClockS"):
+    val welcome = ChessmenAiPlayer.ResignRule(-500, 30, 0, shortClockCp = -250, shortClockS = 20)
+    val evals = Vector(cp(12, -300), cp(14, -300))
+    assertEquals(ChessmenAiPlayer.resignCheck(welcome, evals, 14, Some(19000)).decision, "resign")
+    assertEquals(ChessmenAiPlayer.resignCheck(welcome, evals, 14, Some(21000)).decision, "play")
+    assertEquals(ChessmenAiPlayer.resignCheck(welcome, Vector(cp(14, -200)), 14, Some(5000)).decision, "play")
+    assertEquals(ChessmenAiPlayer.resignCheck(rule, evals, 14, Some(5000)).decision, "play")
+    val js = Json.obj("thresholdCp" -> -500, "movesInRow" -> 30, "shortClockCp" -> -250, "shortClockS" -> 20)
+    assertEquals(ChessmenAiPlayer.resignRule(Json.obj("r" -> js) \ "r"), Some(welcome))

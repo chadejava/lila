@@ -8,4 +8,6 @@ db.chessmen_ci_game.createIndex({ 'end.at': 1 }, { sparse: true });
 // TASK #024 phase 2: the per-game AI persona (_id = game id); "from" finds rematches and AI continuations of a game
 db.chessmen_ci_persona.createIndex({ from: 1 }, { sparse: true });
 db.chessmen_ci_persona.createIndex({ at: 1 });
+// chessmen: M-184, the welcome AI's guest-game counter (_id = anonymous guest key); forgotten 30 days after the last game
+db.chessmen_welcome.createIndex({ at: 1 }, { expireAfterSeconds: 30 * 24 * 3600 });
 print('chessmen_ci indexes ok');
