@@ -566,6 +566,57 @@ final class ChessmenApi(env: Env) extends LilaController(env):
       )
 
   /* M-124: the server and its live settings, plain values. */
+  /* M-162: a coach watches the real games of their own students (the chess.men site checks coach, student and
+   * consent, keeps the game id on its server and shows every running game 3 moves late). For each number: the game
+   * it plays now, or the given game while the site follows it: start position, moves (SAN), the clock after each
+   * half-move, the opponent's per-game alias, the result. Never a rating, a user id or anything that tells an AI
+   * opponent from a person. POST {"players":[{"n":"1001001001","game":"abcd1234"}]} (game optional), at most 60. */
+  def liveGames = Signed: body =>
+    val asked = jsonBody(body)
+      .flatMap(js => (js \ "players").asOpt[List[JsObject]])
+      .getOrElse(Nil)
+      .take(60)
+      .flatMap: o =>
+        (o \ "n")
+          .asOpt[String]
+          .filter(_.matches("""\d{6,15}"""))
+          .map(_ -> (o \ "game").asOpt[String].filter(_.matches("""\w{8}""")).map(GameId(_)))
+    asked
+      .parallel: (number, wanted) =>
+        val uid = UserName(number).id
+        wanted
+          .fold(env.round.playing.lastPlayedPlayingId(uid))(id => fuccess(id.some))
+          .flatMapz(env.round.proxyRepo.game)
+          .flatMap:
+            case Some(g) if g.player(uid).isDefined =>
+              env.game.gameRepo.initialFen(g).map(fen => liveGameJson(number, g, uid, fen))
+            case _ => fuccess(Json.obj("n" -> number, "playing" -> false))
+      .map(list => JsonOk(Json.obj("players" -> list)))
+
+  private def liveGameJson(
+      number: String,
+      g: lila.core.game.Game,
+      uid: UserId,
+      fen: Option[chess.format.Fen.Full]
+  ): JsObject =
+    val me = g.player(uid).get
+    val them = g.opponent(me)
+    Json
+      .obj(
+        "n" -> number,
+        "playing" -> g.playable,
+        "game" -> g.id.value,
+        "color" -> me.color.name,
+        "speed" -> g.perfKey.value,
+        "sans" -> g.sans.map(_.value),
+        "clocks" -> ~g.bothClockStates.map(_.map(_.centis)),
+        "opponent" -> lila.core.chessmen.alias(them.id.value, them.color.white),
+        "status" -> g.status.name
+      )
+      .add("start" -> fen.map(_.value))
+      .add("winner" -> g.winnerColor.map(_.name))
+      .add("clock" -> g.clock.map(c => Json.obj("limit" -> c.config.limitSeconds.value, "increment" -> c.config.incrementSeconds.value)))
+
   def serverStatus = Signed: _ =>
     import lila.core.chessmenAi as ai
     import lila.db.dsl.{ *, given }
