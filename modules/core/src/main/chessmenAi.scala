@@ -593,7 +593,7 @@ object chessmenAi:
     if aiEvals.size > 5000 then aiEvals.filterInPlace((_, v) => now - v._2 < 6 * 3600 * 1000)
     aiEvals.put(gameId, cp -> now)
   def takeAiEval(gameId: String): Option[Int] = aiEvals.remove(gameId).map(_._1)
-  def markTimeWin(gameId: String): Funit =
+  def markTimeWin(gameId: String)(using Executor): Funit =
     personaStore.fold(Future.unit)(_.markTimeWin(gameId).recover { case _: Exception => () })
 
   /* a member's new Quick Pairing game: (today's relief losses, the site's plan); never fails, no answer = no plan */
