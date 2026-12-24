@@ -957,6 +957,8 @@ GET   /api/chessmen/guest/card         controllers.ChessmenApi.guestCard(web: St
 POST  /api/chessmen/records          controllers.ChessmenApi.records
 GET   /api/chessmen/log-lines        controllers.ChessmenApi.logLines(kind: String ?= "level", hours: Int ?= 24, needle: String ?= "", limit: Int ?= 200)
 GET   /api/chessmen/server           controllers.ChessmenApi.serverStatus
+# chessmen: M-162, a coach watches the games of their own students (signed; delayed by the chess.men site)
+POST  /api/chessmen/live-games      controllers.ChessmenApi.liveGames
 GET   /position/next                   controllers.Main.practiceNext(exclude: Int ?= 0, goal: String ?= "win", collection: Option[String])
 GET   /position/random                 controllers.Main.practiceRandom(exclude: Int ?= 0, goal: String ?= "win")
 POST  /position/move                   controllers.Main.practiceMove
