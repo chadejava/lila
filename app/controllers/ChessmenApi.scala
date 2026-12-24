@@ -609,7 +609,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
         "color" -> me.color.name,
         "speed" -> g.perfKey.value,
         "sans" -> g.sans.map(_.value),
-        "clocks" -> ~g.bothClockStates.map(_.map(_.centis)),
+        "clocks" -> g.bothClockStates.fold(Vector.empty[Int])(_.map(_.centis)),
         "opponent" -> lila.core.chessmen.alias(them.id.value, them.color.white),
         "status" -> g.status.name
       )
