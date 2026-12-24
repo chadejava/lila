@@ -51,6 +51,7 @@ For the playground and the chess.men site alike.
 | Classical / Correspondence | **Klasik** / **Korespondensi** | |
 | tablebase | **tablebase** | kept |
 | line (opening line) / main line / half-move | **variasi** / **variasi utama** / **setengah langkah** | |
+| White to move / Black to move | **Putih jalan** / **Hitam jalan** | Chacha, M-182 (2026-12-24); was "melangkah". "Side to move" stays **Giliran melangkah**. |
 | Opening names | country, place or people: translated; persons: kept | Inggris, Perancis (Chacha's spelling), Sisilia, Belanda, Skandinavia, Italia, Skotlandia, Wina, Slavia, Spanyol; Caro-Kann, Alekhine, Pirc, Bird stay. Kind word first: "Pertahanan Perancis", "Gambit Menteri Ditolak". Nicknames that are not places or persons (Hippopotamus, Bongcloud, Pterodactyl, Elephant) stay as they are. Full list: exchange\CL-TR\M-132\opening_names_id.csv |
 | Defense / Opening / Game / Attack / Variation / System | **Pertahanan** / **Pembukaan** / **Permainan** / **Serangan** / **Variasi** / **Sistem** | |
 | Gambit / Countergambit / Accepted / Declined | **Gambit** / **Gambit Balasan** / **Diterima** / **Ditolak** | |

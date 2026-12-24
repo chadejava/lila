@@ -38,8 +38,8 @@
   <string name="newOpponent">Lawan baru</string>
   <string name="yourOpponentWantsToPlayANewGameWithYou">Lawan Anda ingin bermain lagi dengan Anda</string>
   <string name="joinTheGame">Ikuti permainan</string>
-  <string name="whitePlays">Putih melangkah</string>
-  <string name="blackPlays">Hitam melangkah</string>
+  <string name="whitePlays">Putih jalan</string>
+  <string name="blackPlays">Hitam jalan</string>
   <plurals name="opponentLeftCounter">
     <item quantity="other">Lawan Anda meninggalkan permainan. Anda dapat mengklaim kemenangan dalam %s detik.</item>
   </plurals>
