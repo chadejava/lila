@@ -319,7 +319,7 @@ final class Env(
         normalFrom = (welcomeConf.getOptional[Int]("normal-from") | 3).atLeast(1).atMost(10)
       )
     cai.setWelcomeCounter: key =>
-      import lila.db.dsl.{ *, given }
+      import lila.db.dsl.*
       import reactivemongo.api.bson.{ BSONDateTime, BSONDocument }
       val now = System.currentTimeMillis
       val fresh = now - 30L * 24 * 3600 * 1000 // a guest unseen for 30 days starts again (the TTL index forgets them)
