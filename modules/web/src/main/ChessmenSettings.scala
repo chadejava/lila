@@ -40,6 +40,12 @@ final class ChessmenSettings(
   private val base =
     Base(cai.chance, cai.master, cai.characters, cai.settings, cai.relief, cai.substitution, cai.roam, cai.welcome)
 
+  // chessmen: M-186, the four level borders (cai.Settings.bands: the lowest rating of casual, intermediate, advanced
+  // and expert), steps of 50; together they must rise and stay below ai.master.from, else the last good ones stay
+  private val borderKeys = List("ai.casual.from", "ai.intermediate.from", "ai.advanced.from", "ai.expert.from")
+  private val borderValues: Set[String] = (300 to 2350 by 50).map(_.toString).toSet
+  @volatile private var refusedBorders = ""
+
   // the fixed list of switches and their allowed values (the same list as the chess.men site's catalog)
   private val switches: Map[String, Set[String]] =
     val onOff = Set("on", "off")
@@ -58,7 +64,7 @@ final class ChessmenSettings(
       "ai.welcome.enabled" -> onOff,
       "ai.welcome.second-rate" -> Set("0.60", "0.65", "0.70", "0.75", "0.80", "0.85", "0.90"),
       "ai.welcome.normal-from" -> Set("2", "3", "4", "5")
-    ) ++ base.characters.keys.map(id => s"character.$id.enabled" -> onOff)
+    ) ++ borderKeys.map(_ -> borderValues) ++ base.characters.keys.map(id => s"character.$id.enabled" -> onOff)
 
   @volatile private var current: Map[String, String] = Map.empty
   @volatile private var lastAnswer: Option[Instant] = None
@@ -156,8 +162,26 @@ final class ChessmenSettings(
         def int(k: String, default: Int) = sw.get(k).flatMap(_.toIntOption).getOrElse(default)
         def dbl(k: String, default: Double) = sw.get(k).flatMap(_.toDoubleOption).getOrElse(default)
         if !conf.overrideConfig then
+          val masterFrom = int("ai.master.from", base.master.from)
+          val asked = borderKeys.zip(base.settings.bands).map((k, d) => int(k, d)).toVector
+          val bands =
+            if asked.zip(asked.drop(1)).forall(_ < _) && asked.lastOption.forall(_ < masterFrom) then
+              refusedBorders = ""
+              asked
+            else
+              val text = asked.mkString("/")
+              if refusedBorders != text then
+                refusedBorders = text
+                logger.warn(
+                  s"Settings from chess.men: level borders $text refused (each must be higher than the one before, the last below ai.master.from $masterFrom); ${cai.settings.bands.mkString("/")} stay"
+                )
+              cai.settings.bands
           cai.setSettings(
-            base.settings.copy(enabled = on("ai.enabled", base.settings.enabled), defense = on("ai.defense", base.settings.defense))
+            base.settings.copy(
+              enabled = on("ai.enabled", base.settings.enabled),
+              defense = on("ai.defense", base.settings.defense),
+              bands = bands
+            )
           )
           cai.setMaster(
             base.master.copy(
