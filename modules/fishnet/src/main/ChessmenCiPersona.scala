@@ -99,6 +99,7 @@ object ChessmenCiPersona:
         bdoc("rating" -> b.rating, "goal" -> b.goal, "levelRating" -> b.levelRating, "source" -> b.source)
       ),
       "step" -> p.step, // chessmen: M-140, the rating step (tbase profile key), internal only
+      "playLink" -> p.playLink, // chessmen: M-165, the chess.men play link's short name
       "difficulty" -> p.difficulty,
       // CM-P011: a relief game: the member's losses since the last win, the normal and the played difficulty
       "relief" -> p.relief.map(r =>
@@ -145,6 +146,7 @@ object ChessmenCiPersona:
       opponentRating = d.int("opponentRating"),
       ladder = d.int("ladder"),
       step = d.string("step"), // chessmen: M-140
+      playLink = d.string("playLink"), // chessmen: M-165
       ladderBasis = d
         .child("ladderBasis")
         .flatMap: b =>

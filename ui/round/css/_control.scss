@@ -150,6 +150,29 @@
       font-size: 1.2em;
     }
 
+    /* chessmen: M-165, the after-game panel of a play-link game */
+    &.cm-playlink {
+      padding-top: 10px;
+    }
+    .cm-playlink__title {
+      font-size: 1.15em;
+      text-align: center;
+    }
+    .cm-playlink__body {
+      margin: 0 0 6px;
+      line-height: 1.45;
+      font-size: 0.95em;
+    }
+    .fbt.cm-playlink__signin {
+      background: $c-primary;
+      color: $c-over;
+    }
+    .cm-playlink__small {
+      text-align: center;
+      font-size: 0.9em;
+      padding: 4px 0;
+    }
+
     .weak {
       font-weight: normal;
       padding: 6px 0;

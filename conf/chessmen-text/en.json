@@ -372,5 +372,9 @@
   "qo.time": "Time",
   "qo.play": "Play Queen Odds",
   "qo.busy": "The computer is busy right now. Please try again in a moment.",
-  "qo.dev": "Development preview: only on the development site."
+  "qo.dev": "Development preview: only on the development site.",
+  "playLink.win.title": "Well played, you won!",
+  "playLink.win.body": "Sign in and keep this game. chess.men learns how you play, finds opponents who fit you, and gives you positions to practice. Other players never see your name or your rating. Here you just play chess.",
+  "playLink.signIn": "Sign in",
+  "playLink.again": "Play again"
 }

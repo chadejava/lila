@@ -260,8 +260,54 @@ export function moretime(ctrl: RoundController): LooseVNode {
   );
 }
 
+// chessmen: M-165, the after-game panel of a game from a chess.men play link (texts and links come from the server)
+interface CmPlayLinkLink {
+  text: string;
+  href: string;
+}
+interface CmPlayLinkPanel {
+  kind: 'win' | 'guest' | 'member';
+  title?: string;
+  body?: string;
+  signIn?: CmPlayLinkLink;
+  again: CmPlayLinkLink;
+}
+const cmPlayLinks = new Map<string, CmPlayLinkPanel | null>();
+
+function cmPlayLinkPanel(ctrl: RoundController): VNode | undefined {
+  const d = ctrl.data;
+  if (d.tournament || d.simul || d.swiss || d.game.rated) return;
+  const id = d.game.id;
+  if (!cmPlayLinks.has(id)) {
+    cmPlayLinks.set(id, null);
+    fetch(`/play-link/after/${id}${d.player.id}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(p => {
+        if (p?.again) {
+          cmPlayLinks.set(id, p);
+          ctrl.redraw();
+        }
+      })
+      .catch(() => {});
+    return;
+  }
+  const p = cmPlayLinks.get(id);
+  if (!p) return;
+  const link = (l: CmPlayLinkLink, sel = 'a.fbt') => hl(sel, { attrs: { href: l.href } }, l.text);
+  return hl('div.follow-up.cm-playlink', [
+    p.title && hl('strong.cm-playlink__title', p.title),
+    p.body && hl('p.cm-playlink__body', p.body),
+    p.kind === 'win' && p.signIn && link(p.signIn, 'a.fbt.cm-playlink__signin'),
+    link(p.again),
+    p.kind === 'guest' && p.signIn && link(p.signIn, 'a.cm-playlink__small'),
+    analysisButton(ctrl),
+  ]);
+}
+
 export function followUp(ctrl: RoundController): VNode {
   const d = ctrl.data;
+  const cmPanel = cmPlayLinkPanel(ctrl); // chessmen: M-165
+  if (cmPanel) return cmPanel;
   const rematchable =
     !d.game.rematch &&
     (finished(d) || (aborted(d) && (!d.game.rated || !['lobby', 'pool'].includes(d.game.source)))) &&

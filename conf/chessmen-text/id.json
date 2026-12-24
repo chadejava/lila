@@ -306,5 +306,9 @@
   "mygames.end.insufficient": "Bahan tidak cukup",
   "play.surprise.name": "Kejutkan saya",
   "play.surprise.desc": "Posisi yang dipilihkan untuk Anda, terungkap saat permainan dimulai",
-  "play.surprise.label": "Posisi kejutan"
+  "play.surprise.label": "Posisi kejutan",
+  "playLink.win.title": "Permainan yang bagus, Anda menang!",
+  "playLink.win.body": "Masuk dan simpan permainan ini. chess.men mengenali cara Anda bermain, mencarikan lawan yang seimbang, dan memberi posisi untuk dilatih. Pemain lain tidak pernah melihat nama atau rating Anda. Di sini Anda cukup bermain catur.",
+  "playLink.signIn": "Masuk",
+  "playLink.again": "Main lagi"
 }
