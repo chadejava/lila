@@ -130,7 +130,8 @@ final class RoundSocket(
     case Protocol.In.PlayerChatSay(id, Left(userId), msg) =>
       messenger.owner(id, userId, msg)
     case Protocol.In.WatcherChatSay(id, userId, msg) =>
-      messenger.watcher(id, userId, msg)
+      // chessmen: M-159, no spectator room in the anonymous playground
+      if !lila.core.chessmen.anonymous then messenger.watcher(id, userId, msg)
     case RP.In.ChatTimeout(roomId, modId, suspect, reason, text) =>
       messenger.timeout(ChatId(s"$roomId/w"), suspect, reason, text)(using modId)
     case Protocol.In.Berserk(gameId, userId) => Bus.pub(Berserk(gameId, userId))

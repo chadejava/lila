@@ -43,7 +43,8 @@ object replay:
       bookmarked: Boolean
   )(using ctx: Context) =
 
-    val chatOpt = chatOption.map: c =>
+    // chessmen: M-159, no spectator room: only the private Notes tab, for signed-in people
+    val chatOpt = chatOption.filter(_ => !lila.core.chessmen.anonymous || (ctx.isAuth && ctx.noBlind)).map: c =>
       views.chat.json(
         c.chat,
         c.lines,
@@ -51,7 +52,8 @@ object replay:
         timeout = c.timeout,
         withNoteAge = ctx.isAuth.option(pov.game.secondsSinceCreation),
         public = true,
-        resource = lila.core.chat.PublicSource.Watcher(pov.gameId)
+        resource = lila.core.chat.PublicSource.Watcher(pov.gameId),
+        notesOnly = lila.core.chessmen.anonymous
       ) -> views.chat.frag
 
     val side = views.game.side(pov, initialFen, none, simul = simul, userTv = userTv, bookmarked = bookmarked)

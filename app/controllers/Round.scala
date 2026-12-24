@@ -170,7 +170,7 @@ final class Round(
                     chat <- getWatcherChat(pov.game)
                   yield Ok:
                     data
-                      .add("chat" -> chat.map(_.lines))
+                      .add("chat" -> chat.filterNot(_ => lila.core.chessmen.anonymous).map(_.lines)) // chessmen: M-159
                       .add("analysis" -> analysis.map(a => lila.analyse.JsonView.mobile(pov.game, a)))
               ).dmap(_.noCache)
 

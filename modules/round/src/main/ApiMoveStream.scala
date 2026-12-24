@@ -24,7 +24,7 @@ final class ApiMoveStream(
     val delayingMoves = delayMoves && game.hasClock && game.playable
     // chat doesn't work with delay, as it applies to both moves and lines
     val chatId = delayingMoves.not.so:
-      withChat.option(ChatId(s"${game.id}/w"))
+      (withChat && !lila.core.chessmen.anonymous).option(ChatId(s"${game.id}/w")) // chessmen: M-159, no spectator room
     Source.futureSource:
       for
         initialFen <- gameRepo.initialFen(game)
