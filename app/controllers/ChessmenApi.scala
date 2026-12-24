@@ -729,7 +729,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                         case Some(u) =>
                           val us = if human.white then List(u.id.value) else List("", u.id.value)
                           env.game.gameRepo.coll.update
-                            .one($id(g.id) ++ $doc("us" -> $doc("$exists" -> false)), $set("us" -> us))
+                            .one(bid(g.id) ++ bdoc("us" -> bdoc("$exists" -> false)), bset("us" -> us))
                             .map: r =>
                               if r.n == 1 then
                                 lila.log("chessmen").info(s"play link: game ${g.id} kept by its player")
