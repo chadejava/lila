@@ -6,6 +6,7 @@ import java.util.Base64
 
 import play.api.libs.json.*
 import play.api.libs.ws.DefaultBodyReadables.*
+import play.api.libs.ws.DefaultBodyWritables.writeableOf_String // chessmen: M-191, the level request's body
 import play.api.libs.ws.StandaloneWSClient
 
 import lila.core.chessmenAi as cai
