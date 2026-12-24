@@ -982,6 +982,7 @@ POST  /ai/character                    controllers.Setup.character
 GET   /my-games                        controllers.Main.myGames(page: Int ?= 1)
 # chessmen: M-165, the after-game panel of a play-link game (the game's own player)
 GET   /play-link/after/$fullId<\w{12}> controllers.Main.playLinkAfter(fullId: GameFullId)
+GET   /play-link/enter/$fullId<\w{12}> controllers.Main.playLinkEnter(fullId: GameFullId)
 POST  /ai/session                      controllers.Main.aiSession
 POST  /ai/move                         controllers.Main.aiMove
 GET   /lesson/$key<[A-Za-z0-9_-]{3,40}> controllers.Main.lessonPage(key: String, chapter: Option[String] ?= None)
