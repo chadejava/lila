@@ -24,7 +24,8 @@ final class LobbySocket(
     lobby: LobbySyncActor,
     relationApi: lila.core.relation.RelationApi,
     poolApi: lila.core.pool.PoolApi,
-    userTrustApi: UserTrustApi
+    userTrustApi: UserTrustApi,
+    myGame: ChessmenMyGame // chessmen: M-194
 )(using ec: Executor, scheduler: Scheduler)(using lila.core.config.RateLimit):
 
   import LobbySocket.*
@@ -90,10 +91,13 @@ final class LobbySocket(
 
       case JoinHook(sri, hook, game, creatorColor) =>
         lila.mon.lobby.hook.join.increment()
+        myGame.announced(hook.sri, game.pov(creatorColor)) // chessmen: M-194, guests can ask again
+        myGame.announced(sri, game.pov(!creatorColor))
         send.exec(P.Out.tellSri(hook.sri, gameStartRedirect(game.pov(creatorColor))))
         send.exec(P.Out.tellSri(sri, gameStartRedirect(game.pov(!creatorColor))))
 
       case AiJoined(sri, _, game, humanColor) =>
+        myGame.announced(sri, game.pov(humanColor)) // chessmen: M-194
         send.exec(P.Out.tellSri(sri, gameStartRedirect(game.pov(humanColor))))
 
       case JoinSeek(userId, seek, game, creatorColor) =>
@@ -208,30 +212,39 @@ final class LobbySocket(
           ratingRange = d.str("range").flatMap(RatingRange.parse)
           blocking = d.get[UserId]("blocking")
         yield
-          lobby ! CancelHook(member.sri) // in case there's one...
-          for
-            glicko <- userApi.glicko(user.id, perf)
-            trust <-
-              if glicko.exists(_.established) then fuccess(UserTrust.Yes) else userTrustApi.get(user.id)
-          do
-            poolApi.join(
-              PoolConfigId(id),
-              PoolMember(
-                userId = user.id,
-                sri = member.sri,
-                from = PoolFrom.Socket,
-                rating = toJoinRating(glicko, trust),
-                provisional = glicko.forall(_.provisional.yes),
-                ratingRange = ratingRange,
-                marks = user.marks,
-                blocking = user.blocking.map(_ ++ blocking),
-                // chessmen: "ai": false when the player chose People only (TASK #011 phase 2)
-                aiFallback = d.boolean("ai") | false,
-                // chessmen: several pools at once; the AI fallback timer only on the first picked
-                multi = d.boolean("multi") | false,
-                aiWait = d.boolean("aiWait") | true
-              )
-            )
+          // chessmen: M-194, a member who already has a new game they have not moved in yet (its announcement was
+          // lost, e.g. a phone page asleep) is sent to it instead of getting a second one
+          myGame
+            .ofMember(user.id)
+            .foreach:
+              case Some(redirect) =>
+                lila.log("cmwait").info(s"cmwait t=${java.time.Instant.now} ev=reopen sid=- tc=$id who=member")
+                send.exec(P.Out.tellSri(member.sri, makeMessage("redirect", redirect)))
+              case None =>
+                lobby ! CancelHook(member.sri) // in case there's one...
+                for
+                  glicko <- userApi.glicko(user.id, perf)
+                  trust <-
+                    if glicko.exists(_.established) then fuccess(UserTrust.Yes) else userTrustApi.get(user.id)
+                do
+                  poolApi.join(
+                    PoolConfigId(id),
+                    PoolMember(
+                      userId = user.id,
+                      sri = member.sri,
+                      from = PoolFrom.Socket,
+                      rating = toJoinRating(glicko, trust),
+                      provisional = glicko.forall(_.provisional.yes),
+                      ratingRange = ratingRange,
+                      marks = user.marks,
+                      blocking = user.blocking.map(_ ++ blocking),
+                      // chessmen: "ai": false when the player chose People only (TASK #011 phase 2)
+                      aiFallback = d.boolean("ai") | false,
+                      // chessmen: several pools at once; the AI fallback timer only on the first picked
+                      multi = d.boolean("multi") | false,
+                      aiWait = d.boolean("aiWait") | true
+                    )
+                  )
     // leaving a pool
     case ("poolOut", o) if o.obj("d").exists(_.keys.contains("cm")) =>
       HookPoolLimit(member, cost = 1, msg = s"poolOut $o"):
@@ -257,7 +270,8 @@ final class LobbySocket(
     // leaving the hooks view
     case ("hookOut", _) => actor ! HookSub(member, value = false)
 
-  private val cmReasons = Set("cancel", "other", "practice", "friend", "switch")
+  // chessmen: M-194, "hidden": the page was in the background too long and stopped its search
+  private val cmReasons = Set("cancel", "other", "practice", "friend", "switch", "hidden")
   private def cmReason(o: JsObject): String =
     o.obj("d").flatMap(_.str("cm")).filter(cmReasons).getOrElse("cancel")
   private def cmWaitAck(paired: Boolean, url: Option[String]) =

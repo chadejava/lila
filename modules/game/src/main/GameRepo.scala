@@ -95,6 +95,14 @@ final class GameRepo(c: Coll)(using Executor) extends lila.core.game.GameRepo(c)
       .cursor[Game]()
       .list(max)
 
+  // chessmen: M-194: not over yet (created or started), newest first; the caller checks who has moved
+  def chessmenUnstarted(userId: UserId, since: Instant, max: Int): Fu[List[Game]] =
+    coll
+      .find(Query.user(userId) ++ Query.notFinished ++ Query.createdSince(since))
+      .sort(Query.sortCreated)
+      .cursor[Game]()
+      .list(max)
+
   def recentFinishedGamesFromSecondary(user: User, max: Max) =
     coll
       .find(Query.user(user.id) ++ Query.finished)

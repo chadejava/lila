@@ -128,6 +128,8 @@ abstract class GameRepo(val coll: BSONCollection):
   def sortedCursor(user: UserId, pk: PerfKey): PekkoStreamCursor[Game]
   // chessmen: CM-P011: a member's finished games created since `since`, newest first (the relief streak)
   def chessmenRecentFinished(userId: UserId, since: Instant, max: Int): Fu[List[Game]]
+  // chessmen: M-194: a member's games created since `since` that are not over yet, newest first
+  def chessmenUnstarted(userId: UserId, since: Instant, max: Int): Fu[List[Game]]
 
 trait GameProxy:
   def updateIfPresent(gameId: GameId)(f: Update[Game]): Funit

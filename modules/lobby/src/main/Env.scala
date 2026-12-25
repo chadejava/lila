@@ -48,4 +48,6 @@ final class Env(
 
   private lazy val biter = wire[Biter]
 
+  lazy val myGame = wire[ChessmenMyGame] // chessmen: M-194
+
   val socket = wire[LobbySocket]

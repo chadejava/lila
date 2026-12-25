@@ -229,6 +229,15 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
    * the game is over. A guest who won is asked to sign in and keep the game (the text Chacha approved); after a loss or
    * a draw "Play again" and a small sign-in link; a member only "Play again". The links go to the chess.men site,
    * which keeps the link's rules. Other games: 404. */
+  /* chessmen: M-194, the home page's waiting panel asks whether its new game exists, in case the announcement
+   * over the live connection was lost (see lila.lobby.ChessmenMyGame). Members: by account; guests: by the page's
+   * socket id. Answer {"redirect":{id,url,cookie?}} or {}. */
+  def myGame(sri: Option[String]) = Open:
+    ctx.me
+      .fold(fuccess(sri.flatMap(env.lobby.myGame.ofGuest)))(me => env.lobby.myGame.ofMember(me.userId))
+      .map: found =>
+        JsonOk(found.fold(Json.obj())(r => Json.obj("redirect" -> r))).noCache
+
   def playLinkAfter(fullId: GameFullId) = Open:
     import lila.core.chessmenAi as cai
     import lila.web.ChessmenText as T

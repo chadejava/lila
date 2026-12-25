@@ -13,6 +13,10 @@ type NowPlayingRes = {
 
 export const nowPlaying = () => xhrJson<NowPlayingRes>('/account/now-playing');
 
+// chessmen: M-194, does the new game of this search exist? (members: by account; guests: by this page's socket id)
+export const myGame = (): Promise<{ redirect?: RedirectToObj }> =>
+  xhrJson('/lobby/my-game?sri=' + encodeURIComponent(site.sri));
+
 // chessmen: ai = an AI Player may take over after the fallback window (TASK #011 phase 2)
 // chessmen: multi = one of several time controls searched at once; aiWait = false for all but the first picked
 export const anonPoolSeek = (pool: Pool, ai = false, multi = false, aiWait = true) =>

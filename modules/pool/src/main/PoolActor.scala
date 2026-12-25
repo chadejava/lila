@@ -70,15 +70,20 @@ final private class PoolActor(
             )
           // #TODO #FIXME race condition. several full waves can be sent here.
           if members.sizeIs >= config.wave.players.value then self ! FullWave
+        // chessmen: M-194, also when the join comes from another page (a reload, another tab): the game must be
+        // announced to the page that searches now, not to the earlier one
         case Some(existing)
-            if existing.ratingRange != joiner.ratingRange || (joiner.aiWait && !existing.aiWait) =>
+            if existing.ratingRange != joiner.ratingRange || (joiner.aiWait && !existing.aiWait) ||
+              existing.sri != joiner.sri =>
           // chessmen: the AI fallback timer moves here when the player drops the search that had it
           val timerMoves = joiner.aiWait && !existing.aiWait
           if timerMoves then
             drawDeadline(joiner).foreach: s =>
               waitLog("ai-wait", searches.get(joiner.userId).so(_._1), config.id.value, s" deadline=$s")
           members = members.map: m =>
-            if m == existing then m.withRange(joiner.ratingRange).copy(aiWait = existing.aiWait || timerMoves)
+            if m == existing then
+              m.withRange(joiner.ratingRange)
+                .copy(aiWait = existing.aiWait || timerMoves, sri = joiner.sri, from = joiner.from)
             else m
         case _ => // no change
       members

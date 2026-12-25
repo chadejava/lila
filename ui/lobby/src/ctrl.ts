@@ -162,13 +162,28 @@ export default class LobbyController {
         setTimeout(site.reload, this.playban.remainingSeconds * 1000);
     } else {
       setInterval(() => {
-        if (this.poolMember) this.poolIn();
+        // chessmen: M-194, a search on a page left in the background stops by itself
+        if (this.hiddenTooLong() && !this.cancelling && (this.ownHook() || this.extra.length))
+          this.stopSearch('hidden');
+        else if (this.poolMember) this.poolIn();
         else if (this.tab === 'real_time' && !this.hooks.count()) this.socket.realTimeIn();
       }, 10 * 1000);
       this.joinPoolFromLocationHash();
     }
 
+    // chessmen: M-194, ask whether the new game exists: every 4 s while waiting, and when the page is seen again
+    if (document.hidden) this.hiddenSince = Date.now();
+    setInterval(this.askMyGame, 4000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.hiddenSince ??= Date.now();
+      else {
+        this.hiddenSince = undefined;
+        this.askMyGame();
+      }
+    });
+
     pubsub.on('socket.open', () => {
+      this.askMyGame(); // chessmen: M-194, the connection is back: a game may have been announced meanwhile
       if (this.tab === 'real_time') {
         this.hooks.setAll([]);
         this.socket.realTimeIn();
@@ -280,6 +295,30 @@ export default class LobbyController {
    * across pools; guests: in the lobby actor), so there is never more than one game. */
   extra: string[] = [];
   private redirected = false;
+
+  /* chessmen: M-194. A new game is announced over the live connection only once. A page that was asleep or
+   * reconnecting at that moment (a phone in the background) missed it, kept waiting and searched again. So the
+   * waiting page also asks the server (every 4 s, when the connection comes back, when the page is seen again),
+   * and a search on a page left in the background for 3 minutes stops by itself. Guests: for 2 minutes after
+   * their search disappeared too (it disappears when it is paired, and that message can be lost as well). */
+  private hiddenSince?: number;
+  private lastWaitAt = 0;
+  private hiddenTooLong = () =>
+    document.hidden && this.hiddenSince !== undefined && Date.now() - this.hiddenSince > 3 * 60 * 1000;
+  askMyGame = () => {
+    if (this.redirected) return;
+    if (this.poolMember || this.ownHook() || this.pendingPool || this.cancelling) this.lastWaitAt = Date.now();
+    else if (Date.now() - this.lastWaitAt > 2 * 60 * 1000) return;
+    xhr.myGame().then(
+      d => {
+        if (!d.redirect || this.redirected) return;
+        this.setRedirecting();
+        this.leavePool();
+        site.redirect(d.redirect, true);
+      },
+      () => {},
+    );
+  };
   mainTc = (): string | undefined => this.poolMember?.id ?? this.ownHook()?.clock ?? this.pendingPool?.id;
   searchTcs = (): string[] => {
     const main = this.mainTc();
@@ -449,10 +488,14 @@ export default class LobbyController {
       this.cancelling.paired = true;
       this.cmEnd('matchmaking_completed');
       if (d.url) location.href = d.url;
-      else setTimeout(() => site.reload(), 8000);
+      else {
+        this.askMyGame(); // chessmen: M-194
+        setTimeout(() => site.reload(), 8000);
+      }
     } else {
       const then = this.cancelling.then;
       this.cancelling = undefined;
+      this.lastWaitAt = 0; // chessmen: M-194, stopped on purpose: no more asking
       this.waitSince = undefined;
       this.cmEnd('matchmaking_cancelled');
       then?.();
@@ -549,6 +592,11 @@ export default class LobbyController {
 
   poolIn = () => {
     if (!this.poolMember || this.redirected) return;
+    // chessmen: M-194, a page waking up in the background ends its search instead of starting a new one
+    if (this.hiddenTooLong()) {
+      if (!this.cancelling) this.stopSearch('hidden');
+      return;
+    }
     this.poolInStorage.fire();
     this.socket.poolIn(this.poolMember);
     const ai = this.poolMember.ai;
