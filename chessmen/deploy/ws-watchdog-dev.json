@@ -1,0 +1,15 @@
+{
+  "ws_host": "127.0.0.1",
+  "ws_port": 9664,
+  "origin": "https://dev.chess.men",
+  "host_header": "dev.chess.men",
+  "lila_url": "http://127.0.0.1:9663/",
+  "lila_pid_cmd": "cat /home/isnusun/lila-fork/logs/lila.pid",
+  "drain_flag": "",
+  "restart_cmd": "/home/isnusun/lila-fork/watchdog/restart-ws-dev.sh",
+  "ws_pid_cmd": "cat /home/isnusun/lila-fork/logs/lila-ws.pid",
+  "dump_cmd": "jcmd {pid} Thread.print",
+  "ws_log": "/home/isnusun/lila-fork/logs/lila-ws.out",
+  "state_dir": "/home/isnusun/lila-fork/watchdog",
+  "log": "/home/isnusun/lila-fork/logs/ws-watchdog.log"
+}

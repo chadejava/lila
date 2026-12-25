@@ -1,0 +1,9 @@
+# chessmen M-196: one run of the lila-ws watchdog (see chessmen/deploy/ws-watchdog.py)
+[Unit]
+Description=chess.men lila-ws watchdog (live message test)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /srv/chessmen/watchdog/ws-watchdog.py /srv/chessmen/watchdog/ws-watchdog.json
+TimeoutStartSec=170

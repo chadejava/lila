@@ -1,0 +1,15 @@
+{
+  "ws_host": "127.0.0.1",
+  "ws_port": 9664,
+  "origin": "https://play.chess.men",
+  "host_header": "play.chess.men",
+  "lila_url": "http://127.0.0.1:9663/",
+  "lila_pid_cmd": "systemctl show -p MainPID --value lila",
+  "drain_flag": "/srv/chessmen/drain.flag",
+  "restart_cmd": "systemctl restart lila-ws",
+  "ws_pid_cmd": "systemctl show -p MainPID --value lila-ws",
+  "dump_cmd": "runuser -u chessmen -- jcmd {pid} Thread.print",
+  "ws_log": "/srv/chessmen/logs/lila-ws.log",
+  "state_dir": "/srv/chessmen/watchdog",
+  "log": "/srv/chessmen/logs/ws-watchdog.log"
+}
