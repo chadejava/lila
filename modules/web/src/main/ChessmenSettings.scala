@@ -62,7 +62,8 @@ final class ChessmenSettings(
       "character.roam.share" -> Set("0.10", "0.25", "0.50"),
       // chessmen: M-191, easier games per member (the site decides) and the time-loss rule
       "ai.style.enabled" -> onOff,
-      "ai.timewin.cp" -> Set("0", "200", "300", "400", "500")
+      "ai.timewin.cp" -> Set("0", "200", "300", "400", "500"),
+      "ai.resign.members" -> onOff // chessmen: M-221
     ) ++ borderKeys.map(_ -> borderValues) ++ base.characters.keys.map(id => s"character.$id.enabled" -> onOff)
 
   @volatile private var current: Map[String, String] = Map.empty
@@ -273,7 +274,8 @@ final class ChessmenSettings(
           cai.setStyle( // chessmen: M-191
             base.style.copy(
               enabled = on("ai.style.enabled", base.style.enabled),
-              timeWinCp = int("ai.timewin.cp", base.style.timeWinCp)
+              timeWinCp = int("ai.timewin.cp", base.style.timeWinCp),
+              resignMembers = on("ai.resign.members", base.style.resignMembers)
             )
           )
         val now = lists.view.mapValues(_.toList.sorted.mkString("[", ",", "]")).toMap ++ sw

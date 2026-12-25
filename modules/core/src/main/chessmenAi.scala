@@ -541,7 +541,8 @@ object chessmenAi:
    * member-casual or member-master); relief, the master mix and the play styles' easier game do not apply then */
   case class Plan(style: String, why: String, group: Int, slot: Int, lower: Boolean = false, pick: Option[String] = None):
     def easier: Boolean = why != "normal" && why != "target"
-  case class Style(enabled: Boolean = false, timeWinCp: Int = 0)
+  // chessmen: M-221, resignMembers: the member levels may resign by their tbase rule (live switch ai.resign.members)
+  case class Style(enabled: Boolean = false, timeWinCp: Int = 0, resignMembers: Boolean = true)
   @volatile private var styleV = Style()
   def style: Style = styleV
   def setStyle(s: Style): Unit = styleV = s

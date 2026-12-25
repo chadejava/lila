@@ -188,7 +188,13 @@ final class ChessmenAiPlayer(
         eval.flatMap(ChessmenAiPlayer.evalCp).foreach(chessmenAi.noteAiEval(game.id.value, _))
         // chessmen: CM-P031b, a character resigns by its profile's rule (lost for movesInRow own moves, opponent's clock)
         val opponentClock = game.clock.map(_.remainingTime(!aiColor).millis.toInt)
-        val resign = answer.resign.map: rule =>
+        // chessmen: M-221, a member level (member-*) resigns only with the live switch ai.resign.members, and only in a
+        // normal game: never in an assignment, a lesson or a practice position (from a position)
+        val memberLevel = (answer.played | chessmenAi.profileOf(level)).startsWith("member-")
+        val resignAllowed = !memberLevel || (chessmenAi.style.resignMembers && ctx.persona.assignment.isEmpty &&
+          ctx.persona.startFen.isEmpty && !game.fromPosition &&
+          (ctx.persona.origin == "new-game" || ctx.persona.origin == "rematch" || ctx.persona.origin == "substitution"))
+        val resign = answer.resign.filter(_ => resignAllowed).map: rule =>
           // CM-P031c: once the rule fires, resign with the rule's probability, rolled ONCE per lost streak (the roll is
           // fixed by the game and the streak's first ply, so a failed roll stays failed until a new streak starts)
           ChessmenAiPlayer.resignCheck(rule, ctx.evals, game.ply.value, opponentClock, ChessmenAiPlayer.streakRoll(game.id.value, _))
@@ -825,9 +831,17 @@ object ChessmenAiPlayer:
   /* chessmen: CM-P031b. A profile's resign rule, from tbase's answer (any character with a "resign" block): resign when
    * the AI's own evaluation is at or below thresholdCp for movesInRow of its own moves in a row (this move included),
    * but never while the opponent's clock is under minOpponentClockS. */
-  case class ResignRule(thresholdCp: Int, movesInRow: Int, minOpponentClockS: Int, probability: Double = 1.0)
+  case class ResignRule(
+      thresholdCp: Int,
+      movesInRow: Int,
+      minOpponentClockS: Int,
+      probability: Double = 1.0,
+      minMove: Int = 0, // chessmen: M-221, never up to this move number
+      playOnMateIn: Int = 0 // chessmen: M-221, never while the opponent has a mate in this many moves or fewer
+  )
 
-  /* decision: "resign", "clock" (lost long enough, but the opponent is short of time: play on), "roll" (the rule fired,
+  /* decision: "resign", "early" (M-221: move number up to minMove), "mate" (M-221: the opponent has a short mate: let
+   * them give it), "clock" (lost long enough, but the opponent is short of time: play on), "roll" (the rule fired,
    * but the streak's probability roll says play on; CM-P031b note, CM-P031c) or "play". roll: the streak's draw, when
    * the rule fired; streakStartPly: the first ply of the lost streak (CM-P031c: one roll per streak). */
   case class ResignCheck(
@@ -850,6 +864,8 @@ object ChessmenAiPlayer:
       "moveNumber" -> (ply / 2 + 1),
       "decision" -> decision,
       "probability" -> rule.probability,
+      "minMove" -> rule.minMove,
+      "playOnMateIn" -> rule.playOnMateIn,
       "roll" -> roll.map(r => Math.round(r * 10000) / 10000d),
       "streakStartPly" -> streakStartPly
     )
@@ -869,7 +885,9 @@ object ChessmenAiPlayer:
           t,
           n.atLeast(1),
           (o \ "minOpponentClockS").asOpt[Int].getOrElse(0).atLeast(0),
-          (o \ "probability").asOpt[Double].filter(p => p > 0 && p <= 1).getOrElse(1.0)
+          (o \ "probability").asOpt[Double].filter(p => p > 0 && p <= 1).getOrElse(1.0),
+          (o \ "minMove").asOpt[Int].getOrElse(0).atLeast(0),
+          (o \ "playOnMateIn").asOpt[Int].getOrElse(0).atLeast(0)
         )
 
   /* an evaluation in centipawns from the AI's side; a mate counts as +/- 100000 */
@@ -899,11 +917,15 @@ object ChessmenAiPlayer:
       .size
     val lost = streak >= rule.movesInRow
     val shortClock = opponentClockMs.exists(_ < rule.minOpponentClockS * 1000)
-    val fired = lost && !shortClock
+    val early = ply / 2 + 1 <= rule.minMove // chessmen: M-221
+    val mateSoon = byPly.get(ply).flatMap(_.mate).exists(m => m < 0 && -m <= rule.playOnMateIn) // M-221
+    val fired = lost && !shortClock && !early && !mateSoon
     val start = ply - 2 * (streak - 1)
     val roll = Option.when(fired)(rollFor(start))
     val decision =
       if !lost then "play"
+      else if early then "early"
+      else if mateSoon then "mate"
       else if shortClock then "clock"
       else if roll.exists(_ < rule.probability) then "resign"
       else "roll"

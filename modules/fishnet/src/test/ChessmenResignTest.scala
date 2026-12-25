@@ -101,3 +101,29 @@ final class ChessmenResignTest extends munit.FunSuite:
     val rs = (1 to 5000).map(g => ChessmenAiPlayer.streakRoll(s"x$g", 20))
     assert(rs.forall(r => r >= 0 && r < 1))
     assert(math.abs(rs.sum / rs.size - 0.5) < 0.02)
+
+  // chessmen: M-221, the member levels' extra conditions
+  private val member = ChessmenAiPlayer.ResignRule(-700, 3, 20, 1.0, minMove = 20, playOnMateIn = 5)
+  private def mate(ply: Int, m: Int) = Eval(ply, None, Some(m))
+
+  test("M-221: the new fields are read from tbase's answer"):
+    val js = Json.obj(
+      "resign" -> Json.obj("thresholdCp" -> -700, "movesInRow" -> 3, "minOpponentClockS" -> 20, "minMove" -> 20, "playOnMateIn" -> 5)
+    )
+    assertEquals(ChessmenAiPlayer.resignRule(js \ "resign"), Some(member))
+
+  test("M-221: never up to move 20"):
+    val lost = Vector(cp(34, -900), cp(36, -900), cp(38, -900))
+    assertEquals(ChessmenAiPlayer.resignCheck(member, lost, 38, Some(60000)).decision, "early") // move 20
+    val later = Vector(cp(36, -900), cp(38, -900), cp(40, -900))
+    assertEquals(ChessmenAiPlayer.resignCheck(member, later, 40, Some(60000)).decision, "resign") // move 21
+
+  test("M-221: the member has a mate in 5 or fewer: play on and let them give it; a longer mate: resign"):
+    val soon = Vector(cp(60, -900), cp(62, -900), mate(64, -4))
+    assertEquals(ChessmenAiPlayer.resignCheck(member, soon, 64, Some(60000)).decision, "mate")
+    val far = Vector(cp(60, -900), cp(62, -900), mate(64, -8))
+    assertEquals(ChessmenAiPlayer.resignCheck(member, far, 64, Some(60000)).decision, "resign")
+
+  test("M-221: the member has under 20 seconds: play on"):
+    val lost = Vector(cp(60, -900), cp(62, -900), cp(64, -900))
+    assertEquals(ChessmenAiPlayer.resignCheck(member, lost, 64, Some(19000)).decision, "clock")

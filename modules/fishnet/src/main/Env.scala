@@ -315,7 +315,8 @@ final class Env(
     cai.setStyle:
       cai.Style(
         enabled = styleConf.getOptional[Boolean]("enabled") | false,
-        timeWinCp = (styleConf.getOptional[Int]("timewin-cp") | 0).atLeast(0).atMost(2000)
+        timeWinCp = (styleConf.getOptional[Int]("timewin-cp") | 0).atLeast(0).atMost(2000),
+        resignMembers = styleConf.getOptional[Boolean]("resign-members") | true // chessmen: M-221
       )
     // CM-P021: the master level (chessmen.ai-fallback.master { enabled, from, testers, multipv, nodes {..}, search-ms {..},
     // clock-divisor, min-search-ms }); off unless configured, needs persona records
