@@ -23,7 +23,7 @@ import time
 
 ZABBIX = ("127.0.0.1", 10051)
 ZABBIX_HOST = "chess.men"
-PLAY = "play.chess.men"
+PLAY = os.environ.get("CM_PLAY", "play.chess.men")  # alert test only: CM_PLAY=dev.chess.men (then no watchdog status)
 TIMEOUT = 5.0
 STATUS_KEY = os.path.expanduser("~/.ssh/id_ed25519_indra_status")
 INDRA = "root@69.30.223.162"
@@ -107,7 +107,7 @@ def main():
     values = [("cm.live.ok", ok)]
     if ms is not None:
         values.append(("cm.live.ms", ms))
-    st = watchdog_status()
+    st = watchdog_status() if PLAY == "play.chess.men" else None
     if st is not None:
         values += [
             ("cm.ws.restarts_1h", st.get("restarts_1h", 0)),
