@@ -32,7 +32,7 @@ final class ChessmenMyGame(gameRepo: lila.core.game.GameRepo, gameApi: lila.core
     if pov.player.userId.isEmpty then guests.put(sri.value, redirectOf(pov))
 
   def ofGuest(sri: String): Option[JsObject] =
-    Option.when(sri.nonEmpty && sri.length <= 32)(sri).flatMap(s => Option(guests.getIfPresent(s)))
+    Option.when(sri.nonEmpty && sri.length <= 32)(sri).flatMap(guests.getIfPresent)
 
   // Quick Pairing or a seek; a game against a person the opponent left is aborted by lila, so it is not playable
   def ofMember(userId: UserId): Fu[Option[JsObject]] =
