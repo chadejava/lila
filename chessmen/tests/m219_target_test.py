@@ -39,8 +39,8 @@ password = dict(
     line.strip().split("=", 1) for line in open(args.pwfile) if "=" in line and not line.startswith("#")
 )["USER_PASSWORD"]
 results = []
-ORDER = ["member-improver-500", "member-improver-650", "member-beginner", "member-improver-800", "member-easy",
-         "member-casual", "member-intermediate", "member-advanced", "member-expert", "member-master"]
+ORDER = ["member-beginner", "member-improver-500", "member-improver-650", "member-improver-800", "member-improver-950",
+         "member-easy", "member-casual", "member-intermediate", "member-advanced", "member-expert", "member-master"]
 
 
 def check(name, ok, detail=""):
