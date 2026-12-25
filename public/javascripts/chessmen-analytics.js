@@ -35,9 +35,9 @@
   var production = cfg.mode === 'production' && cfg.env === 'prod' && /^G-[A-Z0-9]{4,20}$/.test(cfg.id || '');
   var site = cfg.site === 'web' ? 'web' : 'play';
   var text = cfg.text || {};
-  // texts: lila gives "analytics.banner", the C# site "banner"
+  // texts: lila gives "analytics.banner", the C# site "site.analytics.banner" (M-132, Resources\Site.resx)
   var T = function (k, d) {
-    var v = text[k] || text['analytics.' + k];
+    var v = text[k] || text['analytics.' + k] || text['site.analytics.' + k];
     return typeof v === 'string' && v ? v : d;
   };
 
@@ -66,6 +66,8 @@
     sign_up_completed: 1,
     coaching_viewed: 1,
     become_coach_selected: 1,
+    // M-201: a play link page (chess.men/play/...) was opened
+    play_link_opened: 1,
   };
   var oneOf = function (list) {
     return function (v) {
@@ -88,7 +90,11 @@
     practice_outcome: oneOf(['win', 'draw', 'loss', 'held', 'survived', 'escaped', 'solved', 'failed', 'other']),
     waiting_time_bucket: oneOf(['0-10s', '10-30s', '30-60s', '60-120s', '120s+']),
     game_duration_bucket: oneOf(['0-9 moves', '10-29 moves', '30-59 moves', '60+ moves']),
-    entry_point: oneOf(['home', 'web_home', 'play_home', 'waiting_panel', 'game_page', 'practice_page', 'menu', 'footer', 'direct', 'other']),
+    entry_point: oneOf(['home', 'web_home', 'play_home', 'waiting_panel', 'game_page', 'practice_page', 'menu', 'footer', 'direct', 'play_link', 'other']),
+    // M-201: the how-many-th game in this visit (30 minutes without a new game start a new visit)
+    game_in_visit: oneOf(['1', '2', '3+']),
+    link_kind: oneOf(['named', 'quick']),
+    link_state: oneOf(['open', 'closed']),
     language: function (v) {
       return /^[a-z]{2,3}$/.test(v);
     },
@@ -123,6 +129,9 @@
     [/^\/my-coach(\/|$)/, '/my-coach', 'coaching'],
     [/^\/welcome\/experience(\/|$)/, '/welcome/experience', 'account'],
     [/^\/practice(\/|$)/, '/practice', 'practice'],
+    // M-201: play links; the name or the random code of a quick link is never sent
+    [/^\/play\/[^/]+\/signin(\/|$)/, null],
+    [/^\/play\/[^/]+\/?$/, '/play-link', 'play'],
   ];
 
   /* {path, section} for an address of either site; path null = never measured */
@@ -300,6 +309,23 @@
     return out;
   }
 
+  // M-201: game_started also says the how-many-th game of this visit it is, and whether it came from a play link
+  // (chess.men sets the short cookie cm_a_link when its play link starts the game; it holds nothing of interest)
+  function gameStartedExtras(p) {
+    try {
+      var now = Date.now();
+      var g = JSON.parse(localStorage.getItem('cm-analytics-games') || '{}');
+      var n = typeof g.n === 'number' && typeof g.t === 'number' && now - g.t < 30 * 60 * 1000 ? g.n + 1 : 1;
+      localStorage.setItem('cm-analytics-games', JSON.stringify({ n: n, t: now }));
+      p.game_in_visit = n === 1 ? '1' : n === 2 ? '2' : '3+';
+    } catch (e) {}
+    if (/(?:^|; )cm_a_link=1/.test(document.cookie)) {
+      document.cookie = 'cm_a_link=; path=/; max-age=0' + cookieDomain();
+      document.cookie = 'cm_a_link=; path=/; max-age=0';
+      p.entry_point = 'play_link';
+    }
+  }
+
   /* opts.once: a key; the event is kept once per browser tab (opts.onceMinutes, default 12 h) */
   function track(name, params, opts) {
     try {
@@ -316,6 +342,7 @@
       // "once" counts only events that go out (or would): a later yes to consent still gets them
       var counts = status === 'sent' || status === 'would-send';
       if (counts && opts && opts.once && onceSeen(name + ':' + opts.once, opts.onceMinutes)) return;
+      if (name === 'game_started' && counts) gameStartedExtras(p);
       if (!production) {
         logEvent({ t: new Date().toISOString(), event: name, params: p, page: here.path, status: status });
         return;
@@ -453,6 +480,15 @@
   function pageView() {
     track('page_view', {});
     if (here.path === '/') track('home_viewed', {}, { once: site, onceMinutes: 30 });
+    if (site === 'web' && here.path === '/play-link') {
+      var pl = document.querySelector('[data-cm-link-kind]');
+      if (pl)
+        track(
+          'play_link_opened',
+          { link_kind: pl.getAttribute('data-cm-link-kind'), link_state: pl.getAttribute('data-cm-link-state') },
+          { once: 'play-link', onceMinutes: 30 },
+        );
+    }
     if (site === 'web' && here.section === 'coaching' && here.path === '/coach') track('coaching_viewed', {}, { once: 'coach', onceMinutes: 30 });
   }
 

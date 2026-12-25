@@ -83,6 +83,14 @@ Chess.men may use cookies and browser storage to support:
 
 Disabling certain cookies or browser storage may affect your ability to use the platform.
 
+### Visitor statistics (only if you agree)
+
+If you click **Allow** in the short question about analytics, we use Google Analytics to count how visitors find and use chess.men, for example which kinds of pages are opened and how many games are started. Nothing is loaded from Google before you agree.
+
+We never send your account, name, games, moves, ratings or opponents. Page addresses are shortened to the kind of page (for example "a game"), and Google's advertising features are turned off. Google keeps this data for at most two months; we keep only daily totals.
+
+You can change your answer at any time with **Analytics settings** at the bottom of every page. If you say no, nothing is sent and Google's cookies are removed.
+
 ## 8. Information sharing
 
 We do not make your personal information available to other players as part of anonymous gameplay.

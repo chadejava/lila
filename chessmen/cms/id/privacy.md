@@ -83,6 +83,14 @@ Chess.men dapat menggunakan cookie dan penyimpanan peramban untuk mendukung:
 
 Menonaktifkan cookie atau penyimpanan peramban tertentu dapat memengaruhi kemampuan Anda untuk menggunakan platform.
 
+### Statistik pengunjung (hanya jika Anda setuju)
+
+Jika Anda mengklik **Izinkan** pada pertanyaan singkat tentang analitik, kami memakai Google Analytics untuk menghitung bagaimana pengunjung menemukan dan memakai chess.men, misalnya jenis halaman apa yang dibuka dan berapa permainan yang dimulai. Tidak ada yang dimuat dari Google sebelum Anda setuju.
+
+Kami tidak pernah mengirim akun, nama, permainan, langkah, rating, atau lawan Anda. Alamat halaman diringkas menjadi jenis halamannya (misalnya "sebuah permainan"), dan fitur iklan Google dimatikan. Google menyimpan data ini paling lama dua bulan; kami hanya menyimpan jumlah harian.
+
+Anda bisa mengubah jawaban kapan saja lewat **Pengaturan analitik** di bagian bawah setiap halaman. Jika Anda memilih tidak, tidak ada yang dikirim dan cookie Google dihapus.
+
 ## 8. Berbagi informasi
 
 Kami tidak memberikan informasi pribadi Anda kepada pemain lain sebagai bagian dari permainan anonim.

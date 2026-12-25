@@ -85,6 +85,14 @@ Chess.men puede utilizar cookies y el almacenamiento del navegador para dar sopo
 
 Desactivar determinadas cookies o el almacenamiento del navegador puede afectar a su capacidad de utilizar la plataforma.
 
+### Estadísticas de visitantes (solo si usted está de acuerdo)
+
+Si hace clic en **Permitir** en la breve pregunta sobre analítica, usamos Google Analytics para contar cómo los visitantes encuentran y usan chess.men, por ejemplo qué tipos de páginas se abren y cuántas partidas se inician. No se carga nada de Google antes de que usted acepte.
+
+Nunca enviamos su cuenta, nombre, partidas, jugadas, valoraciones ni rivales. Las direcciones de las páginas se reducen al tipo de página (por ejemplo, «una partida») y las funciones publicitarias de Google están desactivadas. Google conserva estos datos como máximo dos meses; nosotros solo guardamos totales diarios.
+
+Puede cambiar su respuesta en cualquier momento con **Ajustes de analítica** al pie de cada página. Si responde que no, no se envía nada y se eliminan las cookies de Google.
+
 ## 8. Comunicación de información
 
 No ponemos su información personal a disposición de otros jugadores como parte del juego anónimo.
