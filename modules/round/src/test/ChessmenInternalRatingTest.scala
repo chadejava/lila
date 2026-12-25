@@ -147,8 +147,11 @@ class ChessmenInternalRatingTest extends munit.FunSuite:
 
   test("seeds: approved values, event profiles fall back to the plain profile"):
     val s = Settings()
-    assertEquals(s.seedOf("member-beginner"), 400)
-    assertEquals(s.seedOf("member-expert"), 1450)
+    // chessmen: M-220 seeds (CL Lab M-217 A4), per speed where a level has one
+    assertEquals(s.seedOf("member-beginner"), 450)
+    assertEquals(s.seedOf("member-expert"), 1950)
+    assertEquals(s.seedOf("member-easy", "bullet"), 1150)
+    assertEquals(s.seedOf("member-easy", "rapid"), 1100)
     assertEquals(s.seedOf("expert"), 2500)
     assertEquals(s.seedOf("pulung-advanced"), 2200)
     assertEquals(s.seedOf("unknown"), 1500)
@@ -264,9 +267,9 @@ class ChessmenInternalRatingTest extends munit.FunSuite:
     assertEquals(cai.withRelief(persona().copy(startFen = "8/8/8/8/8/8/8/K6k w - - 0 1".some), 2.some, none, reliefOn).relief, None)
     assertEquals(cai.withRelief(persona(origin = "rematch"), 2.some, none, reliefOn).relief, None)
 
-  test("relief: the member is rated, the AI is not"):
+  test("relief: the member and the AI are both rated (M-220)"):
     val p = persona().copy(relief = cai.ReliefInfo(2, "member-L5", "member-L4").some, ladder = 5.some)
-    assertEquals(decideAi(game(), p.some).map(_.black), Right(Side.Ai("member-L4", counts = false)))
+    assertEquals(decideAi(game(), p.some).map(_.black), Right(Side.Ai("member-L4", counts = true)))
     assertEquals(decideAi(game(), p.some).map(_.white), Right(Side.Member(UserId("bobby"))))
 
   test("M-191: a member lost on time while 3 pawns ahead: not counted (time-win)"):
