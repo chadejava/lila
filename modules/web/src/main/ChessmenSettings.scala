@@ -158,7 +158,9 @@ final class ChessmenSettings(
         "rating" -> q.rating,
         "losses" -> q.losses,
         "last" -> q.last,
-        "history" -> q.history.map((g, s, e) => Json.obj("g" -> g, "s" -> s, "e" -> e))
+        "history" -> q.history.map((g, s, e) => Json.obj("g" -> g, "s" -> s, "e" -> e)),
+        // chessmen: M-219, the recent results for the site's win target
+        "games" -> q.games.map(x => Json.obj("sp" -> x.speed, "r" -> x.result, "k" -> x.key, "t" -> x.at))
       )
     )
     val req = direct
@@ -178,12 +180,16 @@ final class ChessmenSettings(
                 js =>
                   for
                     st <- (js \ "style").asOpt[String].filter(Set("relaxed", "balanced", "challenge"))
-                    why <- (js \ "why").asOpt[String].filter(Set("normal", "plan", "losses"))
+                    why <- (js \ "why").asOpt[String].filter(Set("normal", "plan", "losses", "target"))
+                    // chessmen: M-219, the win target's level: a member tbase profile key, never a character
+                    pick = (js \ "level").asOpt[String].filter(_.matches("member-[a-z0-9-]{2,40}"))
+                    if why != "target" || pick.isDefined
                   yield cai.Plan(
                     st,
                     why,
                     (js \ "g").asOpt[Int].getOrElse(0).atLeast(0),
-                    (js \ "s").asOpt[Int].getOrElse(0).atLeast(0).atMost(2)
+                    (js \ "s").asOpt[Int].getOrElse(0).atLeast(0).atMost(2),
+                    pick = pick.filter(_ => why == "target")
                   )
               }
           .recover { case e: Exception =>

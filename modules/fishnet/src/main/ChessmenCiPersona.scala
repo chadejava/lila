@@ -112,7 +112,7 @@ object ChessmenCiPersona:
       "playLink" -> p.playLink, // chessmen: M-165, the chess.men play link's short name
       // chessmen: M-191, the site's level plan: style, why (normal, plan, losses), group, slot, lower level played
       "plan" -> p.plan.map(pl =>
-        bdoc("style" -> pl.style, "why" -> pl.why, "g" -> pl.group, "s" -> pl.slot, "lower" -> pl.lower)
+        bdoc("style" -> pl.style, "why" -> pl.why, "g" -> pl.group, "s" -> pl.slot, "lower" -> pl.lower, "pick" -> pl.pick)
       ),
       "timeWin" -> Option.when(p.timeWin)(true),
       "difficulty" -> p.difficulty,
@@ -168,7 +168,14 @@ object ChessmenCiPersona:
           for
             st <- pl.string("style")
             why <- pl.string("why")
-          yield cai.Plan(st, why, pl.int("g") | 0, pl.int("s") | 0, pl.getAsOpt[Boolean]("lower") | false),
+          yield cai.Plan(
+            st,
+            why,
+            pl.int("g") | 0,
+            pl.int("s") | 0,
+            pl.getAsOpt[Boolean]("lower") | false,
+            pl.string("pick") // chessmen: M-219
+          ),
       timeWin = d.getAsOpt[Boolean]("timeWin") | false,
       ladderBasis = d
         .child("ladderBasis")

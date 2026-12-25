@@ -537,8 +537,10 @@ object chessmenAi:
    * lower = the game really played a lower level (false when there was none).
    * timeWinCp: a member who loses on time while ahead by at least this much at the AI's last evaluation keeps their
    * hidden rating (and the AI level its rating); 0 = off. Live switches ai.style.enabled and ai.timewin.cp. */
-  case class Plan(style: String, why: String, group: Int, slot: Int, lower: Boolean = false):
-    def easier: Boolean = why != "normal"
+  /* chessmen: M-219, why = "target": the site's win target picked the level itself (pick = a tbase profile key such as
+   * member-casual or member-master); relief, the master mix and the play styles' easier game do not apply then */
+  case class Plan(style: String, why: String, group: Int, slot: Int, lower: Boolean = false, pick: Option[String] = None):
+    def easier: Boolean = why != "normal" && why != "target"
   case class Style(enabled: Boolean = false, timeWinCp: Int = 0)
   @volatile private var styleV = Style()
   def style: Style = styleV
@@ -551,8 +553,12 @@ object chessmenAi:
       rating: Option[Int],
       losses: Option[Int],
       last: Option[Int],
-      history: List[(Int, Int, Boolean)]
+      history: List[(Int, Int, Boolean)],
+      games: List[LevelGame] = Nil // chessmen: M-219
   )
+  /* chessmen: M-219, a recent counted result against the AI (new game or rematch, last 30 days, newest first): speed,
+   * result (1 win, 0 draw, -1 loss; lost on time while clearly ahead = 1), the profile key played, end (epoch s) */
+  case class LevelGame(speed: String, result: Int, key: String, at: Long)
   @volatile private var levelAsker: Option[LevelAsk => Future[Option[Plan]]] = None
   def setLevelAsker(f: LevelAsk => Future[Option[Plan]]): Unit = levelAsker = f.some
 
@@ -580,7 +586,7 @@ object chessmenAi:
     else
       val now = java.time.Instant.now
       repo
-        .chessmenRecentFinished(user, now.minusSeconds(7 * 24 * 3600L), 30)
+        .chessmenRecentFinished(user, now.minusSeconds(30 * 24 * 3600L), 30) // chessmen: M-219, 30 days (was 7)
         .flatMap: gs =>
           Future.traverse(gs): g =>
             if g.aiLevel.exists(is) then personaOf(g.id.value).map(g -> _).recover { case _: Exception => g -> none }
@@ -601,7 +607,13 @@ object chessmenAi:
                 .take(3)
                 .map(p => (p.group, p.slot, p.why == "plan"))
               val last = games.headOption.flatMap((g, p) => if p.exists(_.timeWin) then none else reliefOutcome(g, user, r))
-              ask(LevelAsk(user.value, speed, rating, losses, last, history))
+              // chessmen: M-219, the results for the site's win target
+              val results = games.flatMap: (g, p) =>
+                p.filter(x => x.origin == "new-game" || x.origin == "rematch")
+                  .flatMap: x =>
+                    (if x.timeWin then 1.some else reliefOutcome(g, user, r))
+                      .map(res => LevelGame(x.speed, res, x.difficulty, g.movedAt.getEpochSecond))
+              ask(LevelAsk(user.value, speed, rating, losses, last, history, results))
                 .map(plan => losses -> plan)
                 .recover { case _: Exception => losses -> none }
         .recover { case _: Exception => none -> none }
@@ -718,12 +730,19 @@ object chessmenAi:
       )
       // CM-P021: the master level, only for a member's new game or substitution in standard play
       // (CM-P037: or a coach's assignment game)
+      // chessmen: M-219, the site's win target picked the level (a member's standard Quick Pairing game, no character)
+      val target = plan
+        .flatMap(_.pick)
+        .filter(_ =>
+          origin == "new-game" && ch.isEmpty && strategy == Persona.baselineStrategy && startFen.isEmpty &&
+            opponentBand.exists(b => b >= 1 && b <= 5)
+        )
       val memberGame = origin == "new-game" || origin == "substitution" || origin == "assignment"
-      val masterLevel = ch.isEmpty && master && memberGame &&
+      val masterLevel = ch.isEmpty && target.fold(master)(_ == Master.key) && memberGame &&
         strategy == Persona.baselineStrategy && startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
       // chessmen: M-146, the master mix (new games and substitutions only; relief always goes through master to the
       // level below it)
-      val mixGame = masterLevel && origin != "assignment" && masterV.mixes(member)
+      val mixGame = masterLevel && target.isEmpty && origin != "assignment" && masterV.mixes(member)
       // chessmen: M-191, the plan's easier game goes one level lower like relief (even with relief switched off)
       val planEasier = plan.exists(_.why == "plan") && origin == "new-game"
       val reliefNow = if planEasier then reliefV.copy(enabled = true) else reliefV
@@ -735,7 +754,7 @@ object chessmenAi:
       val isMaster = usualMaster && easier == 0
       // CM-P006: a member's new game or substitution in standard play gets a ladder level from their hidden rating
       val usualPick = opponentRating
-        .filter(_ => !usualMaster && ch.isEmpty && !pinned)
+        .filter(_ => !usualMaster && ch.isEmpty && !pinned && target.isEmpty)
         .filter(_ =>
           memberGame && strategy == Persona.baselineStrategy &&
             startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
@@ -748,7 +767,10 @@ object chessmenAi:
             startFen.isEmpty && opponentBand.exists(b => b >= 1 && b <= 5)
         )
         .flatMap(stepPick(_))
-      val step = usualStep.map(k => if easier > 0 then stepsV.below(k).getOrElse(k) else k)
+      // M-219: the target's level plays as a step (its key is the difficulty); master as master
+      val step = target.fold(usualStep.map(k => if easier > 0 then stepsV.below(k).getOrElse(k) else k))(k =>
+        Option.when(k != Master.key)(k)
+      )
       val picked =
         if easier == 0 then usualPick
         else if usualMaster then
@@ -798,7 +820,9 @@ object chessmenAi:
           steer = steer.filter(_ => origin == "assignment" && startFen.isEmpty).take(40), // CM-P037 A4
           playLink = playLink // chessmen: M-165
           ),
-          if planEasier then reliefLosses.orElse(0.some) else reliefLosses,
+          if target.isDefined then none // M-219: no relief on the target's level
+          else if planEasier then reliefLosses.orElse(0.some)
+          else reliefLosses,
           if step.isDefined then None else picked.map(_._1),
           r = reliefNow,
           rating = opponentRating,

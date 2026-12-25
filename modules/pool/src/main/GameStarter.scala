@@ -60,7 +60,10 @@ final private class GameStarter(
           noRoam
         )
         // chessmen: CM-P021, the master level (strength expert in aiLevel, tbase profile member-master)
-        master = roam.isEmpty && cai.master.applies(member.userId.value, perf.intRating.value)
+        // chessmen: M-219, the site's win target decides master too
+        master = roam.isEmpty && plan
+          .flatMap(_.pick)
+          .fold(cai.master.applies(member.userId.value, perf.intRating.value))(_ == cai.Master.key)
         level = cai.level(
           if master then cai.profiles.size
           else settings.profileForRating(roam.fold(perf.intRating.value)(_._2)),
