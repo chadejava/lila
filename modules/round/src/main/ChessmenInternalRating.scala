@@ -30,8 +30,8 @@ import lila.user.UserApi
  * Not counted: rated games (lila's own path), aborted or unfinished games, fewer than minPlies half-moves, endings
  * other than mate/resign/stalemate/draw/time, variants and From Position (Queen Odds starts from a position),
  * guests, bots, marked accounts, lila's own AI levels, and games the AI resigned for a technical failure.
- * A relief game (persona origin "relief") updates the member but not the AI. An unrated game (persona counted =
- * false, CM-P049) updates neither. */
+ * A relief game counts for the AI too (chessmen: M-220, CL Lab M-217 A4: every game counts, easier ones included;
+ * before, it updated only the member). An unrated game (persona counted = false, CM-P049) updates neither. */
 final class ChessmenInternalRating(
     aiColl: Coll,
     logColl: Coll,
@@ -166,7 +166,7 @@ final class ChessmenInternalRating(
       aiColl
         .one[Bdoc](bid(aiId(key, pk)))
         .map: doc =>
-          val seed = settings.seedOf(key)
+          val seed = settings.seedOf(key, aiSpeed(key, pk))
           val player = doc
             .flatMap: d =>
               for
@@ -203,7 +203,7 @@ final class ChessmenInternalRating(
             // CM-P006: from now on this level is chosen by its measured rating instead of its target
             cmLog.info(
               s"chessmen ladder switch $key: measured ${next.intRating.value} (deviation ${next.deviation.toInt}) " +
-                s"replaces target ${settings.seedOf(key)} after game ${game.id}"
+                s"replaces target ${settings.seedOf(key, aiSpeed(key, pk))} after game ${game.id}"
             )
           if isLadder(key) then cai.setLadderMeasured(key, next.rating, next.deviation)
           if key.startsWith("character-") then cai.setCharacterRating(key, next.rating) // CM-P047
@@ -240,12 +240,24 @@ object ChessmenInternalRating:
 
   // CM-P004 seeds (CI-REVIEW-20261218 estimates), approved by Chacha; config chessmen.internal-rating.ai-seeds overrides
   val defaultSeeds: Map[String, Int] = Map(
-    "member-beginner" -> 400,
-    "member-casual" -> 1450,
-    "member-intermediate" -> 1450,
-    "member-advanced" -> 1450,
-    "member-expert" -> 1450,
-    "member-master" -> 2400, // CM-P021
+    // chessmen: M-220, CL Lab M-217 A4 (blitz; bullet below as "key:bullet"; rapid and classical use blitz)
+    "member-beginner" -> 450,
+    "member-easy" -> 1100,
+    "member-easy:bullet" -> 1150,
+    "member-casual" -> 1250,
+    "member-casual:bullet" -> 1300,
+    "member-intermediate" -> 1516,
+    "member-intermediate:bullet" -> 1635,
+    "member-advanced" -> 1795,
+    "member-advanced:bullet" -> 1897,
+    "member-expert" -> 1950,
+    "member-expert:bullet" -> 2074,
+    "member-master" -> 2447, // CM-P021
+    "member-master:bullet" -> 2632,
+    "member-improver-500" -> 500,
+    "member-improver-650" -> 650,
+    "member-improver-800" -> 800,
+    "member-improver-950" -> 950,
     "beginner" -> 1300,
     "casual" -> 1600,
     "intermediate" -> 1900,
@@ -262,8 +274,13 @@ object ChessmenInternalRating:
       aiMinPlies: Int = 10 // CM-P006: the AI's own rating only from games of at least this many half-moves
   ):
     // an event prefix that has no seed of its own (e.g. pulung-expert) starts from the plain profile's seed
-    def seedOf(key: String): Int =
-      seeds.get(key).orElse(seeds.get(key.drop(key.lastIndexOf('-') + 1))).getOrElse(1500)
+    // chessmen: M-220, a seed of its own per speed ("member-easy:bullet") comes first
+    def seedOf(key: String, speed: String = ""): Int =
+      seeds
+        .get(s"$key:$speed")
+        .orElse(seeds.get(key))
+        .orElse(seeds.get(key.drop(key.lastIndexOf('-') + 1)))
+        .getOrElse(1500)
 
   object Settings:
     def load(c: Configuration): Settings =
@@ -352,7 +369,8 @@ object ChessmenInternalRating:
                 case pe =>
                   val key = pe.fold(cai.profileOf(level))(_.difficulty)
                   // chessmen: CM-P039, nor in a game with a planted chance (it still counts for the member)
-                  Right(Side.Ai(key, counts = aiCounts && !pe.exists(p => p.origin == "relief" || p.relief.isDefined || p.chances > 0)))
+                  // chessmen: M-220, relief and easier games count for the AI too
+                  Right(Side.Ai(key, counts = aiCounts && !pe.exists(_.chances > 0)))
           case None =>
             users(c) match
               case None => Left("guest")

@@ -100,8 +100,8 @@ class ChessmenInternalRatingTest extends munit.FunSuite:
       Right(ByColor(Side.Member(member.id), Side.Ai("casual", counts = true)))
     )
 
-  test("relief game: the member counts, the AI does not"):
-    assertEquals(decideAi(game(), persona(origin = "relief").some).map(_.black), Right(Side.Ai("casual", false)))
+  test("relief game: the member and the AI count (M-220)"):
+    assertEquals(decideAi(game(), persona(origin = "relief").some).map(_.black), Right(Side.Ai("casual", true)))
 
   test("friend game between two members (casual) is rated"):
     assertEquals(

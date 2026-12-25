@@ -609,7 +609,10 @@ object chessmenAi:
               val last = games.headOption.flatMap((g, p) => if p.exists(_.timeWin) then none else reliefOutcome(g, user, r))
               // chessmen: M-219, the results for the site's win target
               val results = games.flatMap: (g, p) =>
-                p.filter(x => x.origin == "new-game" || x.origin == "rematch")
+                // M-220: play links and characters do not count
+                p.filter(x =>
+                  (x.origin == "new-game" || x.origin == "rematch") && x.playLink.isEmpty && x.character.isEmpty
+                )
                   .flatMap: x =>
                     (if x.timeWin then 1.some else reliefOutcome(g, user, r))
                       .map(res => LevelGame(x.speed, res, x.difficulty, g.movedAt.getEpochSecond))
