@@ -117,6 +117,8 @@
     [/^\/(about|privacy|terms-of-service|source|support)(\/|$)/, function (m) { return '/' + m[1]; }, 'info'],
     [/^\/(analysis|editor)(\/|$)/, function (m) { return '/' + m[1]; }, 'tools'],
     [/^\/(?=[a-zA-Z0-9]*[A-Z0-9])[a-zA-Z0-9]{8}([a-zA-Z0-9]{4})?(\/(white|black))?\/?$/, '/game', 'game'],
+    // M-201: games are at /game/<id> now (also for the consent banner, which never covers a game)
+    [/^\/game\/[a-zA-Z0-9]{8}([a-zA-Z0-9]{4})?(\/(white|black))?\/?$/, '/game', 'game'],
   ];
   var WEB_ROUTES = [
     [/^\/$/, '/', 'home'],
