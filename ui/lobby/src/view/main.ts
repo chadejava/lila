@@ -67,7 +67,7 @@ function renderMixed(ctrl: LobbyController) {
       ? null
       : h(
           'p.cm-mixed__note',
-          cmText(ctrl, 'play.mixed.note', "Your opponent may be a person or an AI Player. You'll see which after the game."),
+          cmText(ctrl, 'play.mixed.note', "Your opponent may be a person or an Artificial Intelligence Player. You'll see which after the game."),
         ),
     h('label.cm-mixed__people', [
       h('input', {

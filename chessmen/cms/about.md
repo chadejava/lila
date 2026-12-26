@@ -24,9 +24,9 @@ Anonymity does not mean playing against opponents of completely different streng
 
 Our goal is to use existing chess ratings privately to match players of comparable playing strength, without revealing their identities or ratings to each other.
 
-If no opponent of similar strength is found quickly, you may be paired with an AI Player of similar strength instead, so you never wait long for a game.
+If no opponent of similar strength is found quickly, you may be paired with an Artificial Intelligence Player of similar strength instead, so you never wait long for a game.
 
-If your opponent leaves a game and does not come back, the game is decided under the normal rules and you may continue the same position against an AI Player, so your game is not wasted.
+If your opponent leaves a game and does not come back, the game is decided under the normal rules and you may continue the same position against an Artificial Intelligence Player, so your game is not wasted.
 
 You can also challenge someone directly by sharing a game link or practice with human-like Artificial Intelligence.
 

@@ -59,11 +59,11 @@ We cannot guarantee that your opponents are playing without external assistance.
 
 The absence of automated cheating detection does not constitute permission to engage in dishonest or abusive behavior.
 
-## 5. Practice and AI Players
+## 5. Practice and Artificial Intelligence Players
 
-Chess.men may provide AI Players (automated players controlled by Artificial Intelligence) of different playing strengths.
+Chess.men may provide Artificial Intelligence Players (automated players) of different playing strengths.
 
-AI Players may favor moves that appear visually natural, strategically logical, or consistent with human reasoning, even when they are not objectively the strongest moves. This creates a more human-like playing experience and may provide opportunities for players to recover from their own mistakes.
+Artificial Intelligence Players may favor moves that appear visually natural, strategically logical, or consistent with human reasoning, even when they are not objectively the strongest moves. This creates a more human-like playing experience and may provide opportunities for players to recover from their own mistakes.
 
 Such behavior is part of our educational philosophy.
 
@@ -75,9 +75,9 @@ Our practice experiences may include:
 - Practicing openings and endgames.
 - Experimenting with different strategies.
 
-AI Players may also participate in matchmaking. When they do, they are automated players, not people.
+Artificial Intelligence Players may also participate in matchmaking. When they do, they are automated players, not people.
 
-Engine evaluations, AI Playing Strengths, and position difficulty measurements are provided for educational purposes. They are not guaranteed to represent exact playing abilities or outcomes.
+Engine evaluations, playing strengths, and position difficulty measurements are provided for educational purposes. They are not guaranteed to represent exact playing abilities or outcomes.
 
 ## 6. Acceptable use
 

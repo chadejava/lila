@@ -65,9 +65,9 @@ Your personal practice activity is intended to remain private.
 
 Anonymous games and shared game links may be accessible to other people, depending on the features you use. However, our platform is designed to avoid publicly linking anonymous games to your personal identity.
 
-## 6. AI Players
+## 6. Artificial Intelligence Players
 
-Chess.men may use AI Players (automated players controlled by Artificial Intelligence) of different playing strengths in its practice and gameplay experiences.
+Chess.men may use Artificial Intelligence Players (automated players) of different playing strengths in its practice and gameplay experiences.
 
 Game positions and moves may be processed by chess engines or other computational services to generate moves, evaluate positions, and provide training experiences.
 

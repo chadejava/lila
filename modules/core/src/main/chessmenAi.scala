@@ -30,15 +30,15 @@ object chessmenAi:
   def hidden(aiLevel: Option[Int], gameOver: Boolean): Boolean = isCi(aiLevel) && !revealed(gameOver)
   def label(level: Int): String = labelIn(level, "en")
 
-  /* CM-P050: "AI Player · <strength>" in a language (keys ai.label.strength and ai.strength.<profile> in
+  /* CM-P050: "Artificial Intelligence · <strength>" in a language (keys ai.label.strength and ai.strength.<profile> in
    * conf/chessmen-text); the English text, as before, while the texts are not loaded (tests) */
   def labelIn(level: Int, language: String): String =
     val strength = textOr(language, s"ai.strength.${profileOf(level)}", profileOf(level).capitalize)
-    textOr(language, "ai.label.strength", "AI Player · {0}").replace("{0}", strength)
+    textOr(language, "ai.label.strength", "Artificial Intelligence · {0}").replace("{0}", strength)
 
-  /* lila's own AI levels 1-8 (not a Chess Intelligence opponent): "AI Player · Playing Level <level>" */
+  /* lila's own AI levels 1-8 (not a Chess Intelligence opponent): "Artificial Intelligence · Level <level>" */
   def levelLabel(level: Int, language: String = "en"): String =
-    textOr(language, "ai.label.level", "AI Player · Playing Level {0}").replace("{0}", level.toString)
+    textOr(language, "ai.label.level", "Artificial Intelligence · Level {0}").replace("{0}", level.toString)
 
   private def textOr(language: String, key: String, english: String): String =
     val text = lila.core.chessmen.text(language, key)
