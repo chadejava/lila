@@ -242,10 +242,10 @@ object ChessmenInternalRating:
   val defaultSeeds: Map[String, Int] = Map(
     // chessmen: M-220, CL Lab M-217 A4 (blitz; bullet below as "key:bullet"; rapid and classical use blitz)
     "member-beginner" -> 450,
-    "member-easy" -> 1100,
-    "member-easy:bullet" -> 1150,
-    "member-casual" -> 1250,
-    "member-casual:bullet" -> 1300,
+    "member-easy" -> 800, // chessmen: M-230, CL Lab M-228 (was 1100 / 1150)
+    "member-easy:bullet" -> 850,
+    "member-casual" -> 1350, // M-230 (was 1250 / 1300)
+    "member-casual:bullet" -> 1400,
     "member-intermediate" -> 1516,
     "member-intermediate:bullet" -> 1635,
     "member-advanced" -> 1795,
@@ -257,7 +257,10 @@ object ChessmenInternalRating:
     "member-improver-500" -> 500,
     "member-improver-650" -> 650,
     "member-improver-800" -> 800,
-    "member-improver-950" -> 950,
+    "member-improver-950" -> 985, // M-230 (was 950)
+    "member-improver-950:bullet" -> 1035,
+    "member-improver-1100" -> 1165, // M-230
+    "member-improver-1100:bullet" -> 1215,
     "beginner" -> 1300,
     "casual" -> 1600,
     "intermediate" -> 1900,

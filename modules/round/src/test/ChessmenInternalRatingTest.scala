@@ -150,8 +150,9 @@ class ChessmenInternalRatingTest extends munit.FunSuite:
     // chessmen: M-220 seeds (CL Lab M-217 A4), per speed where a level has one
     assertEquals(s.seedOf("member-beginner"), 450)
     assertEquals(s.seedOf("member-expert"), 1950)
-    assertEquals(s.seedOf("member-easy", "bullet"), 1150)
-    assertEquals(s.seedOf("member-easy", "rapid"), 1100)
+    assertEquals(s.seedOf("member-easy", "bullet"), 850) // M-230 (CL Lab M-228)
+    assertEquals(s.seedOf("member-easy", "rapid"), 800)
+    assertEquals(s.seedOf("member-improver-1100", "bullet"), 1215)
     assertEquals(s.seedOf("expert"), 2500)
     assertEquals(s.seedOf("pulung-advanced"), 2200)
     assertEquals(s.seedOf("unknown"), 1500)
