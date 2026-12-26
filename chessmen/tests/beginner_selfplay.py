@@ -31,6 +31,7 @@ ap.add_argument("--out", required=True)
 ap.add_argument("--seed", type=int, default=43)
 ap.add_argument("--opponent", default="", help="CM-P045: another profile key, or random; empty = the profile plays itself")
 ap.add_argument("--tag", default="cmp043", help="CM-P045: game id prefix")
+ap.add_argument("--no-resign", default="", help="M-225: profile keys (comma list) whose resign rule is ignored, e.g. member-easy,member-casual")
 args = ap.parse_args()
 
 H = {"Host": args.host, "Content-Type": "application/json", "User-Agent": "chessmen-cm-p043-selfplay"}
@@ -128,7 +129,9 @@ def play(n):
             rule = a.get("resign")
             best = cands[0]["score"]
             ev = 100000 if best["type"] == "mate" and best["value"] > 0 else -100000 if best["type"] == "mate" else best["value"]
-            if rule and rule.get("enabled", True):
+            if prof in args.no_resign.split(","):   # M-225: measure this level without its M-221 resignation
+                rule = None
+            if rule and rule.get("enabled", True) and len(moves) // 2 + 1 > rule.get("minMove", 0):   # M-221 minMove
                 if ev <= rule["thresholdCp"]:
                     lost[side] += 1
                 else:
