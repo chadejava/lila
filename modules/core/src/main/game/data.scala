@@ -15,7 +15,8 @@ case class GameMetadata(
     simulId: Option[SimulId],
     analysed: Boolean,
     drawOffers: GameDrawOffers,
-    rules: Set[GameRule]
+    rules: Set[GameRule],
+    title: Option[String] = None // chessmen: M-246, an optional title (ChessmenTitle)
 ):
   def pgnDate = pgnImport.flatMap(_.date)
   def pgnUser = pgnImport.flatMap(_.user)
@@ -27,6 +28,18 @@ val emptyMetadata =
   GameMetadata(None, None, None, None, None, analysed = false, emptyDrawOffers, rules = Set.empty)
 
 def newMetadata(source: Source) = emptyMetadata.copy(source = source.some)
+
+/* chessmen: M-246, a game's optional title. The chess.men site sends it when it starts the game; lila only stores it
+ * (field "cmt") and shows it (My games, the game page). "@<code>" = one of our own titles, shown in the reader's
+ * language (chessmen-text "gametitle.<code>"; an unknown code shows nothing); anything else is free text as typed, at
+ * most 60 characters, always escaped. A title never says anything about the opponent. */
+object ChessmenTitle:
+  val maxLength = 60
+  def code(c: String): Option[String] = Option.when(c.matches("[a-z][a-z0-9-]{1,30}"))(s"@$c")
+  def text(s: String): Option[String] =
+    val clean = s.replaceAll("\\p{Cntrl}", " ").replaceAll("\\s+", " ").trim.stripPrefix("@").trim.take(maxLength).trim
+    Option.when(clean.nonEmpty)(clean)
+  def codeOf(title: String): Option[String] = Option.when(title.startsWith("@"))(title.drop(1))
 
 case class GameDrawOffers(white: Set[Ply], black: Set[Ply]):
 

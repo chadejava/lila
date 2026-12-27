@@ -319,6 +319,7 @@ object Game:
     val drawOffers = "do"
     val rules = "rules"
     val abortedBy = "ab"
+    val chessmenTitle = "cmt" // chessmen: M-246
 
 case class CastleLastMove(castles: Castles, lastMove: Option[Uci])
 

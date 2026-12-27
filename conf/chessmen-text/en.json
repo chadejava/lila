@@ -372,5 +372,6 @@
   "finish.more": "One more",
   "finish.continue": "Continue",
   "finish.retry": "Try again",
-  "finish.win.title": "You finished it."
+  "finish.win.title": "You finished it.",
+  "gametitle.finish": "Can you finish it?"
 }

@@ -889,6 +889,14 @@ object ChessmenUi:
 
   /* ---------- My games (Chacha 2026-12-15; redesigned in TASK #017) ---------- */
 
+  /* chessmen: M-246, a game's title as the reader sees it: our own code in the reader's language, free text as typed
+   * (scalatags escapes it). None: no title, or a code without a text. */
+  def gameTitle(g: lila.core.game.Game)(using Translate): Option[String] =
+    g.metadata.title.flatMap: title =>
+      lila.core.game.ChessmenTitle.codeOf(title) match
+        case Some(code) => Option.when(lila.web.ChessmenText.has(s"gametitle.$code"))(t(s"gametitle.$code"))
+        case None => title.some
+
   /* The signed-in player's own games, newest first, 20 a page (controllers.Main.myGames), with filters by
    * result, speed and colour (lila.game.ChessmenMyGames). Each game is one row, a link: a small board with the
    * final position from the player's side, time control and date, both players by their per-game alias (the
@@ -966,6 +974,7 @@ object ChessmenUi:
               g.clock.fold("")(c => s"${c.config.show} · "),
               speedName(g.speed)
             ),
+            gameTitle(g).map(div(cls := "cm-mg__title")(_)), // chessmen: M-246
             tag("time")(cls := "cm-mg__date", attr("datetime") := g.createdAt.toString)(
               utc.format(g.createdAt)
             )

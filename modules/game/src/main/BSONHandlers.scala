@@ -198,7 +198,8 @@ object BSONHandlers:
           simulId = r.getO[SimulId](F.simulId),
           analysed = r.boolD(F.analysed),
           drawOffers = r.getD(F.drawOffers, emptyDrawOffers),
-          rules = r.getD(F.rules, Set.empty)
+          rules = r.getD(F.rules, Set.empty),
+          title = r.strO(F.chessmenTitle) // chessmen: M-246
         ),
         abortedBy = r.getO[Color](F.abortedBy)
       )
@@ -239,6 +240,7 @@ object BSONHandlers:
         F.simulId -> o.metadata.simulId,
         F.analysed -> w.boolO(o.metadata.analysed),
         F.rules -> o.metadata.nonEmptyRules,
+        F.chessmenTitle -> o.metadata.title, // chessmen: M-246
         F.abortedBy -> o.abortedBy
       ) ++ {
         if o.variant.standard then

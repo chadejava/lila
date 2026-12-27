@@ -1479,6 +1479,14 @@ main.page-menu .page-menu__content h2 {
     font-size: 14px;
   }
 
+  /* chessmen: M-246, the game's title under the time control */
+  &__title {
+    margin-top: 2px;
+    font-size: 14px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
   &__player {
     display: flex;
     align-items: center;
@@ -1649,6 +1657,7 @@ main.page-menu .page-menu__content h2 {
       grid-template-columns: 76px minmax(0, 1fr) auto;
       grid-template-areas:
         'board tc result'
+        'board title title'
         'board players players'
         'board date date';
       column-gap: 12px;
@@ -1669,6 +1678,11 @@ main.page-menu .page-menu__content h2 {
 
     &__tc {
       grid-area: tc;
+    }
+
+    &__title {
+      grid-area: title;
+      margin: 0;
     }
 
     &__date {

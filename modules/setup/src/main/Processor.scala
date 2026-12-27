@@ -87,7 +87,8 @@ final private[setup] class Processor(
       theme: Option[String] = None, // CM-P049 T1: a student's thematic game from Practice (the site's theme id)
       down: Int = 0, // CM-P049 T1: levels below the member's usual one (1 = one easier, like relief)
       fen: Option[chess.format.Fen.Full] = None, // CM-P049 correction: a start position (no steer line then)
-      counted: Boolean = true // CM-P049 correction: false = unrated (not in the internal rating)
+      counted: Boolean = true, // CM-P049 correction: false = unrated (not in the internal rating)
+      title: Option[String] = None // M-246: the game's title (lila.core.game.ChessmenTitle)
   )(using
       me: Me
   ): Fu[Pov] =
@@ -105,6 +106,7 @@ final private[setup] class Processor(
         .fold(config)(f => config.copy(variant = chess.variant.FromPosition, fen = f.some))
         .copy(level = level)
         .pov(me.some)
+        .map(Processor.titled(_, title)) // chessmen: M-246
       _ <- gameRepo.insertDenormalized(pov.game)
       _ <- cai.newPersona(
         pov.gameId.value,
@@ -234,7 +236,8 @@ final private[setup] class Processor(
       user: Option[lila.core.user.User],
       fixed: Option[Int],
       code: String,
-      defense: Boolean = false // chessmen: M-245, "Perfect defense": tbase's finish-defense profile at the top level
+      defense: Boolean = false, // chessmen: M-245, "Perfect defense": tbase's finish-defense profile at the top level
+      title: Option[String] = None // chessmen: M-246, the game's title (lila.core.game.ChessmenTitle)
   ): Fu[Pov] =
     import lila.core.chessmenAi as cai
     val settings = cai.settings
@@ -253,7 +256,7 @@ final private[setup] class Processor(
     def start(me: lila.core.user.GameUser, profile: Int, rating: Option[Int], master: Boolean): Fu[Pov] =
       val level = cai.level(profile, settings.drawPersonality)
       for
-        pov <- config.copy(level = level).pov(me)
+        pov <- config.copy(level = level).pov(me).map(Processor.titled(_, title)) // chessmen: M-246
         _ <- gameRepo.insertDenormalized(pov.game)
         _ <- cai.newPersona(
           pov.gameId.value,
@@ -328,6 +331,10 @@ final private[setup] class Processor(
     }
 
 object Processor:
+
+  // chessmen: M-246, a new game with the site's title (lila.core.game.ChessmenTitle), before it is stored
+  def titled(pov: Pov, title: Option[String]): Pov =
+    title.fold(pov)(t => pov.copy(game = pov.game.copy(metadata = pov.game.metadata.copy(title = t.some))))
 
   enum HookResult:
     case Created(id: String)

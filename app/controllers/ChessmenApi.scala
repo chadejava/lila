@@ -424,7 +424,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                           color = if w then lila.lobby.TriColor.White else lila.lobby.TriColor.Black
                         )
                         env.setup.processor
-                          .assignment(config, t, Option.when(l > 0)(l), Option.when(book.nonEmpty)(book), steer, theme, down, fen, counted)(using
+                          .assignment(config, t, Option.when(l > 0)(l), Option.when(book.nonEmpty)(book), steer, theme, down, fen, counted, titleOf(js))(using
                             Me(user)
                           )
                           .map: pov =>
@@ -625,6 +625,13 @@ final class ChessmenApi(env: Env) extends LilaController(env):
    * chessmen: M-244, a "Can you finish it?" position: {"finish": the site's position code, "fen", "number"?,
    * "opponent"?} instead of clock, color and link: no clock, the player has the side to move, unrated, the AI never
    * resigns (Processor.playFinish). */
+  /* chessmen: M-246, a game's optional title in a start request: "title": {"code": "finish"} (one of our own titles,
+   * shown in the reader's language) or {"text": "..."} (free text, at most 60 characters). */
+  private def titleOf(js: JsValue): Option[String] =
+    import lila.core.game.ChessmenTitle
+    (js \ "title" \ "code").asOpt[String].flatMap(ChessmenTitle.code)
+      .orElse((js \ "title" \ "text").asOpt[String].flatMap(ChessmenTitle.text))
+
   def playLinkGame = Signed: body =>
     import lila.core.chessmenAi as cai
     jsonBody(body) match
@@ -660,7 +667,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                       case None => fuccess(NotFound(jsonError("No such player.")))
                       case Some(user) =>
                         env.setup.processor
-                          .playFinish(fen, user, fixed, code, defense = opponent == "defense")
+                          .playFinish(fen, user, fixed, code, defense = opponent == "defense", title = titleOf(js))
                           .map: pov =>
                             JsonOk(
                               Json.obj("game" -> pov.gameId.value, "path" -> s"/${pov.fullId}", "color" -> pov.color.name)

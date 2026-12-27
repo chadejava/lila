@@ -36,6 +36,13 @@
     }
   }
 
+  /* chessmen: M-246, the game's title (lila.core.game.ChessmenTitle) */
+  &__title {
+    margin-top: 0.2em;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
   .status {
     text-align: center;
   }

@@ -53,7 +53,8 @@ def meta(
                   variantLink(game.variant, game.perfType, initialFen, shortName = true)
                 )
             ),
-            game.pgnImport.flatMap(_.date).fold(pastMomentWithPreload(game.createdAt))(frag(_))
+            game.pgnImport.flatMap(_.date).fold(pastMomentWithPreload(game.createdAt))(frag(_)),
+            lila.web.ui.ChessmenUi.gameTitle(game).map(div(cls := "game__meta__title")(_)) // chessmen: M-246
           ),
           game.pgnImport
             .flatMap(_.user)
