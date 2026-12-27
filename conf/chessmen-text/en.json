@@ -370,6 +370,7 @@
   "playLink.signIn": "Sign in",
   "playLink.again": "Play again",
   "finish.more": "One more",
+  "finish.continue": "Continue",
   "finish.retry": "Try again",
   "finish.win.title": "You finished it."
 }

@@ -251,14 +251,17 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
               cai
                 .personaOf(pov.gameId.value)
                 .map:
-                  // chessmen: M-244, a "Can you finish it?" game: won = "One more" (another position), not won = "Try
-                  // again" (the same one); the site picks the next position
+                  // chessmen: M-244, a "Can you finish it?" game: not won = "Try again" (the same position, the same
+                  // opponent); M-245: won = "Continue" to the site's page after it (perfect defense, one more, a harder one)
                   case Some(p) if p.aiColor != pov.color.name && p.playLink.exists(_.startsWith("finish:")) =>
                     val code = p.playLink.get.stripPrefix("finish:")
                     val won = pov.game.winnerColor.contains(pov.color)
                     val again =
-                      if won then Json.obj("text" -> T("finish.more"), "href" -> s"$site/finish/next?after=$code")
-                      else Json.obj("text" -> T("finish.retry"), "href" -> s"$site/finish/$code")
+                      if won then
+                        Json.obj("text" -> T("finish.continue"), "href" -> s"$site/finish/$code/after?g=${pov.gameId}")
+                      else
+                        val vs = if p.difficulty == lila.core.chessmenAi.FinishDefense then "defense" else "level"
+                        Json.obj("text" -> T("finish.retry"), "href" -> s"$site/finish/$code?again=1&vs=$vs")
                     val signIn =
                       Json.obj("text" -> T("playLink.signIn"), "href" -> s"$site/finish/$code/signin?g=${pov.gameId}")
                     val guest = pov.player.userId.isEmpty
