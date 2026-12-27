@@ -650,7 +650,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
           case _ if number.exists(!_.matches(numberRegex)) => bad("Invalid number.")
           case _ if finish.isDefined =>
             (finish.filter(_.matches("[a-z2-9]{8}")), finishFen) match
-              case (Some(code), Some(fen)) if opponent == "auto" || fixed.isDefined =>
+              case (Some(code), Some(fen)) if opponent == "auto" || opponent == "defense" || fixed.isDefined =>
                 if number.isEmpty && fixed.exists(_ > cai.profiles.size) then bad("A guest never plays master.")
                 else if !cai.canStartGame then fuccess(ServiceUnavailable(jsonError("busy")))
                 else
@@ -660,7 +660,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                       case None => fuccess(NotFound(jsonError("No such player.")))
                       case Some(user) =>
                         env.setup.processor
-                          .playFinish(fen, user, fixed, code)
+                          .playFinish(fen, user, fixed, code, defense = opponent == "defense")
                           .map: pov =>
                             JsonOk(
                               Json.obj("game" -> pov.gameId.value, "path" -> s"/${pov.fullId}", "color" -> pov.color.name)

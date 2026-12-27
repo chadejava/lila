@@ -1002,7 +1002,9 @@ object ChessmenAiPlayer:
       movetimeMs: Int,
       master: chessmenAi.Master = chessmenAi.master
   ): Search =
-    if persona.difficulty != chessmenAi.Master.key then Search(multiPv, movetimeMs, None)
+    // chessmen: M-245, a finish game's perfect defense searches like the master level
+    if persona.difficulty != chessmenAi.Master.key && persona.difficulty != chessmenAi.FinishDefense then
+      Search(multiPv, movetimeMs, None)
     else
       val (nodes, ms) = master.search(speed, clockMs)
       Search(master.multiPv, ms, nodes.some)

@@ -346,6 +346,8 @@ object chessmenAi:
       val cap = searchMs.getOrElse(speed, 600)
       val byClock = clockMs.fold(cap)(c => c / math.max(1, clockDivisor))
       (nodes.getOrElse(speed, 250000), math.max(minSearchMs, math.min(cap, byClock)))
+  // chessmen: M-245, "Perfect defense" in a finish game (tbase profile with perfectDefense; searched like master)
+  val FinishDefense = "finish-defense"
   object Master:
     val key = "member-master"
     val defaultNodes = Map("bullet" -> 250000, "blitz" -> 400000, "rapid" -> 600000, "classical" -> 800000)
@@ -720,7 +722,8 @@ object chessmenAi:
       counted: Boolean = true, // CM-P049 correction: false = unrated (not in the internal rating)
       member: Option[String] = None, // CM-P051: the member (user id), for the chance testers in relief
       playLink: Option[String] = None, // chessmen: M-165, the chess.men play link's short name
-      plan: Option[Plan] = None // chessmen: M-191, the site's level plan (Quick Pairing): "plan" = one level lower
+      plan: Option[Plan] = None, // chessmen: M-191, the site's level plan (Quick Pairing): "plan" = one level lower
+      profileKey: Option[String] = None // chessmen: M-245, a finish game's own tbase profile (FinishDefense)
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
@@ -843,7 +846,8 @@ object chessmenAi:
               )
               .map(_.copy(lower = p0.relief.exists(r => r.played != r.normal))))
       if origin == "new-game" || origin == "substitution" then noteMaster(member, persona.difficulty == Master.key)
-      save(persona)
+      // chessmen: M-245, only a finish game plays a profile of its own (its step is the difficulty tbase gets)
+      save(profileKey.filter(_ => origin == "finish").fold(persona)(k => persona.copy(step = k.some)))
 
   /* CM-P011b: without the ladder, relief plays one band lower: expert -> advanced -> intermediate -> casual ->
    * member-easy (a tbase profile between member-beginner and member-casual); beginner stays member-beginner */

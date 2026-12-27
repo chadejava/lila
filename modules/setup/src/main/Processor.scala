@@ -233,7 +233,8 @@ final private[setup] class Processor(
       fen: chess.format.Fen.Full,
       user: Option[lila.core.user.User],
       fixed: Option[Int],
-      code: String
+      code: String,
+      defense: Boolean = false // chessmen: M-245, "Perfect defense": tbase's finish-defense profile at the top level
   ): Fu[Pov] =
     import lila.core.chessmenAi as cai
     val settings = cai.settings
@@ -266,15 +267,20 @@ final private[setup] class Processor(
           startFen = fen.value.some,
           opponentRating = rating,
           counted = false,
-          playLink = s"finish:$code".some
+          playLink = s"finish:$code".some,
+          profileKey = Option.when(defense)(cai.FinishDefense)
         )
         _ = onStart.exec(pov.gameId)
       yield
         lila.log("chessmenAi").info:
           s"cmai t=${java.time.Instant.now} ev=start game=${pov.gameId} who=${if me.isDefined then "member" else "guest"} " +
-            s"origin=finish code=$code profile=${cai.profileOf(level)} master=$master unrated"
+            s"origin=finish code=$code profile=${if defense then cai.FinishDefense else cai.profileOf(level)} master=$master unrated"
         pov
     user match
+      case Some(u) if defense =>
+        userApi.withPerf(u, lila.rating.PerfType.Rapid).flatMap: me =>
+          start(me.some, cai.profiles.size, me.perf.intRating.value.some, master = false)
+      case None if defense => start(none, cai.profiles.size, none, master = false)
       case Some(u) =>
         for
           me <- userApi.withPerf(u, lila.rating.PerfType.Rapid)
