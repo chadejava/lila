@@ -644,7 +644,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
         val easier = (js \ "easier").asOpt[Boolean].getOrElse(false)
         // chessmen: M-244
         val finish = (js \ "finish").asOpt[String]
-        val finishFen = (js \ "fen").asOpt[String].map(_.trim).filter(_.nonEmpty).map(chess.format.Fen.Full.clean)
+        val finishFen = ((js \ "fen").asOpt[String].map(_.trim).filter(_.nonEmpty).map(chess.format.Fen.Full.clean): Option[chess.format.Fen.Full])
           .filter(f => chess.format.Fen.read(f).exists(_.playable(true)))
         (clock, inc, white, link) match
           case _ if number.exists(!_.matches(numberRegex)) => bad("Invalid number.")
@@ -746,7 +746,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                 .game(GameId(gid))
                 .map:
                   case Some(g) if g.playable && g.movedAt.isBefore(nowInstant.minusSeconds(24 * 3600)) =>
-                    env.round.roundApi.tell(g.id, lila.core.round.AbortForce)
+                    env.round.roundApi.tell(g.id, lila.core.round.RoundBus.AbortForce)
                     lila.log("chessmen").info(s"finish: game ${g.id} closed after 24 hours without a move")
                     JsonOk(Json.obj("ok" -> true))
                   case Some(g) if !g.playable => JsonOk(Json.obj("ok" -> true, "over" -> true))
