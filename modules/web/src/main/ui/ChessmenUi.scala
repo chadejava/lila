@@ -974,7 +974,7 @@ object ChessmenUi:
               g.clock.fold("")(c => s"${c.config.show} · "),
               speedName(g.speed)
             ),
-            gameTitle(g).map(div(cls := "cm-mg__title")(_)), // chessmen: M-246
+            gameTitle(g).map(div(cls := "cm-mg__gametitle")(_)), // chessmen: M-246
             tag("time")(cls := "cm-mg__date", attr("datetime") := g.createdAt.toString)(
               utc.format(g.createdAt)
             )
