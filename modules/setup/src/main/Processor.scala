@@ -224,6 +224,68 @@ final private[setup] class Processor(
               s"tc=${pov.game.clock.fold("-")(_.config.show)} profile=${cai.profileOf(level)} easier=$easier"
           pov
 
+  /* chessmen: M-244, "Can you finish it?": a game against the AI Player from a position the chess.men site stored
+   * (code). The player has the side to move; no clock; unrated (persona counted = false, and from a position, so
+   * outside the internal rating, the AI ratings, the win target and the statistics); the AI never resigns (the persona's
+   * playLink "finish:<code>", ChessmenAiPlayer). Level: a member's usual one (master or the level of their rapid
+   * rating, no ladder pick or relief); a guest the guest profile, or the site's fixed level (never master). */
+  def playFinish(
+      fen: chess.format.Fen.Full,
+      user: Option[lila.core.user.User],
+      fixed: Option[Int],
+      code: String
+  ): Fu[Pov] =
+    import lila.core.chessmenAi as cai
+    val settings = cai.settings
+    def clamp(f: Int) = math.min(cai.profiles.size, math.max(1, f))
+    val humanWhite = chess.format.Fen.read(fen).forall(_.color.white)
+    val config = AiConfig(
+      variant = chess.variant.FromPosition,
+      timeMode = TimeMode.Unlimited,
+      time = 5d,
+      increment = chess.Clock.IncrementSeconds(0),
+      days = scalalib.model.Days(2),
+      level = cai.level(1, settings.drawPersonality), // replaced below
+      color = if humanWhite then lila.lobby.TriColor.White else lila.lobby.TriColor.Black,
+      fen = fen.some
+    )
+    def start(me: lila.core.user.GameUser, profile: Int, rating: Option[Int], master: Boolean): Fu[Pov] =
+      val level = cai.level(profile, settings.drawPersonality)
+      for
+        pov <- config.copy(level = level).pov(me)
+        _ <- gameRepo.insertDenormalized(pov.game)
+        _ <- cai.newPersona(
+          pov.gameId.value,
+          level,
+          aiWhite = pov.color.black,
+          origin = "finish",
+          from = none,
+          startPly = pov.game.ply.value,
+          opponentBand = rating.map(cai.strengthBand),
+          clock = none,
+          startFen = fen.value.some,
+          opponentRating = rating,
+          counted = false,
+          playLink = s"finish:$code".some
+        )
+        _ = onStart.exec(pov.gameId)
+      yield
+        lila.log("chessmenAi").info:
+          s"cmai t=${java.time.Instant.now} ev=start game=${pov.gameId} who=${if me.isDefined then "member" else "guest"} " +
+            s"origin=finish code=$code profile=${cai.profileOf(level)} master=$master unrated"
+        pov
+    user match
+      case Some(u) =>
+        for
+          me <- userApi.withPerf(u, lila.rating.PerfType.Rapid)
+          rating = me.perf.intRating.value
+          master = fixed.fold(cai.master.applies(u.id.value, rating))(_ > cai.profiles.size)
+          profile = fixed.fold(if master then cai.profiles.size else settings.profileForRating(rating))(clamp)
+          pov <- start(me.some, profile, rating.some, master)
+        yield pov
+      case None =>
+        start(none, fixed.filter(_ <= cai.profiles.size).fold(settings.guestProfile)(clamp), none, master = false)
+
   def apiAi(config: ApiAiConfig)(using me: Me): Fu[Pov] = for
     me <- userApi.withPerf(me, config.perfType)
     pov <- config.pov(me.some)

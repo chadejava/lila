@@ -251,6 +251,28 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
               cai
                 .personaOf(pov.gameId.value)
                 .map:
+                  // chessmen: M-244, a "Can you finish it?" game: won = "One more" (another position), not won = "Try
+                  // again" (the same one); the site picks the next position
+                  case Some(p) if p.aiColor != pov.color.name && p.playLink.exists(_.startsWith("finish:")) =>
+                    val code = p.playLink.get.stripPrefix("finish:")
+                    val won = pov.game.winnerColor.contains(pov.color)
+                    val again =
+                      if won then Json.obj("text" -> T("finish.more"), "href" -> s"$site/finish/next?after=$code")
+                      else Json.obj("text" -> T("finish.retry"), "href" -> s"$site/finish/$code")
+                    val signIn =
+                      Json.obj("text" -> T("playLink.signIn"), "href" -> s"$site/finish/$code/signin?g=${pov.gameId}")
+                    val guest = pov.player.userId.isEmpty
+                    JsonOk:
+                      if !guest then Json.obj("kind" -> "member", "again" -> again)
+                      else if won then
+                        Json.obj(
+                          "kind" -> "win",
+                          "title" -> T("finish.win.title"),
+                          "body" -> T("playLink.win.body"),
+                          "signIn" -> signIn,
+                          "again" -> again
+                        )
+                      else Json.obj("kind" -> "guest", "again" -> again, "signIn" -> signIn)
                   case Some(p) if p.aiColor != pov.color.name && p.playLink.isDefined =>
                     val link = p.playLink.get
                     val again = Json.obj("text" -> T("playLink.again"), "href" -> s"$site/play/$link")

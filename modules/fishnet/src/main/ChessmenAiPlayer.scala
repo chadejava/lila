@@ -194,7 +194,9 @@ final class ChessmenAiPlayer(
         val resignAllowed = !memberLevel || (chessmenAi.style.resignMembers && ctx.persona.assignment.isEmpty &&
           ctx.persona.startFen.isEmpty && !game.fromPosition &&
           (ctx.persona.origin == "new-game" || ctx.persona.origin == "rematch" || ctx.persona.origin == "substitution"))
-        val resign = answer.resign.filter(_ => resignAllowed).map: rule =>
+        // chessmen: M-244, never in a "Can you finish it?" game: played until mate or a draw
+        val finishGame = ctx.persona.playLink.exists(_.startsWith("finish:"))
+        val resign = answer.resign.filter(_ => resignAllowed && !finishGame).map: rule =>
           // CM-P031c: once the rule fires, resign with the rule's probability, rolled ONCE per lost streak (the roll is
           // fixed by the game and the streak's first ply, so a failed roll stays failed until a new streak starts)
           ChessmenAiPlayer.resignCheck(rule, ctx.evals, game.ply.value, opponentClock, ChessmenAiPlayer.streakRoll(game.id.value, _))

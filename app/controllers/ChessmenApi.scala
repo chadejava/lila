@@ -621,7 +621,10 @@ final class ChessmenApi(env: Env) extends LilaController(env):
 
   /* POST {"number"?, "clock" (minutes 1-60), "increment" (0-60), "color" (white|black|random), "opponent" ("auto" or
    * the level 1-6, 6 = master), "easier" (guests: one level easier), "link" (the short name)}. No number = a guest's
-   * anonymous game: whoever opens the path plays it. A guest never gets master: refused here. */
+   * anonymous game: whoever opens the path plays it. A guest never gets master: refused here.
+   * chessmen: M-244, a "Can you finish it?" position: {"finish": the site's position code, "fen", "number"?,
+   * "opponent"?} instead of clock, color and link: no clock, the player has the side to move, unrated, the AI never
+   * resigns (Processor.playFinish). */
   def playLinkGame = Signed: body =>
     import lila.core.chessmenAi as cai
     jsonBody(body) match
@@ -639,8 +642,30 @@ final class ChessmenApi(env: Env) extends LilaController(env):
         val fixed = opponent.toIntOption.filter(l => l >= 1 && l <= cai.profiles.size + 1)
         val link = (js \ "link").asOpt[String].filter(_.matches("[a-z][a-z-]{1,39}"))
         val easier = (js \ "easier").asOpt[Boolean].getOrElse(false)
+        // chessmen: M-244
+        val finish = (js \ "finish").asOpt[String]
+        val finishFen = (js \ "fen").asOpt[String].map(_.trim).filter(_.nonEmpty).map(chess.format.Fen.Full.clean)
+          .filter(f => chess.format.Fen.read(f).exists(_.playable(true)))
         (clock, inc, white, link) match
           case _ if number.exists(!_.matches(numberRegex)) => bad("Invalid number.")
+          case _ if finish.isDefined =>
+            (finish.filter(_.matches("[a-z2-9]{8}")), finishFen) match
+              case (Some(code), Some(fen)) if opponent == "auto" || fixed.isDefined =>
+                if number.isEmpty && fixed.exists(_ > cai.profiles.size) then bad("A guest never plays master.")
+                else if !cai.canStartGame then fuccess(ServiceUnavailable(jsonError("busy")))
+                else
+                  number
+                    .fold(fuccess(none[lila.user.User].some))(n => ensurePlayer(n).map(_.map(_.some)))
+                    .flatMap:
+                      case None => fuccess(NotFound(jsonError("No such player.")))
+                      case Some(user) =>
+                        env.setup.processor
+                          .playFinish(fen, user, fixed, code)
+                          .map: pov =>
+                            JsonOk(
+                              Json.obj("game" -> pov.gameId.value, "path" -> s"/${pov.fullId}", "color" -> pov.color.name)
+                            )
+              case _ => bad("Invalid finish game.")
           case _ if opponent != "auto" && fixed.isEmpty => bad("Invalid opponent.")
           case _ if number.isEmpty && fixed.exists(_ > cai.profiles.size) => bad("A guest never plays master.")
           case (Some(c), Some(i), Some(w), Some(l)) =>
@@ -698,11 +723,36 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                       g.createdAt.isBefore(nowInstant.minusSeconds(120))
                     Json
                       .obj("game" -> id, "known" -> true, "over" -> g.finishedOrAborted, "moves" -> g.ply.value)
+                      // chessmen: M-244, seconds since the last move (a finish game without a move for 24 h is closed)
+                      .add("quiet" -> (!g.finishedOrAborted).option(nowSeconds - g.movedAt.toSeconds))
                       .add("result" -> result)
                       .add("idle" -> idle)
                       .add("member" -> g.player(human).userId.isDefined)
             case _ => fuccess(Json.obj("game" -> id, "known" -> false))
       .map(list => JsonOk(Json.obj("games" -> list)))
+
+  /* chessmen: M-244, POST {"game":"abcd1234"}: closes a "Can you finish it?" game without a result (aborted) when
+   * nobody moved for 24 hours. Only such games, only while they run. */
+  def playLinkClose = Signed: body =>
+    import lila.core.chessmenAi as cai
+    jsonBody(body).flatMap(j => (j \ "game").asOpt[String]).filter(_.matches("""\w{8}""")) match
+      case None => bad("Invalid game.")
+      case Some(gid) =>
+        cai
+          .personaOf(gid)
+          .flatMap:
+            case Some(p) if p.playLink.exists(_.startsWith("finish:")) =>
+              env.game.gameRepo
+                .game(GameId(gid))
+                .map:
+                  case Some(g) if g.playable && g.movedAt.isBefore(nowInstant.minusSeconds(24 * 3600)) =>
+                    env.round.roundApi.tell(g.id, lila.core.round.AbortForce)
+                    lila.log("chessmen").info(s"finish: game ${g.id} closed after 24 hours without a move")
+                    JsonOk(Json.obj("ok" -> true))
+                  case Some(g) if !g.playable => JsonOk(Json.obj("ok" -> true, "over" -> true))
+                  case Some(_) => Conflict(jsonError("Not quiet for 24 hours."))
+                  case None => NotFound(jsonError("No such game."))
+            case _ => fuccess(NotFound(jsonError("Not a finish game.")))
 
   /* POST {"game":"abcd1234","number":"1001001001"}: a guest who signed in keeps a finished play-link game (My games).
    * Only a finished, casual play-link game against the AI Player whose human side has no account yet. The site

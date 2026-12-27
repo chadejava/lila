@@ -963,6 +963,8 @@ POST  /api/chessmen/live-games      controllers.ChessmenApi.liveGames
 POST  /api/chessmen/play-link/game   controllers.ChessmenApi.playLinkGame
 POST  /api/chessmen/play-link/status controllers.ChessmenApi.playLinkStatus
 POST  /api/chessmen/play-link/claim  controllers.ChessmenApi.playLinkClaim
+# chessmen: M-244, close a quiet "Can you finish it?" game
+POST  /api/chessmen/play-link/close  controllers.ChessmenApi.playLinkClose
 GET   /position/next                   controllers.Main.practiceNext(exclude: Int ?= 0, goal: String ?= "win", collection: Option[String])
 GET   /position/random                 controllers.Main.practiceRandom(exclude: Int ?= 0, goal: String ?= "win")
 POST  /position/move                   controllers.Main.practiceMove

@@ -307,5 +307,8 @@
   "playLink.win.title": "Permainan yang bagus, Anda menang!",
   "playLink.win.body": "Masuk dan simpan permainan ini. chess.men mengenali cara Anda bermain, mencarikan lawan yang seimbang, dan memberi posisi untuk dilatih. Pemain lain tidak pernah melihat nama atau rating Anda. Di sini Anda cukup bermain catur.",
   "playLink.signIn": "Masuk",
-  "playLink.again": "Main lagi"
+  "playLink.again": "Main lagi",
+  "finish.more": "Satu lagi",
+  "finish.retry": "Coba lagi",
+  "finish.win.title": "Anda menyelesaikannya."
 }
