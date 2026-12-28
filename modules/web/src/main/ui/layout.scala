@@ -166,6 +166,9 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
       case Array(b) => (b, "")
       case _ => ("", "")
     frag(
+      // chessmen: M-249, the bell: the number of the player's chess.men notifications. Hidden until the page script
+      // gets the person menu from the chess.men site (label, address and number come from there; nothing is stored).
+      a(cls := "cm-bell", hidden)(ChessmenUi.icon("bell"), span(cls := "cm-bell__count", hidden)),
       tag("details")(
         cls := "cm-user",
         Chessmen.siteUrl.map(s => attr("data-cm-menu") := s"${s.stripSuffix("/")}/api/play/menu?n=$number")

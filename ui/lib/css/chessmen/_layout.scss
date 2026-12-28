@@ -210,6 +210,52 @@ html:not(.transp) body {
       position: relative;
     }
 
+    /* chessmen: M-249, the bell with the number of chess.men notifications (filled by the page script) */
+    .cm-bell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      border-radius: var(--cm-radius-sm);
+      color: $c-font-dim;
+
+      &[hidden] {
+        display: none;
+      }
+
+      &:hover {
+        color: $c-font;
+        background: $c-bg-low;
+      }
+
+      svg {
+        width: 20px;
+        height: 20px;
+      }
+    }
+
+    .cm-bell__count {
+      position: absolute;
+      top: 4px;
+      right: 2px;
+      min-width: 18px;
+      padding: 0 5px;
+      box-sizing: border-box;
+      border-radius: 9px;
+      background: $c-primary;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 18px;
+      text-align: center;
+
+      &[hidden] {
+        display: none;
+      }
+    }
+
     .cm-user__toggle {
       display: flex;
       align-items: center;

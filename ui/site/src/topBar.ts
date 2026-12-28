@@ -166,36 +166,67 @@ export default function () {
     // own My games and Sign out. Never waits longer than 4 seconds and never blocks the page or a game.
     const menu = document.querySelector<HTMLElement>('#top details.cm-user[data-cm-menu]');
     const url = menu?.dataset.cmMenu;
-    if (menu && url && 'AbortController' in window)
-      setTimeout(() => {
-        const abort = new AbortController();
-        const timer = setTimeout(() => abort.abort(), 4000);
-        fetch(url, { credentials: 'include', signal: abort.signal, cache: 'no-store' })
-          .then(r => (r.ok ? r.json() : undefined))
-          .then((d?: { items?: { key: string; label: string; url: string; badge?: string }[] | null }) => {
-            const list = menu.querySelector<HTMLElement>('.cm-user__menu');
-            const signOut = list?.querySelector('form');
-            if (!list || !signOut || !Array.isArray(d?.items) || !d.items.length) return;
-            list.querySelectorAll('a.cm-user__item').forEach(a => a.remove());
-            for (const item of d.items) {
-              if (item.key === 'signout') continue; // this site's own sign-out form (signs out of both sites)
-              if (!/^https?:\/\//.test(item.url)) continue;
-              const a = document.createElement('a');
-              a.className = 'cm-user__item' + (item.badge ? ' cm-user__item--notes' : '');
-              a.href = item.url;
-              a.textContent = item.label;
-              if (item.badge) {
-                const count = document.createElement('span');
-                count.className = 'cm-user__count';
-                count.textContent = item.badge;
-                a.appendChild(count);
+    // chessmen: M-249, the bell shows the number of chess.men notifications (the menu's "notifications" item).
+    // Quiet during a running game (the round page's play controls are there): it appears after the game.
+    const bell = document.querySelector<HTMLAnchorElement>('#top a.cm-bell');
+    const playing = () => !!document.querySelector('main.round .rcontrols .ricons');
+    const showBell = (item?: { label: string; url: string; badge?: string }) => {
+      const count = bell?.querySelector<HTMLElement>('.cm-bell__count');
+      if (!bell || !count || !item || !/^https?:\/\//.test(item.url)) return;
+      bell.href = item.url;
+      bell.title = item.label;
+      bell.setAttribute('aria-label', item.badge ? `${item.label} (${item.badge})` : item.label);
+      count.textContent = item.badge || '';
+      count.hidden = !item.badge;
+      bell.hidden = false;
+    };
+    let quietTimer = 0;
+    const loadMenu = () => {
+      if (!menu || !url) return;
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), 4000);
+      fetch(url, { credentials: 'include', signal: abort.signal, cache: 'no-store' })
+        .then(r => (r.ok ? r.json() : undefined))
+        .then((d?: { items?: { key: string; label: string; url: string; badge?: string }[] | null }) => {
+          if (!Array.isArray(d?.items)) return;
+          const notes = d.items.find(i => i.key === 'notifications');
+          if (!document.querySelector('main.round')) showBell(notes);
+          else if (!quietTimer)
+            // a game page: look again every few seconds; the bell shows once no game is running here
+            quietTimer = window.setInterval(() => {
+              if (playing()) {
+                if (bell) bell.hidden = true;
+              } else if (bell?.hidden) {
+                window.clearInterval(quietTimer);
+                quietTimer = -1;
+                loadMenu(); // the number after the game
               }
-              list.insertBefore(a, signOut);
+            }, 3000);
+          else if (quietTimer === -1) showBell(notes);
+          const list = menu.querySelector<HTMLElement>('.cm-user__menu');
+          const signOut = list?.querySelector('form');
+          if (!list || !signOut || !d.items.length) return;
+          list.querySelectorAll('a.cm-user__item').forEach(a => a.remove());
+          for (const item of d.items) {
+            if (item.key === 'signout') continue; // this site's own sign-out form (signs out of both sites)
+            if (!/^https?:\/\//.test(item.url)) continue;
+            const a = document.createElement('a');
+            a.className = 'cm-user__item' + (item.badge ? ' cm-user__item--notes' : '');
+            a.href = item.url;
+            a.textContent = item.label;
+            if (item.badge) {
+              const count = document.createElement('span');
+              count.className = 'cm-user__count';
+              count.textContent = item.badge;
+              a.appendChild(count);
             }
-          })
-          .catch(() => {})
-          .finally(() => clearTimeout(timer));
-      }, 50);
+            list.insertBefore(a, signOut);
+          }
+        })
+        .catch(() => {})
+        .finally(() => clearTimeout(timer));
+    };
+    if (menu && url && 'AbortController' in window) setTimeout(loadMenu, 50);
   }
 
   {
