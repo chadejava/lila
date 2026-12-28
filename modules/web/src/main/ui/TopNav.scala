@@ -22,6 +22,8 @@ final class TopNav(helpers: Helpers):
       span(cls := "cm-badge")(t("nav.soon"))
     )
     val home = langHref("/")
+    // chessmen: M-264, Know Your Board (a page of the chess.men site), last under Practice and under Play
+    val board = Chessmen.siteUrl.map(u => a(href := s"${u.stripSuffix("/")}/board")(t("nav.board")))
     st.nav(id := "topnav", cls := "hover", aria.label := t("nav.aria"))(
       st.section(
         linkTitle(s"$home#practice", frag(span(trans.site.practice()), chevron)),
@@ -32,7 +34,8 @@ final class TopNav(helpers: Helpers):
           // chessmen: CM-P049 T1, thematic play on the chess.men site (members)
           (Chessmen.thematic && ctx.isAuth)
             .so(Chessmen.siteUrl)
-            .map(u => a(href := s"${u.stripSuffix("/")}/openings")(t("nav.practice.opening")))
+            .map(u => a(href := s"${u.stripSuffix("/")}/openings")(t("nav.practice.opening"))),
+          board
         )
       ),
       st.section(
@@ -45,7 +48,8 @@ final class TopNav(helpers: Helpers):
           else if Chessmen.aiOpponent then a(href := s"$home?any#ai")(t("nav.play.ai"))
           else soon(t("nav.play.ai")),
           // TASK #027: queen odds against the AI Player, development only (Chessmen.queenOdds is never on in prod)
-          Chessmen.queenOdds.option(a(href := "/queen-odds")("Queen Odds"))
+          Chessmen.queenOdds.option(a(href := "/queen-odds")("Queen Odds")),
+          board
         )
       ),
       st.section(
