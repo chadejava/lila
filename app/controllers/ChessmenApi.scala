@@ -867,7 +867,7 @@ private object ChessmenRecords:
   // no account data beyond the id and the creation date
   val collections: Map[String, Set[String]] = Map(
     "game5" -> fields(
-      "_id us wid ca ua t an pgni pl p0 p1 is ps pg hp s st c ph cc cl ur cd mt cw cb ra v chd bm so tid iid sid tv w if ck do rules ab ai od ta"
+      "_id us wid ca ua t an pgni pl p0 p1 is ps pg hp s st c ph cc cl ur cd mt cw cb ra v chd bm so tid iid sid tv w if ck do rules ab ai od ta cmt"
     ),
     "user_perf" -> fields(
       "_id antichess atomic blitz bullet chess960 classical correspondence crazyhouse horde kingOfTheHill puzzle racingkings rapid standard threeCheck ultrabullet"
