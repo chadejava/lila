@@ -2,7 +2,7 @@
 
 Chess is a beautiful game. But sometimes, ratings, reputations, expectations, and personal identities get in the way of simply enjoying it.
 
-Chess.men was created with a simple philosophy: chess should be about the position on the board, not the person sitting across from you.
+Chess·men was created with a simple philosophy: chess should be about the position on the board, not the person sitting across from you.
 
 ## Your Chess. Your Privacy.
 
@@ -32,7 +32,7 @@ You can also challenge someone directly by sharing a game link or practice with 
 
 ## Learn, Practice, Improve
 
-Chess.men is not only a playground. It is also a place to become a better chess player.
+Chess·men is not only a playground. It is also a place to become a better chess player.
 
 We are developing structured training tools, including endgame practice, thematic exercises, and positions classified by their difficulty for human players.
 
@@ -42,11 +42,11 @@ Improvement is a personal journey, not a public competition.
 
 We are not trying to replace Chess.com or Lichess. Both have made extraordinary contributions to the global chess community.
 
-Chess.men offers a complementary experience for players who occasionally want to leave their online chess identities behind.
+Chess·men offers a complementary experience for players who occasionally want to leave their online chess identities behind.
 
 ## Built on Open Source
 
-Chess.men is built upon the open-source Lichess project. We are grateful to the developers and contributors who have made this remarkable software available to the chess community.
+Chess·men is built upon the open-source Lichess project. We are grateful to the developers and contributors who have made this remarkable software available to the chess community.
 
 Our modifications to the Lichess software are made available in accordance with the GNU Affero General Public License.
 

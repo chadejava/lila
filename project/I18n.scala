@@ -83,8 +83,14 @@ object I18n:
     val f = new File("chessmen/brand.txt")
     if f.isFile then IO.read(f).trim else "Lichess"
   private val brandRegex = """(?<!\p{L})(?:[Ll]ichess|LICHESS)(?:\.org)?\p{javaLowerCase}*""".r
+  // chessmen M-293: the name in a sentence is written with a middle dot (chess\u00b7men); "lichess.org" is an
+  // address there and keeps the period
+  private lazy val brandText = brandName.replace(".", "\u00b7")
   private def rebrand(s: String) =
-    brandRegex.replaceAllIn(s, java.util.regex.Matcher.quoteReplacement(brandName))
+    brandRegex.replaceAllIn(
+      s,
+      m => java.util.regex.Matcher.quoteReplacement(if m.matched.contains(".org") then brandName else brandText)
+    )
 
   private def toKey(e: scala.xml.Node, db: String) =
     if db == "site" then e.\("@name").toString

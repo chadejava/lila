@@ -2,7 +2,7 @@
 
 El ajedrez es un juego precioso. Pero a veces el Elo, la reputación, las expectativas y la identidad personal se interponen en el simple placer de jugarlo.
 
-Chess.men nació con una filosofía sencilla: el ajedrez debe tratar de la posición sobre el tablero, no de la persona sentada frente a usted.
+Chess·men nació con una filosofía sencilla: el ajedrez debe tratar de la posición sobre el tablero, no de la persona sentada frente a usted.
 
 ## Su ajedrez. Su privacidad.
 
@@ -32,7 +32,7 @@ También puede desafiar directamente a alguien compartiendo el enlace de una par
 
 ## Aprenda, practique, mejore
 
-Chess.men no es solo un lugar para jugar. También es un lugar para convertirse en mejor ajedrecista.
+Chess·men no es solo un lugar para jugar. También es un lugar para convertirse en mejor ajedrecista.
 
 Estamos desarrollando herramientas de entrenamiento estructuradas, como la práctica de finales, ejercicios temáticos y posiciones clasificadas según su dificultad para jugadores humanos.
 
@@ -42,11 +42,11 @@ Mejorar es un camino personal, no una competición pública.
 
 No pretendemos sustituir a Chess.com ni a Lichess. Ambos han hecho contribuciones extraordinarias a la comunidad ajedrecística mundial.
 
-Chess.men ofrece una experiencia complementaria para los jugadores que, de vez en cuando, desean dejar atrás su identidad de ajedrez en línea.
+Chess·men ofrece una experiencia complementaria para los jugadores que, de vez en cuando, desean dejar atrás su identidad de ajedrez en línea.
 
 ## Construido sobre código abierto
 
-Chess.men está construido sobre el proyecto de código abierto Lichess. Estamos agradecidos a los desarrolladores y colaboradores que han puesto este extraordinario software a disposición de la comunidad ajedrecística.
+Chess·men está construido sobre el proyecto de código abierto Lichess. Estamos agradecidos a los desarrolladores y colaboradores que han puesto este extraordinario software a disposición de la comunidad ajedrecística.
 
 Nuestras modificaciones del software de Lichess están disponibles de conformidad con la GNU Affero General Public License.
 

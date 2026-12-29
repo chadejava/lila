@@ -61,7 +61,7 @@ final class StudyUi(helpers: Helpers)(endpoints: AnalyseEndpoints):
           // chessmen M-291: never the owner's member number
           description =
             if !lila.core.chessmenStudy.enabled then s"A chess study by ${titleNameOrId(s.ownerId)}"
-            else if s.isPublic then s"A chess study by ${lila.core.chessmenStudy.publicAuthor}"
+            else if s.isPublic then "A chess study by chess.men" // a meta description keeps the period (M-293)
             else "A chess study",
           image = fenThumbnailUrl(
             chapter.root.fen.opening,

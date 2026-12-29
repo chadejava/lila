@@ -195,7 +195,8 @@ function rebrand(text: string): string {
       return 'Lichess';
     }
   })();
-  return text.replace(brandRe, () => brandName!);
+  // chessmen M-293: the name in a sentence has a middle dot (chess\u00b7men); "lichess.org" is an address and keeps the period
+  return text.replace(brandRe, m => (m.includes('.org') ? brandName! : brandName!.replace('.', '\u00b7')));
 }
 
 // chessmen: our terminology (chessmen/i18n-<language>.json, e.g. i18n-en.json, i18n-id.json; keys 'name'

@@ -40,4 +40,4 @@ object chessmenStudy:
   def chat: Boolean = chatOn
 
   // the author of every public study
-  val publicAuthor = "chess.men"
+  val publicAuthor = "chess\u00b7men" // M-293: the name on screen has a middle dot

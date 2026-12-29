@@ -2,7 +2,7 @@
 
 Les échecs sont un jeu magnifique. Mais parfois, les classements Elo, les réputations, les attentes et les identités personnelles empêchent d'en profiter tout simplement.
 
-Chess.men est né d'une philosophie simple : aux échecs, ce qui doit compter, c'est la position sur l'échiquier, pas la personne assise en face de vous.
+Chess·men est né d'une philosophie simple : aux échecs, ce qui doit compter, c'est la position sur l'échiquier, pas la personne assise en face de vous.
 
 ## Vos échecs. Votre vie privée.
 
@@ -32,7 +32,7 @@ Vous pouvez aussi défier quelqu'un directement en partageant un lien de partie,
 
 ## Apprendre, s'entraîner, progresser
 
-Chess.men n'est pas seulement un terrain de jeu. C'est aussi un lieu pour devenir un meilleur joueur d'échecs.
+Chess·men n'est pas seulement un terrain de jeu. C'est aussi un lieu pour devenir un meilleur joueur d'échecs.
 
 Nous développons des outils d'entraînement structurés, notamment l'entraînement aux finales, des exercices thématiques et des positions classées selon leur difficulté pour des joueurs humains.
 
@@ -42,11 +42,11 @@ Progresser est un cheminement personnel, pas une compétition publique.
 
 Nous ne cherchons pas à remplacer Chess.com ou Lichess. Tous deux ont apporté une contribution extraordinaire à la communauté échiquéenne mondiale.
 
-Chess.men offre une expérience complémentaire aux joueurs qui souhaitent, de temps en temps, laisser derrière eux leur identité d'échecs en ligne.
+Chess·men offre une expérience complémentaire aux joueurs qui souhaitent, de temps en temps, laisser derrière eux leur identité d'échecs en ligne.
 
 ## Fondé sur l'open source
 
-Chess.men repose sur le projet open source Lichess. Nous sommes reconnaissants envers les développeurs et les contributeurs qui ont mis ce remarquable logiciel à la disposition de la communauté échiquéenne.
+Chess·men repose sur le projet open source Lichess. Nous sommes reconnaissants envers les développeurs et les contributeurs qui ont mis ce remarquable logiciel à la disposition de la communauté échiquéenne.
 
 Nos modifications du logiciel Lichess sont mises à disposition conformément à la GNU Affero General Public License.
 

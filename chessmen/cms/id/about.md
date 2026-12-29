@@ -2,7 +2,7 @@
 
 Catur adalah permainan yang indah. Namun terkadang, rating, reputasi, harapan, dan identitas pribadi justru menghalangi kita untuk menikmati permainan catur itu sendiri.
 
-Chess.men lahir dari filosofi sederhana: catur seharusnya tentang posisi di atas papan, bukan tentang siapa yang duduk di hadapan Anda.
+Chess·men lahir dari filosofi sederhana: catur seharusnya tentang posisi di atas papan, bukan tentang siapa yang duduk di hadapan Anda.
 
 ## Catur Anda. Privasi Anda.
 
@@ -32,7 +32,7 @@ Anda juga dapat menantang seseorang secara langsung dengan membagikan tautan per
 
 ## Belajar, Berlatih, Berkembang
 
-Chess.men bukan hanya tempat bermain. Chess.men juga tempat untuk menjadi pecatur yang lebih baik.
+Chess·men bukan hanya tempat bermain. Chess·men juga tempat untuk menjadi pecatur yang lebih baik.
 
 Kami sedang mengembangkan sarana latihan yang terstruktur, termasuk latihan babak akhir, latihan tematik, dan posisi yang dikelompokkan menurut tingkat kesulitannya bagi pemain manusia.
 
@@ -42,11 +42,11 @@ Kemajuan Anda adalah perjalanan pribadi Anda, bukan kompetisi di depan umum.
 
 Kami tidak berusaha menggantikan Chess.com atau Lichess. Keduanya telah memberikan sumbangsih yang luar biasa bagi komunitas catur dunia.
 
-Chess.men menawarkan pengalaman pelengkap bagi pemain yang sesekali ingin meninggalkan identitas catur di dunia maya.
+Chess·men menawarkan pengalaman pelengkap bagi pemain yang sesekali ingin meninggalkan identitas catur di dunia maya.
 
 ## Dibangun di Atas Sumber Terbuka
 
-Chess.men dibangun di atas proyek sumber terbuka Lichess. Kami berterima kasih kepada para pengembang dan kontributor yang telah menyediakan perangkat lunak luar biasa ini bagi komunitas catur.
+Chess·men dibangun di atas proyek sumber terbuka Lichess. Kami berterima kasih kepada para pengembang dan kontributor yang telah menyediakan perangkat lunak luar biasa ini bagi komunitas catur.
 
 Perubahan yang kami buat pada perangkat lunak Lichess tersedia sesuai dengan GNU Affero General Public License.
 

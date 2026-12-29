@@ -200,7 +200,7 @@ object ChessmenUi:
     case _ => t("login.error.other")
 
   def loginPage(available: Boolean, error: Option[String] = None)(using Translate) =
-    Page(t("login.title")):
+    Page(t("login.pageTitle")): // chessmen M-293: the tab title keeps chess.men, the heading has chess\u00b7men
       main(cls := "cm-login")(
         div(cls := "cm-login__card cm-card")(
           logoIcon("cm-login__logo"),
