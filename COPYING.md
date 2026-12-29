@@ -82,6 +82,8 @@ SVG in ui/learn/src/apple.ts | [Sensa](https://www.svgrepo.com/svg/434273/star) 
 public/flair/img/symbols.neovim-mark.webp | Jason Long | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) (Modified by converting to webp and resizing)
 public/flair/img/symbols.helix-logo.webp | [jakenvac](https://github.com/jakenvac) | [MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/)
 public/images/practice | [game-icons.net](https://game-icons.net/about.html) | [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/)
+public/images/learn/*.svg (checked against game-icons.net on 2026-12-29: 22 identical, 3 older versions of the same icons) | [game-icons.net](https://game-icons.net/about.html): Lorc, Delapouite, Carl Olsen, Skoll, Sbed | [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/)
+public/images/chessmen/background-dark.svg | chess.men (Chacha Nugroho) | AGPLv3+
 public/images/puzzle-themes | [game-icons.net](https://game-icons.net/about.html) | [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/)
 translation/source/puzzleTheme.xml | the lila authors and contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 public/images/wbK.svg (half white, half black king) | [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) (the cburnett king) | [GPLv2+](https://www.gnu.org/licenses/gpl-2.0.txt)

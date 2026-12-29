@@ -23,8 +23,9 @@ export default class StudyPracticeCtrl {
     readonly data: StudyPracticeData,
   ) {
     this.goal = prop(root.data.practiceGoal!);
-    site.sound.load('practiceSuccess', site.sound.url('other/energy3.mp3'));
-    site.sound.load('practiceFailure', site.sound.url('other/failure2.mp3'));
+    // chessmen M-300: sounds from the free sfx set, not the Lichess "other" sounds
+    site.sound.load('practiceSuccess', site.sound.url('sfx/Confirmation.mp3'));
+    site.sound.load('practiceFailure', site.sound.url('sfx/Error.mp3'));
     this.onLoad();
   }
 

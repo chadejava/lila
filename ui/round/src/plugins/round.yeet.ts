@@ -4,8 +4,7 @@
  * It's just a joke after all. */
 export async function initModule(): Promise<void> {
   window.scrollTo(0, 0);
-  await site.sound.load('yeet', site.asset.url('sound/other/yeet.mp3'));
-  site.sound.play('yeet');
+  // chessmen M-300: silent (yeet.mp3 is not a free sound)
   setTimeout(yeet, 150);
 }
 

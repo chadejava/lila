@@ -50,13 +50,7 @@ final class OAuthSignedClients(appConfig: Configuration, baseUrl: BaseUrl)(using
     OAuthScope.Web.Takex3,
     signersOf("takex3"),
     displayName = "Take Take Take",
-    design = Some:
-      AuthCustomUi(
-        name = "Take Take Take",
-        imagePath = "images/t3-logo.svg",
-        cssClass = "takex3",
-        lang = lila.core.i18n.enUsLang
-      )
+    design = None // chessmen M-300: no Take Take Take logo (not free artwork)
   )
 
   def monitor(client: Option[OAuthSignedClient], prompt: Prompt, action: Action)(using ctx: Context) =

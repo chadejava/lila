@@ -83,7 +83,8 @@ case class Pref(
       case Animation.SLOW => 120
       case _ => 70
 
-  def bgImgUrlOpt = bgImg.map(_.takeWhile(_ != ' ')).filter(_.nonEmpty)
+  // chessmen M-300: nothing is loaded from lichess.org (an old saved Lichess picture falls back to our default)
+  def bgImgUrlOpt = bgImg.map(_.takeWhile(_ != ' ')).filter(u => u.nonEmpty && !u.contains("lichess.org"))
   def bgImgUrl = bgImgUrlOpt | defaultBgImgUrl
   def setBgImgUrl(url: String) = copy(bgImg = s"${~url.some.filterNot(_.isBlank)} $bgOpacity".some)
   def bgOpacity = bgImg.flatMap(_.split(" ").lift(1)).flatMap(_.toIntOption).getOrElse(defaultBgOpacity)
@@ -145,7 +146,7 @@ case class Pref(
 
 object Pref:
 
-  val defaultBgImgUrl = "//lichess.org/assets/images/background/landscape.jpg"
+  val defaultBgImgUrl = "/assets/images/chessmen/background-dark.svg" // chessmen M-300: our plain dark background
   val defaultBgOpacity = 50
 
   case class BoardPref(
