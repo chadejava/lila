@@ -78,7 +78,12 @@ final class JsonView(
       .add("chapters", previews)
       .add("description", study.description)
       .add("showRatings", pref.showRatings)
-      .add("chessmenNames", names.nonEmpty.option(JsObject(names.map((u, n) => u.value -> JsString(n)))))
+      // chessmen M-291: a reader gets the map without member numbers (comment authors already carry the names)
+      .add(
+        "chessmenNames",
+        if hideOwner && lila.core.chessmenStudy.enabled then JsObject(Nil).some
+        else names.nonEmpty.option(JsObject(names.map((u, n) => u.value -> JsString(n))))
+      )
 
   def chapterConfig(c: Chapter) =
     Json

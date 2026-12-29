@@ -224,8 +224,10 @@ final class Study(
   ): Fu[(WithChapter, JsData)] =
     for
       (studyFromDb, chapterPre) <- env.study.api.maybeResetAndGetChapter(sc.study, sc.chapter)
-      chapter = getColor("pov").foldLeft(chapterPre)(_.withOrientation(_))
-      study <- env.relay.api.reconfigureStudy(studyFromDb, chapter)
+      chapterRaw = getColor("pov").foldLeft(chapterPre)(_.withOrientation(_))
+      study <- env.relay.api.reconfigureStudy(studyFromDb, chapterRaw)
+      // chessmen M-291: readers get display names as comment authors, never a member number
+      chapter <- lila.study.ChessmenStudyRules.readerChapter(study, chapterRaw, ctx.userId)
       previews <- withChapters.optionFu(env.study.preview.jsonList(study.id))
       _ <- env.user.lightUserApi.preloadMany(study.members.ids.toList)
       pov = userAnalysisC.makePov(chapter.root.fen.some, chapter.setup.variant)

@@ -76,3 +76,30 @@ object ChessmenStudyRules:
 
   def displayName(study: Study, userId: UserId): Fu[String] =
     names(study, none, List(userId)).map(_.getOrElse(userId, "?"))
+
+  /* a reader (not a contributor) never gets a member number in the comments: each comment author becomes
+   * the display name ("chess.men", the coach's name or a random name) */
+  def readerChapter(study: Study, chapter: Chapter, viewer: Option[UserId]): Fu[Chapter] =
+    import lila.tree.{ Branches, Node }
+    import Node.Comment.Author
+    def authors(cs: Node.Comments): List[UserId] = cs.value.collect { case Node.Comment(_, _, Author.User(id, _), _) => id }
+    def inTree(bs: Branches): List[UserId] =
+      bs.toList.flatMap(b => authors(b.comments) ++ authors(b.startingComments) ++ inTree(b.children))
+    if !chessmenStudy.enabled || viewer.exists(study.canContribute) then fuccess(chapter)
+    else
+      val ids = (authors(chapter.root.comments) ++ inTree(chapter.root.children)).distinct
+      if ids.isEmpty then fuccess(chapter)
+      else
+        names(study, viewer, ids).map: n =>
+          def fix(cs: Node.Comments) = Node.Comments(cs.value.map: c =>
+            c.by match
+              case Author.User(id, _) => c.copy(by = Author.External(n.getOrElse(id, chessmenStudy.publicAuthor)))
+              case _ => c)
+          chapter.copy(root =
+            chapter.root.copy(
+              comments = fix(chapter.root.comments),
+              children = chapter.root.children.updateAllWith(b =>
+                b.copy(comments = fix(b.comments), startingComments = fix(b.startingComments))
+              )
+            )
+          )
