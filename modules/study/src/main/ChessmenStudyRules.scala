@@ -7,6 +7,9 @@ import lila.core.study.Visibility
  * Every check here is on the server: the form, the socket, the API, clone, export and embed all pass through it. */
 object ChessmenStudyRules:
 
+  // small map/flatMap steps only
+  private given Executor = scala.concurrent.ExecutionContext.parasitic
+
   def access(userId: Option[UserId]): Fu[chessmenStudy.Access] =
     userId.fold(fuccess(chessmenStudy.none))(u => chessmenStudy.of(u.value))
 

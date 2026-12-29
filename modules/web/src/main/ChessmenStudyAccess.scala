@@ -5,6 +5,7 @@ import play.api.libs.ws.DefaultBodyWritables.*
 import play.api.libs.ws.StandaloneWSClient
 
 import lila.core.chessmenStudy.Access
+import lila.memo.CacheApi.invalidate
 
 /* chessmen: M-291, Study on Play. Who is a coach's student, an assistant coach or an admin lives only in the
  * chess.men site (SSCH). lila asks <chessmen.site-url>/api/coach/study-access with a pass signed by its hand-over key
