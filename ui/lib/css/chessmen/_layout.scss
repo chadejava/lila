@@ -1277,9 +1277,19 @@ main.page-menu .page-menu__content h2 {
   color: var(--cm-highlight);
 }
 
-// M-274: the dot closer to "s" and "m", so the word logo reads as "chessmen" (the same as the chess.men site)
+// M-274: the dot closer to "s" and "m", so the word logo reads as "chessmen" (the same as the chess.men site).
+// M-280: a smaller round dot (about 0.115em, at least 2.5px so it stays visible on a phone), on the baseline, almost no
+// space to the letters. The "." stays in the text (copying, screen readers); only its glyph is hidden.
 .cm-wordmark-dot {
-  margin: 0 -0.07em;
+  display: inline-block;
+  width: max(0.115em, 2.5px);
+  height: max(0.115em, 2.5px);
+  margin: 0 0.03em;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--cm-highlight);
+  color: transparent;
+  vertical-align: baseline;
 }
 
 /* ---------- sign-in page (Google, Lichess, Chess.com through Raynoe; no passwords) ---------- */
