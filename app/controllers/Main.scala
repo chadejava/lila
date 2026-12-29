@@ -256,8 +256,15 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
                   case Some(p) if p.aiColor != pov.color.name && p.playLink.exists(_.startsWith("finish:")) =>
                     val code = p.playLink.get.stripPrefix("finish:")
                     val won = pov.game.winnerColor.contains(pov.color)
+                    // chessmen M-296: from "Play it out" in a study: "Try again" (the chapter again) and "Back to the study"
+                    val fromStudy = pov.game.metadata.title.flatMap(lila.core.game.ChessmenTitle.studyOf)
+                    val back = fromStudy.map: (s, c) =>
+                      Json.obj("text" -> T("finish.backToStudy"), "href" -> s"/study/$s/$c")
                     val again =
-                      if won then
+                      if fromStudy.isDefined then
+                        val (s, c) = fromStudy.get
+                        Json.obj("text" -> T("finish.retry"), "href" -> s"$site/finish/study?s=$s&c=$c")
+                      else if won then
                         Json.obj("text" -> T("finish.continue"), "href" -> s"$site/finish/$code/after?g=${pov.gameId}")
                       else
                         val vs = if p.difficulty == lila.core.chessmenAi.FinishDefense then "defense" else "level"
@@ -266,16 +273,16 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
                       Json.obj("text" -> T("playLink.signIn"), "href" -> s"$site/finish/$code/signin?g=${pov.gameId}")
                     val guest = pov.player.userId.isEmpty
                     JsonOk:
-                      if !guest then Json.obj("kind" -> "member", "again" -> again)
-                      else if won then
-                        Json.obj(
-                          "kind" -> "win",
-                          "title" -> T("finish.win.title"),
-                          "body" -> T("playLink.win.body"),
-                          "signIn" -> signIn,
-                          "again" -> again
-                        )
-                      else Json.obj("kind" -> "guest", "again" -> again, "signIn" -> signIn)
+                      (if !guest then Json.obj("kind" -> "member", "again" -> again)
+                       else if won then
+                         Json.obj(
+                           "kind" -> "win",
+                           "title" -> T("finish.win.title"),
+                           "body" -> T("playLink.win.body"),
+                           "signIn" -> signIn,
+                           "again" -> again
+                         )
+                       else Json.obj("kind" -> "guest", "again" -> again, "signIn" -> signIn)).add("back" -> back)
                   case Some(p) if p.aiColor != pov.color.name && p.playLink.isDefined =>
                     val link = p.playLink.get
                     val again = Json.obj("text" -> T("playLink.again"), "href" -> s"$site/play/$link")
@@ -333,7 +340,17 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
         page.atLeast(1).atMost(5000)
       )
       .flatMap: pager =>
-        Ok.page(lila.web.ui.ChessmenUi.myGames(pager, me.userId, filter.query))
+        // chessmen M-296: games from "Play it out" in a study link back to the chapter, if the player may open it
+        val fromStudy = pager.currentPageResults.toList
+          .flatMap(_.metadata.title.flatMap(lila.core.game.ChessmenTitle.studyOf))
+        for
+          studies <- fromStudy.nonEmpty.so(env.study.studyRepo.byOrderedIds(fromStudy.map(x => StudyId(x._1)).distinct))
+          readable <- scala.concurrent.Future.sequence:
+            studies.map(s => lila.study.ChessmenStudyRules.canRead(s, me.userId.some).dmap(s.id.value -> _))
+          ok = readable.collect { case (id, true) => id }.toSet
+          links = fromStudy.collect { case (s, c) if ok(s) => s"$s:$c" }.toSet
+          page <- Ok.page(lila.web.ui.ChessmenUi.myGames(pager, me.userId, filter.query, links))
+        yield page
   }
 
   def aiSession = Anon:

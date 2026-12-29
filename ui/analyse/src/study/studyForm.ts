@@ -4,6 +4,7 @@ import { licon } from 'lib/licon';
 import { snabDialog, confirm, prompt, type VNode, bindSubmit, bindNonPassive, onInsert, hl } from 'lib/view';
 
 import { emptyRedButton } from '../view/util';
+import { cmText } from 'lib/chessmenText';
 import type { StudyData } from './interfaces';
 import type RelayCtrl from './relay/relayCtrl';
 
@@ -67,6 +68,7 @@ const select = (s: Select): VNode =>
 
 function view(ctrl: StudyForm) {
   const data = ctrl.getData();
+  const cmVis = (data as StudyData & { cmVis?: string[] }).cmVis; // chessmen M-295
   const isNew = ctrl.isNew();
   const isEditable = !ctrl.relay?.isOfficial();
   const updateName = (elem: HTMLInputElement, isUpdate: boolean) => {
@@ -126,19 +128,23 @@ function view(ctrl: StudyForm) {
       ]),
     ]),
     hl('div.form-split', [
-      ctrl.relay
+      // chessmen M-295: the choices by role from the server (admin: public or private; coach: for my students or
+      // private; member: private only, no choice shown)
+      ctrl.relay || cmVis?.length === 1
         ? hl('input#study-visibility', {
-            attrs: { type: 'hidden', name: 'visibility', value: data.visibility },
+            attrs: { type: 'hidden', name: 'visibility', value: cmVis?.length === 1 ? cmVis[0] : data.visibility },
           })
         : select({
             key: 'visibility',
             name: i18n.study.visibility,
-            choices: [
-              ['public', i18n.study.public],
-              ['unlisted', i18n.study.unlisted],
-              ['private', i18n.study.inviteOnly],
-            ],
-            selected: data.visibility,
+            choices: cmVis
+              ? cmVis.map(v => [v, cmVisName(v)] as [string, string])
+              : [
+                  ['public', i18n.study.public],
+                  ['unlisted', i18n.study.unlisted],
+                  ['private', i18n.study.inviteOnly],
+                ],
+            selected: cmVis && !cmVis.includes(data.visibility) ? cmVis[0] : data.visibility,
             visible: isEditable,
           }),
       select({
@@ -303,3 +309,11 @@ function view(ctrl: StudyForm) {
     ],
   });
 }
+
+// chessmen M-295
+const cmVisName = (v: string): string =>
+  v === 'public'
+    ? i18n.study.public
+    : v === 'unlisted'
+      ? cmText('study.cm.visStudents', 'For my students')
+      : cmText('study.cm.visPrivate', 'Private');

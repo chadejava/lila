@@ -115,7 +115,8 @@ final class StudyPager(
   /* chessmen M-291: the studies of these owners (my coach, the coaches I assist), as the chess.men site answered */
   def fromCoach(owners: Set[UserId], order: StudyOrder, page: Int)(using me: Me)(using StudyFormat) =
     paginator(
-      bdoc("ownerId" -> bdoc("$in" -> owners.toList.map(_.value), "$ne" -> me.userId.value)),
+      // M-295: only the studies "for my students" (stored as unlisted), never a coach's private ones
+      bdoc("ownerId" -> bdoc("$in" -> owners.toList.map(_.value), "$ne" -> me.userId.value)) ++ selectUnlisted,
       order,
       page
     )
@@ -128,7 +129,7 @@ final class StudyPager(
     )
 
   def byTopic(topic: StudyTopic, order: StudyOrder, page: Int)(using me: Option[Me])(using StudyFormat) =
-    val onlyMine = me.ifTrue(order == StudyOrder.mine)
+    val onlyMine = me.ifTrue(order == StudyOrder.mine && !lila.core.chessmenStudy.enabled) // chessmen M-295
     paginator(
       selectTopic(topic) ++ onlyMine.fold(accessSelect())(selectMemberId(_)),
       order,
@@ -140,9 +141,12 @@ final class StudyPager(
       me: Option[Me]
   ) =
     val public = if trash then selectPublic else selectPublicFeaturable
-    me.fold(public): u =>
-      if unlisted then or(public, selectMemberId(u), selectUnlisted)
-      else or(public, selectMemberId(u))
+    // chessmen M-295: every list but "My studies" and "From my coach" shows chess.men's public studies only
+    if lila.core.chessmenStudy.enabled then public
+    else
+      me.fold(public): u =>
+        if unlisted then or(public, selectMemberId(u), selectUnlisted)
+        else or(public, selectMemberId(u))
 
   private def paginator(
       selector: Bdoc,

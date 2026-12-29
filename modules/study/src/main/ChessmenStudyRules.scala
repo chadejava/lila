@@ -14,19 +14,20 @@ object ChessmenStudyRules:
     userId.fold(fuccess(chessmenStudy.none))(u => chessmenStudy.of(u.value))
 
   /* read the study: a public study (only an admin makes one), its owner and members, an admin, or someone under
-   * the owner as a student or an assistant coach */
+   * the owner as a student or an assistant coach. M-295: a coach's study "for my students" is stored as unlisted;
+   * a private study is read only by its owner, its members and admins */
   def canRead(study: Study, userId: Option[UserId]): Fu[Boolean] =
     if study.isPublic then fuccess(true)
     else
       userId match
         case None => fuccess(false)
         case Some(u) if study.isMember(u) => fuccess(true)
-        case Some(u) => access(u.some).map(a => a.admin || a.under(study.ownerId.value))
+        case Some(u) => access(u.some).map(a => a.admin || (study.isUnlisted && a.under(study.ownerId.value)))
 
   /* true when the reader gets in only through the coach relation (not owner or member): lila-ws then needs a grant */
   def readsAsStudent(study: Study, userId: UserId): Fu[Boolean] =
     if study.isPublic || study.isMember(userId) then fuccess(false)
-    else access(userId.some).map(a => a.under(study.ownerId.value) || a.admin)
+    else access(userId.some).map(a => (study.isUnlisted && a.under(study.ownerId.value)) || a.admin)
 
   /* the chat of a coach's study: the coach, the coach's assistant coaches and students; never a public study */
   def canChat(study: Study, userId: UserId): Fu[Boolean] =
@@ -34,7 +35,7 @@ object ChessmenStudyRules:
     else
       access(userId.some).flatMap: a =>
         if study.isOwner(userId) then fuccess(a.coach)
-        else if a.under(study.ownerId.value) then fuccess(true)
+        else if study.isUnlisted && a.under(study.ownerId.value) then fuccess(true)
         else fuccess(false)
 
   /* chessmen M-294: who may delete a single chat line: the coach (owner), an assistant of that coach, an admin */
@@ -52,11 +53,16 @@ object ChessmenStudyRules:
   /* only an admin makes a study public or unlisted; for everyone else it stays private, cannot be cloned or
    * exported by anyone but the owner (a student cannot pass a coach's study on), and the chat is decided by
    * canChat above (the setting is "everyone": the room itself is limited to the people who may read) */
-  def clamp(study: Study, admin: Boolean): Study =
-    if admin then study
+  def clamp(study: Study, a: chessmenStudy.Access): Study =
+    // M-295: an admin: public or private; a coach: for my students (stored as unlisted) or private; others: private
+    val visibility = study.visibility match
+      case Visibility.public if a.admin => Visibility.public
+      case Visibility.public | Visibility.unlisted if a.coach => Visibility.unlisted
+      case _ => Visibility.`private`
+    if a.admin then study.copy(visibility = visibility)
     else
       study.copy(
-        visibility = Visibility.`private`,
+        visibility = visibility,
         settings = study.settings.copy(
           cloneable = Settings.UserSelection.Owner,
           shareable = Settings.UserSelection.Owner,
@@ -65,7 +71,12 @@ object ChessmenStudyRules:
       )
 
   def clampFor(userId: UserId): Fu[Study => Study] =
-    access(userId.some).map(a => clamp(_, a.admin))
+    access(userId.some).map(a => clamp(_, a))
+
+  /* M-295: the visibility choices of the study form, for this person (the server clamps anyway) */
+  def visibilityChoices(userId: Option[UserId]): Fu[List[String]] =
+    access(userId).map: a =>
+      (a.admin.option("public") ++ a.coach.option("unlisted")).toList :+ "private"
 
   /* display names inside a study: never a member number. Public study: the author is "chess.men". A coach's study:
    * the coach's name (from the chess.men site) and a random name per study for everyone else. */

@@ -1555,6 +1555,13 @@ main.page-menu .page-menu__content h2 {
   }
 
   /* chessmen: M-246, the game's title under the time control */
+  // M-296: the way back to the chapter of a game from "Play it out" (next to its row)
+  &__study {
+    display: inline-block;
+    margin: -0.2em 0 0.6em 1em;
+    font-size: 0.9em;
+  }
+
   &__gametitle {
     margin-top: 2px;
     font-size: 14px;

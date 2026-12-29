@@ -271,6 +271,7 @@ interface CmPlayLinkPanel {
   body?: string;
   signIn?: CmPlayLinkLink;
   again: CmPlayLinkLink;
+  back?: CmPlayLinkLink; // chessmen M-296: a game from "Play it out" in a study
 }
 const cmPlayLinks = new Map<string, CmPlayLinkPanel | null>();
 
@@ -299,6 +300,7 @@ function cmPlayLinkPanel(ctrl: RoundController): VNode | undefined {
     p.body && hl('p.cm-playlink__body', p.body),
     p.kind === 'win' && p.signIn && link(p.signIn, 'a.fbt.cm-playlink__signin'),
     link(p.again),
+    p.back && link(p.back),
     p.kind === 'guest' && p.signIn && link(p.signIn, 'a.cm-playlink__small'),
     analysisButton(ctrl),
   ]);

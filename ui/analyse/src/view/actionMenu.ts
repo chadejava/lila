@@ -191,6 +191,8 @@ export function view(ctrl: AnalyseCtrl): VNode {
       ctrl.mainline.length > 4 && [hl('h2', i18n.site.replayMode), autoplayButtons(ctrl)],
       canContinue &&
         hl('div.continue-with.none.g_' + d.game.id, [
+          // chessmen M-296: no "Play against the computer": Play has no computer opponent (it only opened the home page)
+          false &&
           hl(
             'a.button',
             {

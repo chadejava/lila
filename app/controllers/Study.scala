@@ -188,7 +188,10 @@ final class Study(
             html =
               val human = ctx.req.client.isHuman
               for
-                (sc, data) <- getJsonData(oldSc, withChapters = true)
+                (sc, data0) <- getJsonData(oldSc, withChapters = true)
+                // chessmen M-295: the visibility choices of the study form, by role
+                cmVis <- chessmenOn.so(lila.study.ChessmenStudyRules.visibilityChoices(ctx.userId).dmap(some))
+                data = cmVis.fold(data0)(v => data0.copy(study = data0.study ++ Json.obj("cmVis" -> v)))
                 chat <- human.so(chessmenChatOf(sc.study))
                 writeable <- chessmenCanChat(sc.study)
                 cmDelete <- chessmenCanDeleteLine(sc.study)
@@ -697,7 +700,7 @@ final class Study(
                   .readsAsStudent(study, u)
                   .flatMap(_.so(env.study.chessmenSocketGrant.give(study.id, u)))
               .flatMap(_ => withUserSelection)
-          case false => if reader.isEmpty then unauthorized else forbidden
+          case false => notFound // chessmen M-295: a study one may not read looks like no study at all
     else
       authorizedMe match
         // chessmen: while Study is hidden, only private studies (coaching lessons, members only) can be opened

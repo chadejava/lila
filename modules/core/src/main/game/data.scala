@@ -40,6 +40,12 @@ object ChessmenTitle:
     val clean = s.replaceAll("\\p{Cntrl}", " ").replaceAll("\\s+", " ").trim.stripPrefix("@").trim.take(maxLength).trim
     Option.when(clean.nonEmpty)(clean)
   def codeOf(title: String): Option[String] = Option.when(title.startsWith("@"))(title.drop(1))
+  // chessmen M-296: a game from "Play it out" in a study: "@study:<study id>:<chapter id>"
+  private val idRx = "[A-Za-z0-9]{8}"
+  def study(studyId: String, chapterId: String): Option[String] =
+    Option.when(studyId.matches(idRx) && chapterId.matches(idRx))(s"@study:$studyId:$chapterId")
+  def studyOf(title: String): Option[(String, String)] =
+    codeOf(title).map(_.split(':')).collect { case Array("study", s, c) => (s, c) }
 
 case class GameDrawOffers(white: Set[Ply], black: Set[Ply]):
 

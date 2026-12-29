@@ -897,7 +897,9 @@ object ChessmenUi:
   def gameTitle(g: lila.core.game.Game)(using Translate): Option[String] =
     g.metadata.title.flatMap: title =>
       lila.core.game.ChessmenTitle.codeOf(title) match
-        case Some(code) => Option.when(lila.web.ChessmenText.has(s"gametitle.$code"))(t(s"gametitle.$code"))
+        case Some(full) =>
+          val code = full.takeWhile(_ != ':') // M-296: "study:<study>:<chapter>"
+          Option.when(lila.web.ChessmenText.has(s"gametitle.$code"))(t(s"gametitle.$code"))
         case None => title.some
 
   /* The signed-in player's own games, newest first, 20 a page (controllers.Main.myGames), with filters by
@@ -909,7 +911,8 @@ object ChessmenUi:
   def myGames(
       pager: scalalib.paginator.Paginator[lila.core.game.Game],
       me: lila.core.userId.UserId,
-      filter: List[(String, String)] // the active filters, checked (lila.game.ChessmenMyGames.Filter.query)
+      filter: List[(String, String)], // the active filters, checked (lila.game.ChessmenMyGames.Filter.query)
+      studyLinks: Set[String] = Set.empty // M-296: "study:chapter" of games from a study the player may still open
   )(using Translate) =
     import _root_.chess.Status
     val current = filter.toMap
@@ -966,7 +969,13 @@ object ChessmenUi:
               (c == color).option(span(cls := "cm-you"))
             )
           )
-        a(cls := s"cm-mg__row cm-mg__row--$kind", st.href := href)(
+        // M-296: a game from "Play it out" in a study: a link back to its chapter, next to the row (not inside it)
+        val back = g.metadata.title
+          .flatMap(lila.core.game.ChessmenTitle.studyOf)
+          .filter((s, c) => studyLinks(s"$s:$c"))
+          .map: (s, c) =>
+            a(cls := "cm-mg__study", st.href := s"/study/$s/$c")(t("finish.backToStudy"))
+        frag(a(cls := s"cm-mg__row cm-mg__row--$kind", st.href := href)(
           chessgroundMini(
             _root_.chess.format.Fen.writeBoard(g.position),
             color,
@@ -994,7 +1003,7 @@ object ChessmenUi:
             if playing then t("mygames.continue") else t("mygames.review"),
             span(aria.hidden := "true")(" →")
           )
-        )
+        ), back)
     def select(name: String, current: Option[String], options: List[(String, String)]) =
       st.select(st.name := name, cls := "cm-mg__select", aria.label := options.head._2)(
         options.map: (value, text) =>

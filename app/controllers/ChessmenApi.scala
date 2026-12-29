@@ -637,7 +637,13 @@ final class ChessmenApi(env: Env) extends LilaController(env):
    * shown in the reader's language) or {"text": "..."} (free text, at most 60 characters). */
   private def titleOf(js: JsValue): Option[String] =
     import lila.core.game.ChessmenTitle
-    (js \ "title" \ "code").asOpt[String].flatMap(ChessmenTitle.code)
+    (js \ "title" \ "code").asOpt[String].flatMap:
+      case "study" => // chessmen M-296: "Play it out" in a study, with the way back to its chapter
+        ChessmenTitle.study(
+          (js \ "title" \ "study").asOpt[String].getOrElse(""),
+          (js \ "title" \ "chapter").asOpt[String].getOrElse("")
+        )
+      case c => ChessmenTitle.code(c)
       .orElse((js \ "title" \ "text").asOpt[String].flatMap(ChessmenTitle.text))
 
   def playLinkGame = Signed: body =>

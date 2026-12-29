@@ -349,5 +349,9 @@
   "study.cm.exAccepted": "Langkah pertama lain yang juga dianggap benar, misalnya Nf3 d4 (masing-masing juga sebagai variasi)",
   "study.cm.exSolution": "Solusinya adalah variasi utama dari posisi ini.",
   "study.cm.exRemove": "Hapus latihan",
-  "study.cm.exInteractive": "Agar murid bisa memecahkannya, ubah bab ini menjadi Pelajaran interaktif di pengaturannya."
+  "study.cm.exInteractive": "Agar murid bisa memecahkannya, ubah bab ini menjadi Pelajaran interaktif di pengaturannya.",
+  "study.cm.visStudents": "Untuk murid saya",
+  "study.cm.visPrivate": "Pribadi",
+  "finish.backToStudy": "Kembali ke studi",
+  "gametitle.study": "Dari studi"
 }

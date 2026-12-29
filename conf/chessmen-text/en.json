@@ -410,5 +410,9 @@
   "study.cm.exAccepted": "Other first moves that also count as solved, for example Nf3 d4 (each also as a variation)",
   "study.cm.exSolution": "The solution is the main line from this position.",
   "study.cm.exRemove": "Remove exercise",
-  "study.cm.exInteractive": "For the students to solve it, set this chapter to Interactive lesson in its settings."
+  "study.cm.exInteractive": "For the students to solve it, set this chapter to Interactive lesson in its settings.",
+  "study.cm.visStudents": "For my students",
+  "study.cm.visPrivate": "Private",
+  "finish.backToStudy": "Back to the study",
+  "gametitle.study": "From a study"
 }
