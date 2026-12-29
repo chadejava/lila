@@ -43,8 +43,11 @@ final class JsonView(
       jsStudy =
         if (withMembers && !lila.core.chessmenStudy.enabled) || me.exists(study.canContribute) then study
         else study.copy(members = StudyMembers.empty) // chessmen M-291: readers don't get the member list
+      // chessmen M-291: a reader never gets the owner's member number
+      hideOwner = lila.core.chessmenStudy.enabled && !me.exists(study.canContribute)
     yield Json.toJsObject(jsStudy) ++ Json
       .obj(
+        "ownerId" -> (if hideOwner then "" else study.ownerId.value),
         "liked" -> liked,
         "features" -> Json
           .obj(
@@ -59,7 +62,7 @@ final class JsonView(
           .obj(
             "id" -> chapter.id,
             "name" -> chapter.name,
-            "ownerId" -> chapter.ownerId,
+            "ownerId" -> (if hideOwner then "" else chapter.ownerId.value),
             "setup" -> chapter.setup,
             "tags" -> chapter.tagsExport,
             "features" -> Json.obj(
@@ -96,15 +99,22 @@ final class JsonView(
         "likes" -> s.study.likes,
         "createdAt" -> s.study.createdAt,
         "updatedAt" -> s.study.updatedAt,
-        "owner" -> lightUserApi.sync(s.study.ownerId),
+        "owner" -> chessmenOwner(s.study),
         "chapters" -> s.chapters.take(Study.previewNbChapters),
         "topics" -> s.study.topicsOrEmpty,
-        "members" -> s.study.members.members.values.take(Study.previewNbMembers),
+        "members" -> (if lila.core.chessmenStudy.enabled then Nil
+                      else s.study.members.members.values.take(Study.previewNbMembers)),
         "visibility" -> s.study.visibility
       )
       .add("flair", s.study.flair)
 
   given Writes[Study.WithChaptersAndLiked] = Writes(pagerData)
+
+  // chessmen M-291: in lists the owner is "chess.men" (public) or nobody, never a member number
+  private def chessmenOwner(s: Study): JsValue =
+    if !lila.core.chessmenStudy.enabled then Json.toJson(lightUserApi.sync(s.ownerId))
+    else if s.isPublic then Json.obj("name" -> lila.core.chessmenStudy.publicAuthor)
+    else JsNull
 
   private def addChapterMode(c: Chapter)(js: JsObject): JsObject =
     js.add("practice", c.isPractice)
