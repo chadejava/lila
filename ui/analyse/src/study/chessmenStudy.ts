@@ -66,7 +66,7 @@ export function videoView(ctrl: AnalyseCtrl): VNode | undefined {
   const start = parseInt(v!.start || '0') || 0,
     end = parseInt(v!.end || '0') || 0;
   const src =
-    `https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1` +
+    `https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1&enablejsapi=1` +
     (start > 0 ? `&start=${start}` : '') +
     (end > start ? `&end=${end}` : '');
   const watch = `https://www.youtube.com/watch?v=${id}` + (start > 0 ? `&t=${start}s` : '');
@@ -204,21 +204,35 @@ function videoMover(wrap: CmMover) {
   });
   sized.observe(box);
 
-  // phone: small at the top while the page scrolls past the video, once it was started
-  let touched = false,
+  // phone: small at the top while the page scrolls past the video, as long as it plays. The player tells its
+  // state by message (enablejsapi): 1 = playing.
+  let playing = false,
+    inView = true,
     dismissed = false;
-  const onBlur = () => setTimeout(() => (touched ||= document.activeElement === frame));
-  window.addEventListener('blur', onBlur);
-  const seen = new IntersectionObserver(([e]) => {
-    if (desktop()) {
-      set('mini', false);
-      return;
-    }
-    if (e.isIntersecting) dismissed = false;
-    const mini = touched && !dismissed && !e.isIntersecting;
+  const update = () => {
+    const mini = !desktop() && playing && !inView && !dismissed;
     if (mini && !has('mini')) wrap.style.height = wrap.offsetHeight + 'px'; // keeps its place in the page
     if (!mini) wrap.style.height = '';
     set('mini', mini);
+  };
+  const onMessage = (e: MessageEvent) => {
+    if (e.source !== frame?.contentWindow || typeof e.data !== 'string') return;
+    try {
+      const state = JSON.parse(e.data)?.info?.playerState;
+      if (typeof state === 'number') {
+        playing = state === 1 || (playing && state === 3); // 3 = buffering
+        update();
+      }
+    } catch {}
+  };
+  window.addEventListener('message', onMessage);
+  frame?.addEventListener('load', () =>
+    frame.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 'cm-video' }), '*'),
+  );
+  const seen = new IntersectionObserver(([e]) => {
+    inView = e.isIntersecting;
+    if (inView) dismissed = false;
+    update();
   });
   seen.observe(wrap);
   back.addEventListener('click', () => {
@@ -238,7 +252,7 @@ function videoMover(wrap: CmMover) {
   wrap.cmStop = () => {
     sized.disconnect();
     seen.disconnect();
-    window.removeEventListener('blur', onBlur);
+    window.removeEventListener('message', onMessage);
     window.removeEventListener('resize', onResize);
   };
 }
