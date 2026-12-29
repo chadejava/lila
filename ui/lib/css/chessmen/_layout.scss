@@ -131,9 +131,13 @@ html:not(.transp) body {
     margin: 0;
     padding: 0 8px 0 0;
     transform: none;
-    font-size: 20px;
-    font-weight: 600;
+    font-size: 26px; // chessmen: M-282, larger and bold so the fine dot is seen (the header keeps its height)
+    font-weight: 700;
     letter-spacing: -0.01em;
+
+    @media (max-width: 650px) {
+      font-size: 22px;
+    }
     text-shadow: none;
     color: $c-font;
     border-radius: var(--cm-radius-sm);
@@ -615,7 +619,7 @@ html:not(.transp) body {
     gap: 8px;
     color: $c-font;
     font-size: 17px;
-    font-weight: 600;
+    font-weight: 700; // M-282
 
     &:hover {
       color: $c-font;
@@ -1278,13 +1282,15 @@ main.page-menu .page-menu__content h2 {
 }
 
 // M-274: the dot closer to "s" and "m", so the word logo reads as "chessmen" (the same as the chess.men site).
-// M-280: a smaller round dot (about 0.115em, at least 2.5px so it stays visible on a phone), on the baseline, almost no
-// space to the letters. The "." stays in the text (copying, screen readers); only its glyph is hidden.
+// M-280: a smaller round dot on the baseline. M-282: as Chacha's picture, measured as visible edges in shares of the
+// x-height: dot about 12%, almost nothing (2-3%) to the "s", about 10% to the "m" (the negative margins take back the
+// empty space inside the letters; no minimum size). The "." stays in the text (copying, screen readers); only its
+// glyph is hidden.
 .cm-wordmark-dot {
   display: inline-block;
-  width: max(0.115em, 2.5px);
-  height: max(0.115em, 2.5px);
-  margin: 0 0.03em;
+  width: 0.066em;
+  height: 0.066em;
+  margin: 0 -0.002em 0 -0.004em;
   overflow: hidden;
   border-radius: 50%;
   background: var(--cm-highlight);
