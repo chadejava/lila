@@ -350,8 +350,6 @@ nature.mushroom
 nature.nest-with-eggs
 nature.new-moon
 nature.new-moon-face
-nature.octopus
-nature.octopus-howard
 nature.orangutan
 nature.orca
 nature.otter

@@ -93,7 +93,6 @@ function tmpRandomTutorLink() {
   if (!enoughGames) return;
   const buttonHtml = `
   <a href="/tutor" class="tutor-link">
-    <img src="${site.asset.flairSrc('nature.octopus-howard')}" />
     <span><strong>Try out Tutor</strong><em>Compare to your peers!</em></span>
   </a>`;
   $(buttonHtml).insertBefore('.profile-side .insight');

@@ -25,7 +25,7 @@ final class TutorBits(helpers: Helpers)(
   def mascot =
     img(
       cls := "mascot",
-      src := assetPath("images/mascot/octopus-shadow.svg")
+      src := assetPath("logo/lichess-favicon.svg") // chessmen M-298: our icon, not the Lichess octopus
     )
 
   def mascotSays(content: Modifier*) = div(cls := "mascot-says")(

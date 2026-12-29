@@ -54,7 +54,9 @@
     /* fixes firefox overflow when comment is long https://stackoverflow.com/questions/28636832/firefox-overflow-y-not-working-with-nested-flexbox */
     min-height: 0;
 
+    // chessmen M-298: no speech-bubble tail (there is no mascot below)
     &::after {
+      display: none;
       @include inline-end(20%);
       @include backdrop-blur-if-transparent;
 

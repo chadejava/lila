@@ -16,9 +16,7 @@ export function tutor() {
       attrs: { href: '/tutor' },
     },
     [
-      h('img', {
-        attrs: { src: site.asset.flairSrc('nature.octopus-howard') },
-      }),
+      // chessmen M-298: no octopus picture
       h('span', [h('strong', 'Try out Tutor'), h('em', 'Compare to your peers!')]),
     ],
   );

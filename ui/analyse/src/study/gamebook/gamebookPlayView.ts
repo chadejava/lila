@@ -21,12 +21,8 @@ export function render(ctrl: GamebookPlayCtrl): VNode {
             ),
         hintZone(ctrl),
       ]),
-    hl('div.floor', [
-      renderFeedback(ctrl, state),
-      hl('img.mascot', {
-        attrs: { width: 120, height: 120, src: site.asset.url('images/mascot/octopus.svg') },
-      }),
-    ]),
+    // chessmen M-298: no mascot (the Lichess octopus is not free artwork), the text stands in a plain panel
+    hl('div.floor', [renderFeedback(ctrl, state)]),
   ]);
 }
 
