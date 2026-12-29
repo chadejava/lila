@@ -213,8 +213,17 @@ function videoMover(wrap: CmMover) {
     const mini = !desktop() && playing && !inView && !dismissed;
     if (mini && !has('mini')) wrap.style.height = wrap.offsetHeight + 'px'; // keeps its place in the page
     if (!mini) wrap.style.height = '';
+    if (!mini && has('mini')) box.style.top = '';
     set('mini', mini);
+    miniTop();
   };
+  // the small video stays below the site header
+  const miniTop = () => {
+    if (!has('mini')) return;
+    const header = document.querySelector('header#top')?.getBoundingClientRect().bottom ?? 0;
+    box.style.top = Math.round(Math.max(0, header) + 4) + 'px';
+  };
+  window.addEventListener('scroll', miniTop, { passive: true });
   const onMessage = (e: MessageEvent) => {
     if (e.source !== frame?.contentWindow || typeof e.data !== 'string') return;
     try {
@@ -253,6 +262,7 @@ function videoMover(wrap: CmMover) {
     sized.disconnect();
     seen.disconnect();
     window.removeEventListener('message', onMessage);
+    window.removeEventListener('scroll', miniTop);
     window.removeEventListener('resize', onResize);
   };
 }
