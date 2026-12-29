@@ -208,7 +208,10 @@ function videoMover(wrap: CmMover) {
   const onBlur = () => setTimeout(() => (touched ||= document.activeElement === frame));
   window.addEventListener('blur', onBlur);
   const seen = new IntersectionObserver(([e]) => {
-    if (desktop()) return set('mini', false);
+    if (desktop()) {
+      set('mini', false);
+      return;
+    }
     if (e.isIntersecting) dismissed = false;
     const mini = touched && !dismissed && !e.isIntersecting;
     if (mini && !has('mini')) wrap.style.height = wrap.offsetHeight + 'px'; // keeps its place in the page
@@ -225,7 +228,9 @@ function videoMover(wrap: CmMover) {
     } else putBack();
   });
   const onResize = () => {
-    if (has('float')) desktop() ? place(here()) : putBack();
+    if (!has('float')) return;
+    if (desktop()) place(here());
+    else putBack();
   };
   window.addEventListener('resize', onResize);
   wrap.cmStop = () => {
