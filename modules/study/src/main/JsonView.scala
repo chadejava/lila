@@ -102,7 +102,7 @@ final class JsonView(
         "owner" -> chessmenOwner(s.study),
         "chapters" -> s.chapters.take(Study.previewNbChapters),
         "topics" -> s.study.topicsOrEmpty,
-        "members" -> (if lila.core.chessmenStudy.enabled then Nil
+        "members" -> (if lila.core.chessmenStudy.enabled then Iterable.empty[StudyMember]
                       else s.study.members.members.values.take(Study.previewNbMembers)),
         "visibility" -> s.study.visibility
       )
