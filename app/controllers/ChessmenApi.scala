@@ -367,7 +367,8 @@ final class ChessmenApi(env: Env) extends LilaController(env):
    * consent; lila starts the AI game it is told to start and remembers the attempt ticket on the game's persona.
    * Body {number, ticket, clock (minutes), increment (s), color white|black|random, level 0 = the member's usual level
    * or 1-6 = beginner..master, book "" or A-F, CM-P037 A4: steer = optional list of UCI moves from the start, at most
-   * 40, the coach's thematic opening}. Answers {gameId, path} (path: the member's game page), 409 busy when
+   * 40, the coach's thematic opening; M-272: character = optional character id (e.g. rookie), configured and switched
+   * on in chessmen.ai-fallback.character, the coach's choice (no tester check), fixed in every game}. Answers {gameId, path} (path: the member's game page), 409 busy when
    * the member already plays a game, 503 when the AI Player cannot start a game now. */
   def assignmentGame = Signed: body =>
     import lila.core.chessmenAi as cai
@@ -401,7 +402,14 @@ final class ChessmenApi(env: Env) extends LilaController(env):
           .filter(f => chess.format.Fen.read(f).exists(_.playable(true)))
         val fenOk = fenIn.isEmpty || (fen.isDefined && steer.isEmpty)
         val counted = (js \ "rated").asOpt[Boolean].getOrElse(true) && theme.isEmpty
+        // chessmen: M-272, a fixed character instead of a level (standard start, no theme)
+        val characterIn = (js \ "character").asOpt[String].filter(_.nonEmpty)
+        val character = characterIn.flatMap(cai.characters.get).filter(_.enabled)
+        val characterOk = characterIn.isEmpty || (character.isDefined && fen.isEmpty && theme.isEmpty)
         (number, ticket, clock, inc, white, level) match
+          case (Some(n), Some(t), Some(c), Some(i), Some(w), Some(l))
+              if characterIn.isDefined && !characterOk =>
+            fuccess(BadRequest(jsonError("No such character.")))
           case (Some(n), Some(t), Some(c), Some(i), Some(w), Some(l))
               if steerOk && themeOk && fenOk && (book.isEmpty || cai.Persona.books.contains(book)) =>
             if !cai.canStartGame then fuccess(ServiceUnavailable(jsonError("The AI Player cannot start a game now.")))
@@ -424,7 +432,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
                           color = if w then lila.lobby.TriColor.White else lila.lobby.TriColor.Black
                         )
                         env.setup.processor
-                          .assignment(config, t, Option.when(l > 0)(l), Option.when(book.nonEmpty)(book), steer, theme, down, fen, counted, titleOf(js))(using
+                          .assignment(config, t, Option.when(l > 0)(l), Option.when(book.nonEmpty)(book), steer, theme, down, fen, counted, titleOf(js), character)(using
                             Me(user)
                           )
                           .map: pov =>

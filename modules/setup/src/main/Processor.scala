@@ -88,7 +88,8 @@ final private[setup] class Processor(
       down: Int = 0, // CM-P049 T1: levels below the member's usual one (1 = one easier, like relief)
       fen: Option[chess.format.Fen.Full] = None, // CM-P049 correction: a start position (no steer line then)
       counted: Boolean = true, // CM-P049 correction: false = unrated (not in the internal rating)
-      title: Option[String] = None // M-246: the game's title (lila.core.game.ChessmenTitle)
+      title: Option[String] = None, // M-246: the game's title (lila.core.game.ChessmenTitle)
+      character: Option[lila.core.chessmenAi.Character] = None // chessmen: M-272, the coach's fixed character (e.g. rookie)
   )(using
       me: Me
   ): Fu[Pov] =
@@ -97,10 +98,13 @@ final private[setup] class Processor(
       me <- userApi.withPerf(me.value, config.perfType)
       rating = me.perf.intRating.value
       settings = cai.settings
-      master = fixed.fold(cai.master.applies(me.user.id.value, rating))(_ > cai.profiles.size)
-      profile = fixed.fold(
-        math.max(1, (if master then cai.profiles.size else settings.profileForRating(rating)) - down)
-      )(f => math.min(cai.profiles.size, math.max(1, f)))
+      master = character.isEmpty && fixed.fold(cai.master.applies(me.user.id.value, rating))(_ > cai.profiles.size)
+      // M-272: a character's aiLevel band comes from its strength for the speed (as /ai?character)
+      profile = character.fold(
+        fixed.fold(
+          math.max(1, (if master then cai.profiles.size else settings.profileForRating(rating)) - down)
+        )(f => math.min(cai.profiles.size, math.max(1, f)))
+      )(c => settings.profileForRating(c.strength(config.makeClock.fold("rapid")(cai.speedOf)) | 1500))
       level = cai.level(profile, settings.drawPersonality)
       pov <- fen
         .fold(config)(f => config.copy(variant = chess.variant.FromPosition, fen = f.some))
@@ -121,10 +125,11 @@ final private[setup] class Processor(
         master = master,
         assignment = ticket.some,
         fixedBook = book,
-        pinned = fixed.isDefined,
+        pinned = fixed.isDefined || character.isDefined,
+        character = character.map(_.id), // M-272
         steer = steer,
         theme = theme,
-        down = if fixed.isDefined then 0 else down,
+        down = if fixed.isDefined || character.isDefined then 0 else down,
         // a FEN that is the initial position gives a standard game: no start position then
         startFen = fen.filter(_ => pov.game.variant.fromPosition).map(_.value),
         counted = counted
@@ -134,6 +139,7 @@ final private[setup] class Processor(
       lila.log("chessmenAi").info:
         s"cmai t=${java.time.Instant.now} ev=start game=${pov.gameId} who=member origin=assignment " +
           s"tc=${pov.game.clock.fold("-")(_.config.show)} fixed=${fixed.fold("-")(_.toString)} master=$master steer=${steer.size}" +
+          character.fold("")(c => s" character=${c.id}") + // M-272
           theme.fold("")(t => s" theme=$t down=$down") + // CM-P049 T1
           fen.fold("")(_ => " fen=yes") + (if counted then "" else " unrated") // CM-P049 correction
       pov

@@ -731,8 +731,10 @@ object chessmenAi:
       val roll = java.util.concurrent.ThreadLocalRandom.current().nextDouble()
       // CM-P028: a character only in a member's new game in standard play; it replaces master, ladder and event
       // CM-P047: a roaming character also in a substitution
+      // chessmen: M-272, a coach's assignment game with a fixed character (e.g. rookie), the coach's choice
       val ch = character.filter(_ =>
-        (origin == "new-game" || (roam && origin == "substitution")) && strategy == Persona.baselineStrategy && startFen.isEmpty &&
+        (origin == "new-game" || (roam && origin == "substitution") || (origin == "assignment" && pinned)) &&
+          strategy == Persona.baselineStrategy && startFen.isEmpty &&
           opponentBand.exists(b => b >= 1 && b <= 5)
       )
       // CM-P021: the master level, only for a member's new game or substitution in standard play
