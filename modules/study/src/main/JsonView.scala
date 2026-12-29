@@ -29,14 +29,20 @@ final class JsonView(
 
     for
       liked <- me.so(studyRepo.liked(study, _))
-      names <- chessmenNames.of(study.id) // chessmen: display names in coaching lessons (§4.4)
+      granted <- chessmenNames.of(study.id) // chessmen: display names in coaching lessons (§4.4)
+      // chessmen M-291: never a member number on screen: "chess.men", the coach's name or a random name
+      computed <-
+        if lila.core.chessmenStudy.enabled then
+          ChessmenStudyRules.names(study, me.map(_.userId), study.members.ids ++ List(study.ownerId))
+        else fuccess(Map.empty[UserId, String])
+      names = computed ++ granted
       relayPath = chapter.relay
         .filter(_.secondsSinceLastMove.exists(_ < 3600) || chapter.tags.outcome.isEmpty)
         .map(_.path)
         .filterNot(_.isEmpty)
       jsStudy =
-        if withMembers || me.exists(study.canContribute) then study
-        else study.copy(members = StudyMembers.empty)
+        if (withMembers && !lila.core.chessmenStudy.enabled) || me.exists(study.canContribute) then study
+        else study.copy(members = StudyMembers.empty) // chessmen M-291: readers don't get the member list
     yield Json.toJsObject(jsStudy) ++ Json
       .obj(
         "liked" -> liked,

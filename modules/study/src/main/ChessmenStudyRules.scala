@@ -1,0 +1,75 @@
+package lila.study
+
+import lila.core.chessmenStudy
+import lila.core.study.Visibility
+
+/* chessmen: M-291, the access rules of Study on Play (see lila.core.chessmenStudy for the decisions).
+ * Every check here is on the server: the form, the socket, the API, clone, export and embed all pass through it. */
+object ChessmenStudyRules:
+
+  def access(userId: Option[UserId]): Fu[chessmenStudy.Access] =
+    userId.fold(fuccess(chessmenStudy.none))(u => chessmenStudy.of(u.value))
+
+  /* read the study: a public study (only an admin makes one), its owner and members, an admin, or someone under
+   * the owner as a student or an assistant coach */
+  def canRead(study: Study, userId: Option[UserId]): Fu[Boolean] =
+    if study.isPublic then fuccess(true)
+    else
+      userId match
+        case None => fuccess(false)
+        case Some(u) if study.isMember(u) => fuccess(true)
+        case Some(u) => access(u.some).map(a => a.admin || a.under(study.ownerId.value))
+
+  /* true when the reader gets in only through the coach relation (not owner or member): lila-ws then needs a grant */
+  def readsAsStudent(study: Study, userId: UserId): Fu[Boolean] =
+    if study.isPublic || study.isMember(userId) then fuccess(false)
+    else access(userId.some).map(a => a.under(study.ownerId.value) || a.admin)
+
+  /* the chat of a coach's study: the coach, the coach's assistant coaches and students; never a public study */
+  def canChat(study: Study, userId: UserId): Fu[Boolean] =
+    if !chessmenStudy.chat || study.isPublic then fuccess(false)
+    else
+      access(userId.some).flatMap: a =>
+        if study.isOwner(userId) then fuccess(a.coach)
+        else if a.under(study.ownerId.value) then fuccess(true)
+        else fuccess(false)
+
+  /* whether a study shows a chat at all (the owner's coach status decides): for the page and the socket */
+  def isCoachStudy(study: Study): Fu[Boolean] =
+    if study.isPublic then fuccess(false)
+    else access(study.ownerId.some).map(_.coach)
+
+  /* only an admin makes a study public or unlisted; for everyone else it stays private, cannot be cloned or
+   * exported by anyone but the owner (a student cannot pass a coach's study on), and the chat is decided by
+   * canChat above (the setting is "everyone": the room itself is limited to the people who may read) */
+  def clamp(study: Study, admin: Boolean): Study =
+    if admin then study
+    else
+      study.copy(
+        visibility = Visibility.`private`,
+        settings = study.settings.copy(
+          cloneable = Settings.UserSelection.Owner,
+          shareable = Settings.UserSelection.Owner,
+          chat = Settings.UserSelection.Everyone
+        )
+      )
+
+  def clampFor(userId: UserId): Fu[Study => Study] =
+    access(userId.some).map(a => clamp(_, a.admin))
+
+  /* display names inside a study: never a member number. Public study: the author is "chess.men". A coach's study:
+   * the coach's name (from the chess.men site) and a random name per study for everyone else. */
+  def names(study: Study, viewer: Option[UserId], userIds: Iterable[UserId]): Fu[Map[UserId, String]] =
+    def random(u: UserId) = lila.core.chessmen.alias(s"study:${study.id}:$u", white = true)
+    if study.isPublic then
+      fuccess(userIds.map(u => u -> (if study.isOwner(u) then chessmenStudy.publicAuthor else random(u))).toMap)
+    else
+      // the site sends the names of the viewer's coaches, and a coach's own name to the coach
+      access(viewer).map: a =>
+        userIds
+          .map: u =>
+            u -> (if study.isOwner(u) then a.names.getOrElse(u.value, random(u)) else random(u))
+          .toMap
+
+  def displayName(study: Study, userId: UserId): Fu[String] =
+    names(study, none, List(userId)).map(_.getOrElse(userId, "?"))

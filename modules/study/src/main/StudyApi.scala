@@ -160,7 +160,8 @@ final class StudyApi(
   ): Fu[Option[Study.WithChapter]] = for
     pre <- studyMaker(data, user, withRatings)
     chapter <- linkGameAnalysis(pre.chapter)
-    sc = pre.copy(study = transform(pre.study), chapter = chapter)
+    rules <- chessmenClamp(user.id) // chessmen M-291
+    sc = pre.copy(study = rules(transform(pre.study)), chapter = chapter)
     _ <- chapterRepo.insert(sc.chapter)
     _ <- studyRepo.insert(sc.study)
   yield sc.some
@@ -179,17 +180,26 @@ final class StudyApi(
                   .some
               )
 
-  def create(data: StudyForm.FormData)(using Me): Fu[Study.WithChapter] =
+  def create(data: StudyForm.FormData)(using me: Me): Fu[Study.WithChapter] =
     for
-      sc = studyMaker(data).focus(_.study.flair).replace(data.flair.flatMap(flairApi.find))
+      rules <- chessmenClamp(me.userId) // chessmen M-291
+      sc0 = studyMaker(data).focus(_.study.flair).replace(data.flair.flatMap(flairApi.find))
+      sc = sc0.copy(study = rules(sc0.study))
       _ <- chapterRepo.insert(sc.chapter)
       _ <- studyRepo.insert(sc.study)
     yield sc
 
   def cloneWithChat(me: User, prev: Study, update: Study => Study = identity): Fu[Option[Study]] = for
-    study <- justCloneNoChecks(me, prev, update)
-    _ <- chatApi.system(study.id.into(ChatId), s"Cloned from lichess.org/study/${prev.id}", _.study)
+    rules <- chessmenClamp(me.id) // chessmen M-291: a clone is private to its new owner
+    study <- justCloneNoChecks(me, prev, update.andThen(rules))
+    // chessmen: no chat line naming another site
+    _ <- lila.core.chessmen.anonymous.not.so:
+      chatApi.system(study.id.into(ChatId), s"Cloned from lichess.org/study/${prev.id}", _.study)
   yield study.some
+
+  /* chessmen M-291: visibility and settings as ChessmenStudyRules.clamp decides (only admins make a study public) */
+  private def chessmenClamp(userId: UserId): Fu[Study => Study] =
+    if lila.core.chessmenStudy.enabled then ChessmenStudyRules.clampFor(userId) else fuccess(identity)
 
   def justCloneNoChecks(
       me: User,
@@ -233,14 +243,25 @@ final class StudyApi(
 
   def talk(userId: UserId, studyId: StudyId, text: String) =
     byId(studyId).foreach:
-      _.filter(_.canChat(userId)).foreach: study =>
-        chatApi.write(
-          study.id.into(ChatId),
-          userId = userId,
-          text = text,
-          publicSource = study.isPublic.option(lila.core.chat.PublicSource.Study(studyId)),
-          busChan = _.study
-        )
+      _.foreach: study =>
+        // chessmen M-291: chat only in a coach's study, under a display name (never the member number)
+        val allowed =
+          if lila.core.chessmenStudy.enabled then ChessmenStudyRules.canChat(study, userId)
+          else fuccess(study.canChat(userId))
+        allowed.foreach:
+          if _ then
+            val name =
+              if lila.core.chessmenStudy.enabled then ChessmenStudyRules.displayName(study, userId).dmap(_.some)
+              else fuccess(none)
+            name.foreach: n =>
+              chatApi.write(
+                study.id.into(ChatId),
+                userId = userId,
+                text = text,
+                publicSource = study.isPublic.option(lila.core.chat.PublicSource.Study(studyId)),
+                busChan = _.study,
+                displayName = n.map(UserName(_))
+              )
 
   def setPath(studyId: StudyId, position: Position.Ref)(who: Who): Funit =
     sequenceStudy(studyId): study =>
@@ -876,20 +897,21 @@ final class StudyApi(
         asOwner
           .option(data.settings)
           .so: settings =>
-            val newStudy = study
+            val edited = study
               .copy(
                 name = data.studyName | study.name,
                 flair = data.flair.flatMap(flairApi.find),
                 settings = settings,
-                // chessmen: coaching lessons always stay private
-                visibility =
-                  if lila.core.chessmen.anonymous then hub.Visibility.`private` else data.visibility,
+                visibility = data.visibility,
                 description = settings.description.option:
                   study.description.filter(_.nonEmpty) | "-"
               )
-            (newStudy != study).so:
-              for _ <- studyRepo.updateSomeFields(newStudy)
-              yield sendTo(study.id)(_.reloadAll)
+            // chessmen M-291: only an admin makes a study public (was: always private)
+            chessmenClamp(who.u).flatMap: rules =>
+              val newStudy = rules(edited)
+              (newStudy != study).so:
+                for _ <- studyRepo.updateSomeFields(newStudy)
+                yield sendTo(study.id)(_.reloadAll)
 
   def delete(study: Study) =
     sequenceStudy(study.id): study =>

@@ -62,6 +62,17 @@ final class Env(
     yield url -> host
   )
 
+  // chessmen: M-291, Study on Play asks the chess.men site who is a coach's student, assistant coach or admin
+  val chessmenStudyAccess = ChessmenStudyAccess(
+    ws,
+    for
+      url <- appConfig.getOptional[String]("chessmen.site-direct").filter(_.startsWith("http"))
+      host <- appConfig.getOptional[String]("chessmen.site-direct-host").filter(_.nonEmpty)
+    yield url -> host,
+    cacheApi
+  )
+  lila.core.chessmenStudy.setFetch(chessmenStudyAccess.of)
+
   // chessmen: CM-P054, playground settings from the chess.men site (tester lists), 60 s cache, last known values in
   // the database; chessmen.settings { enabled, override, key-id, private-key, refresh }
   val chessmenSettings = ChessmenSettings(

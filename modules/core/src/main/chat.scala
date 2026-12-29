@@ -91,7 +91,8 @@ trait ChatApi:
       text: String,
       publicSource: Option[PublicSource],
       busChan: BusChan.Select,
-      persist: Boolean = true
+      persist: Boolean = true,
+      displayName: Option[UserName] = None // chessmen M-291: the name shown instead of the account name
   ): Funit
   def volatile(chatId: ChatId, text: String, busChan: BusChan.Select): Unit
   def system(chatId: ChatId, text: String, busChan: BusChan.Select): Funit

@@ -31,24 +31,38 @@ final class StudyBits(helpers: Helpers):
       )
     )
 
-  def authLinks(activeCls: StudyGroup => AttrPair, order: StudyGroup => StudyOrder)(using Context) =
-    frag(
-      a(activeCls(StudyGroup.mine), href := routes.Study.mine(order(StudyGroup.mine)))(
-        trans.study.myStudies()
-      ),
-      a(activeCls(StudyGroup.mineMember), href := routes.Study.mineMember(order(StudyGroup.mineMember)))(
-        trans.study.studiesIContributeTo()
-      ),
-      a(activeCls(StudyGroup.minePublic), href := routes.Study.minePublic(order(StudyGroup.minePublic)))(
-        trans.study.myPublicStudies()
-      ),
-      a(activeCls(StudyGroup.minePrivate), href := routes.Study.minePrivate(order(StudyGroup.minePrivate)))(
-        trans.study.myPrivateStudies()
-      ),
-      a(activeCls(StudyGroup.mineLikes), href := routes.Study.mineLikes(order(StudyGroup.mineLikes)))(
-        trans.study.myFavoriteStudies()
+  def authLinks(activeCls: StudyGroup => AttrPair, order: StudyGroup => StudyOrder)(using ctx: Context) =
+    // chessmen M-291: my studies, my coach's studies, favorites (no public or contributor lists on Play)
+    if lila.core.chessmenStudy.enabled then
+      frag(
+        a(activeCls(StudyGroup.mine), href := routes.Study.mine(order(StudyGroup.mine)))(
+          trans.study.myStudies()
+        ),
+        a(activeCls(StudyGroup.fromCoach), href := s"/study/coach/${order(StudyGroup.fromCoach).key}")(
+          lila.core.chessmen.text(ctx.lang.language, "study.fromCoach")
+        ),
+        a(activeCls(StudyGroup.mineLikes), href := routes.Study.mineLikes(order(StudyGroup.mineLikes)))(
+          trans.study.myFavoriteStudies()
+        )
       )
-    )
+    else
+      frag(
+        a(activeCls(StudyGroup.mine), href := routes.Study.mine(order(StudyGroup.mine)))(
+          trans.study.myStudies()
+        ),
+        a(activeCls(StudyGroup.mineMember), href := routes.Study.mineMember(order(StudyGroup.mineMember)))(
+          trans.study.studiesIContributeTo()
+        ),
+        a(activeCls(StudyGroup.minePublic), href := routes.Study.minePublic(order(StudyGroup.minePublic)))(
+          trans.study.myPublicStudies()
+        ),
+        a(activeCls(StudyGroup.minePrivate), href := routes.Study.minePrivate(order(StudyGroup.minePrivate)))(
+          trans.study.myPrivateStudies()
+        ),
+        a(activeCls(StudyGroup.mineLikes), href := routes.Study.mineLikes(order(StudyGroup.mineLikes)))(
+          trans.study.myFavoriteStudies()
+        )
+      )
 
   def widget(s: Study.WithChaptersAndLiked, tag: Tag = h2)(using ctx: Context) =
     frag(
@@ -73,7 +87,10 @@ final class StudyBits(helpers: Helpers):
             " ",
             s.study.likes.value,
             " • ",
-            titleNameOrId(s.study.ownerId),
+            // chessmen M-291: a public study is by chess.men; no member number on Play
+            if !lila.core.chessmenStudy.enabled then titleNameOrId(s.study.ownerId)
+            else if s.study.isPublic then frag(lila.core.chessmenStudy.publicAuthor)
+            else trans.study.`private`(),
             " • ",
             momentFromNow(s.study.createdAt)
           )
@@ -89,6 +106,7 @@ final class StudyBits(helpers: Helpers):
         ),
         ol(cls := "members")(
           s.study.members.members.values
+            .filter(_ => !lila.core.chessmenStudy.enabled) // chessmen M-291: no member list on Play
             .take(Study.previewNbMembers)
             .map: m =>
               li(cls := "text", dataIcon := (if m.canContribute then Icon.RadioTower else Icon.Eye))(

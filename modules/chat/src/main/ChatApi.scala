@@ -72,9 +72,10 @@ final class ChatApi(
         text: String,
         publicSource: Option[PublicSource],
         busChan: BusChan.Select,
-        persist: Boolean = true
+        persist: Boolean = true,
+        displayName: Option[UserName] = None // chessmen M-291: e.g. a study chat never shows the member number
     ): Funit =
-      makeLine(chatId, userId, text).flatMapz: line =>
+      makeLine(chatId, userId, text, displayName).flatMapz: line =>
         isChatFresh(publicSource).flatMap:
           if _ then
             linkCheck(line, publicSource).flatMap:
@@ -213,7 +214,12 @@ final class ChatApi(
       list.foreach: r =>
         Bus.publishDyn(OnReinstate(r.chat, r.user), BusChan.global.chan)
 
-    private[ChatApi] def makeLine(chatId: ChatId, userId: UserId, t1: String): Fu[Option[UserLine]] =
+    private[ChatApi] def makeLine(
+        chatId: ChatId,
+        userId: UserId,
+        t1: String,
+        displayName: Option[UserName] = None
+    ): Fu[Option[UserLine]] =
       Speaker
         .get(userId)
         .zip(chatTimeout.isActive(chatId, userId))
@@ -224,7 +230,7 @@ final class ChatApi(
                 if user.isBot then !lila.common.String.hasLinks(t2)
                 else flood.allowMessage(userId.into(FloodSource), t2)
               allow.option:
-                UserLine(user.username, t2, troll = user.isTroll, deleted = false)
+                UserLine(displayName | user.username, t2, troll = user.isTroll, deleted = false)
             }
           case _ => none
 

@@ -54,8 +54,9 @@ final class Study(
               yield res
             case Some(clean) =>
               limit.enumeration.search(rateLimited):
-                env
-                  .studySearch(clean.take(100), order | StudyOrder.relevant, page)
+                // chessmen M-291: no search service on Play; names in MongoDB instead
+                (if chessmenOn then env.study.pager.chessmenSearch(clean.take(100), order | StudyOrder.hot, page)
+                 else env.studySearch(clean.take(100), order | StudyOrder.relevant, page))
                   .flatMap: pag =>
                     negotiate(
                       Ok.page(views.study.list.search(pag, order | StudyOrder.relevant, text)),
@@ -89,6 +90,11 @@ final class Study(
     byOwner(username, Orders.default, page)
 
   def byOwner(username: UserStr, order: StudyOrder, page: Int) = Open:
+    // chessmen M-291: no "studies of this person" on Play (it would name a member by number), only your own
+    if chessmenOn && !ctx.me.exists(_.is(username.id)) then Redirect(routes.Study.allDefault())
+    else byOwnerFound(username, order, page)
+
+  private def byOwnerFound(username: UserStr, order: StudyOrder, page: Int)(using Context) =
     Found(meOrFetch(username)): owner =>
       for
         pag <- env.study.pager.byOwner(owner, order, page)
@@ -111,6 +117,16 @@ final class Study(
   )
 
   def mineLikes = MyStudyPager(env.study.pager.mineLikes, views.study.list.mineLikes)
+
+  /* chessmen M-291: the studies of my coach and of the coaches I assist, as the chess.men site answers now */
+  def fromCoach(order: StudyOrder, page: Int) = Auth { ctx ?=> me ?=>
+    for
+      access <- lila.core.chessmenStudy.of(me.userId.value)
+      owners = access.coachNumbers.map(UserId(_))
+      pager <- env.study.pager.fromCoach(owners, order, page)
+      res <- Ok.page(views.study.list.fromCoach(pager, order))
+    yield res
+  }
 
   def listFormat = Open(env.study.formatStore.toggle)
 
@@ -173,8 +189,9 @@ final class Study(
               val human = ctx.req.client.isHuman
               for
                 (sc, data) <- getJsonData(oldSc, withChapters = true)
-                chat <- human.so(chatOf(sc.study))
-                chatJson = chat.map(views.study.chatJson(sc.study, _))
+                chat <- human.so(chessmenChatOf(sc.study))
+                writeable <- chessmenCanChat(sc.study)
+                chatJson = chat.map(views.study.chatJson(sc.study, _, writeable))
                 sVersion <- human.so(env.study.version(sc.study.id))
                 streamers <- human.so(streamerCache.get(sc.study.id))
                 streamersFrag = views.streamer.bits.contextual(streamers)
@@ -189,10 +206,11 @@ final class Study(
                 oldSc,
                 withChapters = getBool("chapters") || ctx.req.client.isLichobile
               )
-              chatOpt <- ctx.req.client.isXhr.not.so(chatOf(sc.study))
+              chatOpt <- ctx.req.client.isXhr.not.so(chessmenChatOf(sc.study))
               sVersion <- ctx.req.client.isMobile.option(env.study.version(sc.study.id)).sequence
+              writeable <- chessmenCanChat(sc.study)
               jsChat = chatOpt.map: c =>
-                env.chat.json.mobile(c, writeable = ctx.userId.so(sc.study.canChat))
+                env.chat.json.mobile(c, writeable = writeable.getOrElse(ctx.userId.so(sc.study.canChat)))
             yield Ok:
               Json.obj(
                 "study" -> data.study.add("chat" -> jsChat).add("socketVersion" -> sVersion),
@@ -293,6 +311,20 @@ final class Study(
       CanView(sc.study):
         if getBool("divisionOnly") then JsonOk(env.study.serverEvalMerger.divisionOf(sc.chapter))
         else Ok(env.study.jsonView.chapterConfig(sc.chapter))
+
+  /* chessmen M-291: on Play a study shows a chat only when it is a coach's study (and the reader may read it, which
+   * CanView checked already); public studies and everyone else's studies have none, and one setting turns all off */
+  private def chessmenOn = lila.core.chessmenStudy.enabled
+
+  private def chessmenChatOf(study: lila.study.Study)(using ctx: Context) =
+    if !chessmenOn then chatOf(study)
+    else if !lila.core.chessmenStudy.chat then fuccess(none)
+    else lila.study.ChessmenStudyRules.isCoachStudy(study).flatMap(_.so(chatOf(study)))
+
+  // Some(writeable) when the chessmen rules decide it
+  private def chessmenCanChat(study: lila.study.Study)(using ctx: Context): Fu[Option[Boolean]] =
+    if !chessmenOn then fuccess(none)
+    else ctx.userId.fold(fuccess(false))(lila.study.ChessmenStudyRules.canChat(study, _)).dmap(_.some)
 
   private[controllers] def chatOf(study: lila.study.Study)(using ctx: Context) = {
     ctx.kid.no && ctx.noBot // no public chats for kids and bots
@@ -640,13 +672,29 @@ final class Study(
     def withUserSelection =
       if userSelection.forall(Settings.UserSelection.allows(_, study, authorizedMe)) then f
       else forbidden
-    authorizedMe match
-      // chessmen: while Study is hidden, only private studies (coaching lessons, members only) can be opened
-      case _ if !study.isPrivate && lila.web.Chessmen.isHidden("study") => forbidden
-      case _ if !study.isPrivate => withUserSelection
-      case None => unauthorized
-      case Some(me) if study.members.contains(me.value) => withUserSelection
-      case _ => forbidden
+    if chessmenOn then
+      // chessmen M-291: Study on Play: public (made by an admin), owner and members, admins, the owner's students
+      // and assistant coaches (asked from the chess.men site; no answer = no access)
+      val reader = authorizedMe.map(_.userId)
+      lila.study.ChessmenStudyRules
+        .canRead(study, reader)
+        .flatMap:
+          case true =>
+            reader
+              .so: u =>
+                lila.study.ChessmenStudyRules
+                  .readsAsStudent(study, u)
+                  .flatMap(_.so(env.study.chessmenSocketGrant.give(study.id, u)))
+              .flatMap(_ => withUserSelection)
+          case false => if reader.isEmpty then unauthorized else forbidden
+    else
+      authorizedMe match
+        // chessmen: while Study is hidden, only private studies (coaching lessons, members only) can be opened
+        case _ if !study.isPrivate && lila.web.Chessmen.isHidden("study") => forbidden
+        case _ if !study.isPrivate => withUserSelection
+        case None => unauthorized
+        case Some(me) if study.members.contains(me.value) => withUserSelection
+        case _ => forbidden
 
   def CanView(study: StudyModel, userSelection: Option[Settings.UserSelection] = none)(
       f: => Fu[Result]

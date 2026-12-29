@@ -62,6 +62,8 @@ final class Env(
   private val userTopicRepo = StudyUserTopicRepo(studyDb(CollName("study_user_topic")))
   // chessmen: display names in coaching studies (docs/COACHING_DESIGN.md §4.4)
   val chessmenNames = ChessmenStudyNames(studyDb(CollName("chessmen_study_name")))
+  // chessmen M-291: short socket grants for a coach's students (lila-ws reads them)
+  val chessmenSocketGrant = ChessmenStudySocketGrant(studyDb(CollName("chessmen_study_grant")))
 
   lazy val jsonView = wire[JsonView]
 

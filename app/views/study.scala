@@ -10,13 +10,16 @@ lazy val bits = lila.study.ui.StudyBits(helpers)
 lazy val ui = lila.study.ui.StudyUi(helpers)(analyseEndpoints)
 lazy val list = lila.study.ui.StudyListUi(helpers, bits)
 
-def chatJson(s: lila.study.Study, c: lila.chat.UserChat.Mine)(using ctx: Context) =
+// chessmen M-291: `writeable` decided by the chessmen rules when given
+def chatJson(s: lila.study.Study, c: lila.chat.UserChat.Mine, writeable: Option[Boolean] = None)(using
+    ctx: Context
+) =
   views.chat.json(
     c.chat,
     c.lines,
     name = trans.site.chatRoom.txt(),
     timeout = c.timeout,
-    writeable = ctx.userId.exists(s.canChat),
+    writeable = writeable.getOrElse(ctx.userId.exists(s.canChat)),
     public = true,
     resource = lila.core.chat.PublicSource.Study(s.id),
     localMod = ctx.userId.exists(s.canContribute)

@@ -129,6 +129,13 @@ object Chessmen:
     config.getOptional[Seq[String]]("chessmen.hidden").foreach: names =>
       hidden = names.toSet
       hiddenPrefixes = prefixesOf(hidden)
+    // M-291: feature flag for Study on Play (lila's own Study, with the chess.men access rules); off by default,
+    // so production keeps Study hidden until Chacha's go. chessmen.study.chat: one switch for all study chat.
+    if config.getOptional[Boolean]("chessmen.study.enabled").getOrElse(false) then
+      hidden = hidden - "study"
+      hiddenPrefixes = prefixesOf(hidden)
+      lila.core.chessmenStudy.setEnabled(true)
+    lila.core.chessmenStudy.setChat(config.getOptional[Boolean]("chessmen.study.chat").getOrElse(true))
     // anonymous playground (lila.core.chessmen): players never see each other's identity
     lila.core.chessmen.setAnonymous(config.getOptional[Boolean]("chessmen.anonymous").getOrElse(true))
     lila.core.chessmen.setText(ChessmenText.get)

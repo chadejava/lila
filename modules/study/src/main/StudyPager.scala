@@ -102,6 +102,24 @@ final class StudyPager(
       page
     )
 
+  /* chessmen M-291: search without the search service: study names, among what the reader may open (public
+   * studies and their own). The coach's studies are found on "From my coach". */
+  def chessmenSearch(text: String, order: StudyOrder, page: Int)(using Option[Me], StudyFormat) =
+    paginator(
+      bdoc("name" -> bdoc("$regex" -> java.util.regex.Pattern.quote(text), "$options" -> "i")) ++
+        accessSelect(trash = true),
+      order,
+      page
+    )
+
+  /* chessmen M-291: the studies of these owners (my coach, the coaches I assist), as the chess.men site answered */
+  def fromCoach(owners: Set[UserId], order: StudyOrder, page: Int)(using me: Me)(using StudyFormat) =
+    paginator(
+      bdoc("ownerId".$in(owners)) ++ bdoc("ownerId".neq(me.userId)),
+      order,
+      page
+    )
+
   def mineLikes(order: StudyOrder, page: Int)(using me: Me)(using StudyFormat) =
     paginator(
       selectLiker(me) ++ accessSelect(unlisted = true, trash = true) ++ bdoc("ownerId".neq(me.userId)),

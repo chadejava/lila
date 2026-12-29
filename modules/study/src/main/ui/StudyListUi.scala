@@ -81,6 +81,20 @@ final class StudyListUi(helpers: Helpers, bits: StudyBits):
       topics = topics.some
     )
 
+  // chessmen M-291
+  def fromCoach(
+      pag: Paginator[WithChaptersAndLiked],
+      order: StudyOrder
+  )(using ctx: Context) =
+    page(
+      title = lila.core.chessmen.text(ctx.lang.language, "study.fromCoach"),
+      active = StudyGroup.fromCoach,
+      order = order,
+      pag = pag,
+      searchFilter = "",
+      url = o => Call("GET", s"/study/coach/${o.key}")
+    )
+
   def minePublic(
       pag: Paginator[WithChaptersAndLiked],
       order: StudyOrder
@@ -230,11 +244,16 @@ final class StudyListUi(helpers: Helpers, bits: StudyBits):
         val group = StudyGroup.topic(topic.some)
         a(activeCls(group), href := routes.Study.byTopic(topic.value, newOrder(group)))(topic.value)
       ,
-      a(activeCls(StudyGroup.staffPicks), href := routes.Study.staffPicks)("Staff picks"),
-      a(
-        dataIcon := Icon.InfoCircle,
-        href := "/@/lichess/blog/study-chess-the-lichess-way/V0KrLSkA"
-      )(trs.whatAreStudies())
+      // chessmen M-291: no staff picks and no link to the Lichess blog on Play
+      lila.core.chessmenStudy.enabled.not.option(
+        frag(
+          a(activeCls(StudyGroup.staffPicks), href := routes.Study.staffPicks)("Staff picks"),
+          a(
+            dataIcon := Icon.InfoCircle,
+            href := "/@/lichess/blog/study-chess-the-lichess-way/V0KrLSkA"
+          )(trs.whatAreStudies())
+        )
+      )
     )
 
   def searchForm(placeholder: String, value: String, order: StudyOrder) =

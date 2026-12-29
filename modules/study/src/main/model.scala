@@ -25,10 +25,13 @@ case class AddNode(
 
 enum StudyGroup:
   case all, mine, mineMember, minePublic, minePrivate, mineLikes, byOwner, staffPicks, search
+  case fromCoach // chessmen M-291: the studies of my coach (and of the coaches I assist)
   case topic(name: Option[StudyTopic])
   def isTopic: Boolean = this match
     case StudyGroup.topic(_) => true
     case _ => false
   def isPersonal: Boolean = this match
-    case StudyGroup.mine | StudyGroup.mineMember | StudyGroup.minePublic | StudyGroup.minePrivate => true
+    case StudyGroup.mine | StudyGroup.mineMember | StudyGroup.minePublic | StudyGroup.minePrivate |
+        StudyGroup.fromCoach =>
+      true
     case _ => false
