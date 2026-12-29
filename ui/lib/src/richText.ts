@@ -60,6 +60,7 @@ export const userLinkReplace = (_: string, prefix: string, user: string): string
 export const expandMentions = (html: string): string => html.replace(userPattern, userLinkReplace);
 
 export function enrichText(text: string, allowNewlines = true): string {
+  text = text.replace(/\[%cm_[^\]]*\]/g, '').trim(); // chessmen M-291: our [%cm_...] lesson commands are not shown as text
   let html = autolink(escapeHtml(text), toLink);
   if (allowNewlines) html = html.replace(newLineRegex, '<br>');
   return html;

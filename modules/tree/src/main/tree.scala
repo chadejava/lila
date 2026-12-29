@@ -434,7 +434,8 @@ object Node:
     private val clockRegex = """(?s)\[%clk[\s\r\n]++([\d:,\.]++)\]""".r.unanchored
     private val emtRegex = """(?s)\[\%emt[\s\r\n]++([\d:,\.]++)\]""".r.unanchored
     private val tcecClockRegex = """(?s)tl=([\d:\.]++)""".r.unanchored
-    private val metaReg = """\[%[^\]]++\]""".r
+    // chessmen M-291: keep our own [%cm_...] commands (video, exercise, play it out), remove the other ones
+    private val metaReg = """\[%(?!cm_)[^\]]++\]""".r
 
     enum Author:
       case User(id: UserId, titleName: String)

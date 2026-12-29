@@ -72,7 +72,8 @@ final private class ChapterMaker(
       order = order,
       ownerId = userId,
       practice = data.isPractice,
-      gamebook = data.isGamebook,
+      // chessmen M-291: an exported interactive lesson comes back interactive
+      gamebook = data.isGamebook || parsed.tags("ChapterMode").contains("gamebook"),
       conceal = data.isConceal.option(parsed.root.ply)
     )
 
