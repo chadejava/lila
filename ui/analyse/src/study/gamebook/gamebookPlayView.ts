@@ -3,6 +3,7 @@ import { licon } from 'lib/licon';
 import { richHTML } from 'lib/richText';
 import { type VNode, bind, dataIcon, hl, requiresI18n, onInsert, icon } from 'lib/view';
 
+import { playOutView } from '../chessmenStudy'; // chessmen M-294
 import GamebookPlayCtrl, { type State } from './gamebookPlayCtrl';
 
 export function render(ctrl: GamebookPlayCtrl): VNode {
@@ -74,6 +75,7 @@ function renderFeedback(ctrl: GamebookPlayCtrl, state: State) {
 function renderEnd(ctrl: GamebookPlayCtrl) {
   const study = ctrl.root.study!;
   return hl('div.feedback.end', [
+    playOutView(ctrl.root), // chessmen M-294: after the lesson
     study.nextChapter() &&
       hl(
         'button.next.text',

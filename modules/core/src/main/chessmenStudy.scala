@@ -39,5 +39,8 @@ object chessmenStudy:
   def setChat(value: Boolean): Unit = chatOn = value
   def chat: Boolean = chatOn
 
+  // M-294: the chess.men site (lila.web.Chessmen.load), for the "Play it out" link of a chapter; None = no link
+  @volatile var siteUrl: Option[String] = None
+
   // the author of every public study
   val publicAuthor = "chess\u00b7men" // M-293: the name on screen has a middle dot

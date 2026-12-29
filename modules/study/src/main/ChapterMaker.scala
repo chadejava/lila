@@ -73,7 +73,9 @@ final private class ChapterMaker(
       ownerId = userId,
       practice = data.isPractice,
       // chessmen M-291: an exported interactive lesson comes back interactive
-      gamebook = data.isGamebook || chessmenGamebookTag.findFirstIn(pgn.value).isDefined,
+      gamebook = data.isGamebook || chessmenGamebookTag.findFirstIn(pgn.value).isDefined ||
+        // chessmen M-294: an exercise from the start ([%cm_exercise] before the first move) is an interactive lesson
+        parsed.root.comments.value.exists(_.text.value.contains("[%cm_exercise")),
       conceal = data.isConceal.option(parsed.root.ply)
     )
 

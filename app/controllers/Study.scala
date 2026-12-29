@@ -214,7 +214,10 @@ final class Study(
                 env.chat.json.mobile(c, writeable = writeable.getOrElse(ctx.userId.so(sc.study.canChat)))
             yield Ok:
               Json.obj(
-                "study" -> data.study.add("chat" -> jsChat).add("socketVersion" -> sVersion),
+                "study" -> data.study
+                  .add("chat" -> jsChat)
+                  .add("socketVersion" -> sVersion)
+                  .add("cmSite" -> lila.core.chessmenStudy.siteUrl.filter(_ => lila.core.chessmenStudy.enabled)), // chessmen M-294
                 "analysis" -> data.analysis
               )
           )

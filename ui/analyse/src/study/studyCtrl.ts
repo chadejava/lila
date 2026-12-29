@@ -845,6 +845,12 @@ export default class StudyCtrl {
       const who = d.w;
       this.setMemberActive(who);
       if (this.wrongChapter(d)) return;
+      // chessmen M-294: on chess.men the live message names the author only (no account id). A known comment keeps
+      // its author; a new one from this browser is ours, so the comment form still finds "my" comment.
+      const known = this.ctrl.tree.nodeAtPath(position.path)?.comments?.find(c => c.id === d.c.id);
+      if (known) d.c.by = known.by;
+      else if (who?.s === site.sri && this.ctrl.opts.userId && typeof d.c.by === 'string')
+        d.c.by = { id: this.ctrl.opts.userId, name: d.c.by };
       this.ctrl.tree.setCommentAt(d.c, position.path);
       this.redraw();
     },

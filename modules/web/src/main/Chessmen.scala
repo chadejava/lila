@@ -241,6 +241,7 @@ object Chessmen:
       .getOptional[String]("chessmen.site-url")
       .fold(default)(u => Some(u.trim.stripSuffix("/")))
       .filter(_.startsWith("https://"))
+    lila.core.chessmenStudy.siteUrl = site // chessmen M-294
 
   /* Server-side computer opponent ("Play against the computer"). Needs fishnet (Stockfish);
    * until it runs, the home page shows the feature as under development.

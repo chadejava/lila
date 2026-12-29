@@ -1,0 +1,69 @@
+// chessmen M-294: the chapter's video, "Play it out" and the lesson tools (ui/analyse/src/study/chessmenStudy.ts)
+.cm-study-video {
+  margin: 1em 0;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  max-width: 720px;
+  iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 4px;
+  }
+}
+
+.cm-study-playout {
+  margin: 1em 0;
+  padding: 0.8em 1em;
+  border: $border;
+  border-radius: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em 1.2em;
+  p {
+    margin: 0;
+    flex: 1 1 14em;
+  }
+}
+
+.cm-study-tools {
+  margin: 1em 0;
+  border: $border;
+  border-radius: 4px;
+  summary {
+    cursor: pointer;
+    padding: 0.6em 1em;
+    font-weight: bold;
+  }
+  &__box {
+    padding: 0.6em 1em 1em;
+    border-top: $border;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+    small {
+      color: $c-font-dim;
+    }
+  }
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em 1em;
+    > .cm-study-tools__field {
+      flex: 1 1 8em;
+    }
+  }
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2em;
+  }
+  &__error {
+    margin: 0;
+    color: $c-bad;
+    &:empty {
+      display: none;
+    }
+  }
+}

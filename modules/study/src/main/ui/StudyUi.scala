@@ -41,7 +41,9 @@ final class StudyUi(helpers: Helpers)(endpoints: AnalyseEndpoints):
           Json.obj(
             "study" -> data.study
               .add("admin", Granter.opt(_.StudyAdmin))
-              .add("showRatings", ctx.pref.showRatings),
+              .add("showRatings", ctx.pref.showRatings)
+              // chessmen M-294: the chess.men site, for "Play it out" ([%cm_play] in a chapter)
+              .add("cmSite", lila.core.chessmenStudy.siteUrl.filter(_ => lila.core.chessmenStudy.enabled)),
             "data" -> data.analysis,
             "tagTypes" -> lila.study.StudyPgnTags.typesToString,
             "userId" -> ctx.userId,

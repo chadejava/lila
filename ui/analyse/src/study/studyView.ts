@@ -20,6 +20,7 @@ import type AnalyseCtrl from '../ctrl';
 import type * as studyDeps from '../study/studyDeps';
 import { render as trainingView } from '../view/roundTraining';
 import * as commentForm from './commentForm';
+import { playOutView, toolsView, videoView } from './chessmenStudy'; // chessmen M-294
 import { view as descView } from './description';
 import { playButtons as gbPlayButtons, overrideButton as gbOverrideButton } from './gamebook/gamebookButtons';
 import type { Tab, ToolTab } from './interfaces';
@@ -148,7 +149,7 @@ export function underboard(ctrl: AnalyseCtrl): LooseVNodes {
   const study = ctrl.study!;
   const toolTab = study.vm.toolTab();
   if (study.gamebookPlay)
-    return [gbPlayButtons(ctrl), descView(study, true), descView(study, false), metadata(study)];
+    return [gbPlayButtons(ctrl), videoView(ctrl), descView(study, true), descView(study, false), metadata(study)];
   let panel;
   switch (toolTab) {
     case 'tags':
@@ -182,7 +183,17 @@ export function underboard(ctrl: AnalyseCtrl): LooseVNodes {
       panel = multiBoardView(study.multiBoard, study);
       break;
   }
-  return [notifView(study.notif), descView(study, true), descView(study, false), buttons(ctrl), panel];
+  // chessmen M-294: the chapter's video, Play it out and the lesson tools
+  return [
+    notifView(study.notif),
+    videoView(ctrl),
+    descView(study, true),
+    descView(study, false),
+    buttons(ctrl),
+    panel,
+    playOutView(ctrl),
+    toolsView(ctrl),
+  ];
 }
 
 export const resultTag = (s: string) => (s === '1' ? 'good' : s === '0' ? 'bad' : 'status');
