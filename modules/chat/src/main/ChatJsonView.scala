@@ -73,7 +73,7 @@ object ChatJsonView:
     val u = users.getOrElse(l.userId, LightUser.fallback(l.username))
     Json
       .obj(
-        "u" -> u.name,
+        "u" -> Line.chessmenShown(l.username.value).getOrElse(u.name), // chessmen M-294: a display name
         "t" -> l.text
       )
       .add("r" -> l.troll)

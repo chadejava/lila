@@ -36,7 +36,9 @@ final class ChatApi(
     userChat.findOption(chatId).flatMap:
       case Some(chat) =>
         val at = chat.lines.zipWithIndex
-          .collect { case (l, i) if l.username.value == author && l.text == text => i }
+          .collect {
+            case (l, i) if Line.chessmenShown(l.username.value).getOrElse(l.username.value) == author && l.text == text => i
+          }
           .lift(nth)
         at.fold(fuccess(none[JsArray])): i =>
           val left = chat.copy(lines = chat.lines.patch(i, Nil, 1))
@@ -247,7 +249,8 @@ final class ChatApi(
                 if user.isBot then !lila.common.String.hasLinks(t2)
                 else flood.allowMessage(userId.into(FloodSource), t2)
               allow.option:
-                UserLine(displayName | user.username, t2, troll = user.isTroll, deleted = false)
+                // chessmen M-294: a display name is stored in its own form (Line.chessmenName)
+                UserLine(displayName.fold(user.username)(n => Line.chessmenName(n.value)), t2, troll = user.isTroll, deleted = false)
             }
           case _ => none
 

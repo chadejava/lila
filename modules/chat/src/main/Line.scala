@@ -70,6 +70,26 @@ object Line:
       else " "
     s"${x.username}$sep${x.text}"
 
+  /* chessmen M-294: a display name in a chat (Study on Play) is stored as "_" + the name with spaces as "_" and any
+   * other character but a-z, A-Z, 0-9 as "-" and 4 hex digits. A stored line is "username text" with a username of
+   * [\w-~] only, so a name with a space or an accent would break; and a name starting with "_" is never an account
+   * (lila usernames start with a letter or digit), so it never shows another account's name, flair or title. */
+  def chessmenName(name: String): UserName =
+    UserName("_" + name.trim.take(40).flatMap: c =>
+      if c == ' ' then "_"
+      else if c < 128 && c.isLetterOrDigit then c.toString
+      else f"-${c.toInt}%04x")
+  private val chessmenNameCode = """-([0-9a-f]{4})|_""".r
+  def chessmenShown(username: String): Option[String] =
+    Option.when(username.length > 1 && username.startsWith("_")):
+      chessmenNameCode.replaceAllIn(
+        username.drop(1),
+        m =>
+          scala.util.matching.Regex.quoteReplacement(
+            Option(m.group(1)).fold(" ")(h => Integer.parseInt(h, 16).toChar.toString)
+          )
+      )
+
   def strToLine(str: String): Option[Line] =
     strToUserLine(str).orElse:
       str.headOption.flatMap(Color.apply).map {
