@@ -53,9 +53,10 @@ export default class GamebookPlayCtrl {
     if (
       (this.root.onMainline && !node.children[0]) ||
       (!this.root.onMainline && !this.root.tree.pathIsMainline(parPath))
-    )
+    ) {
       state.feedback = 'end';
-    else if (this.isMyMove()) {
+      if (this.root.onMainline && parEx?.x) state.comment = cmJoin(parEx.x, state.comment);
+    } else if (this.isMyMove()) {
       state.feedback = 'play';
       state.hint = node.gamebook?.hint ?? ex?.h;
       if (ex?.q) state.comment = cmJoin(state.comment, ex.q);
