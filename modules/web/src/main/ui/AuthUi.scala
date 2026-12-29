@@ -25,7 +25,7 @@ final class AuthUi(helpers: Helpers):
       // chessmen: CM-P050, texts of these pages from conf/chessmen-text
       frag(
         customLogo(c),
-        h2(cls := "oauth__connection__to-lichess")(ChessmenText("auth.connectTo", siteName))
+        h2(cls := "oauth__connection__to-lichess")(ChessmenText("auth.connectTo", lila.core.chessmen.nameInText(siteName)))
       )
 
   def customLogo(c: AuthCustomUi) =
@@ -374,7 +374,7 @@ final class AuthUi(helpers: Helpers):
         postForm(action := addReferrer(routes.Auth.loginWithTokenPost(token).url))(
           form3.actions(
             a(href := routes.Lobby.home)(trans.site.cancel()),
-            submitButton(cls := "button")(ChessmenText("auth.tokenLogin.confirm", user.username, siteName))
+            submitButton(cls := "button")(ChessmenText("auth.tokenLogin.confirm", user.username, lila.core.chessmen.nameInText(siteName)))
           )
         )
       )
@@ -389,8 +389,8 @@ final class AuthUi(helpers: Helpers):
     Page("Public proxy"):
       main(cls := "page-small box box-pad")(
         boxTop(h1(cls := "text")("Ooops")),
-        p(ChessmenText("auth.proxy.noSignup", siteName)),
-        p(ChessmenText("auth.proxy.anonymous", siteName))
+        p(ChessmenText("auth.proxy.noSignup", lila.core.chessmen.nameInText(siteName))), // chessmen M-293
+        p(ChessmenText("auth.proxy.anonymous", lila.core.chessmen.nameInText(siteName)))
       )
 
   def logout(using Context) =
@@ -416,7 +416,7 @@ final class AuthUi(helpers: Helpers):
     div(cls := "form-group agreement")(
       error.option(p:
         strong(cls := "error"):
-          s"You must agree to the $siteName policies listed below:"),
+          s"You must agree to the ${lila.core.chessmen.nameInText(siteName)} policies listed below:"),
       agreements.map: (field, text) =>
         form3.checkboxGroup(form(field), text)
     )

@@ -13,7 +13,7 @@ final class CmsUi(helpers: Helpers)(menu: Context ?=> Frag):
   import helpers.{ *, given }
 
   def pageContent(p: CmsPage.Render)(using Context) = frag(
-    h1(cls := "box__top")(p.title),
+    h1(cls := "box__top")(lila.core.chessmen.nameInText(p.title)), // chessmen M-293: the tab title keeps the period
     div(cls := "body expand-text")(render(p))
   )
 

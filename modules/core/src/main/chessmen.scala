@@ -34,6 +34,11 @@ object chessmen:
   /* M-139: the language chosen on the chess.men site, a cookie on .chess.men ("en" or "id"): cm_lang in
    * production, cm_lang_dev elsewhere (set by lila.web.Chessmen from chessmen.env). LangPicker puts it first. */
   @volatile private var langCookieName = "cm_lang"
+  /* M-293: in a text people read the name is chess\u00b7men (middle dot); addresses keep the period */
+  private val nameWithPeriod = """(?<![\w@./:-])([Cc])hess\.men(?![\w/-]|\.\w)""".r
+  def nameInText(s: String): String =
+    if on then nameWithPeriod.replaceAllIn(s, m => s"${m.group(1)}hess\u00b7men") else s
+
   def langCookie: String = langCookieName
   def setLangCookie(name: String): Unit = langCookieName = name
 

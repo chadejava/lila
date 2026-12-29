@@ -25,7 +25,7 @@ final class SitePages(helpers: Helpers):
       Option.when(shown(path))(a(activeCls(key), href := path)(text))
     val lichess = lila.web.Chessmen.shown("lichess")
     lila.ui.bits.pageMenuSubnav(
-      a(activeCls("about"), href := "/about")(trans.site.aboutX(siteName)),
+      a(activeCls("about"), href := "/about")(trans.site.aboutX(lila.core.chessmen.nameInText(siteName))), // chessmen M-293
       link("news", routes.Feed.index(1).url)(trans.site.lichessUpdates()),
       link("faq", routes.Main.faq.url)(trans.faq.faqAbbreviation()),
       link("contact", routes.Main.contact.url)(trans.contact.contact()),

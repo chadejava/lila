@@ -20,17 +20,17 @@ object lobby:
     div(cls := "about-side")(
       ctx.blind.option(h2(trans.site.about())),
       trans.site.xIsAFreeYLibreOpenSourceChessServer(
-        siteName,
+        lila.core.chessmen.nameInText(siteName), // chessmen M-293
         a(cls := "blue", href := routes.Plan.features)(trans.site.really.txt())
       ),
       " ",
-      a(href := "/about")(trans.site.aboutX(siteName), "...")
+      a(href := "/about")(trans.site.aboutX(lila.core.chessmen.nameInText(siteName)), "...") // chessmen M-293
     )
 
   def aboutLinks(siteName: String)(using ctx: Context)(using Translate) =
     div(cls := "lobby__about")(
       ctx.blind.option(h2(trans.site.about())),
-      a(href := "/about")(trans.site.aboutX(siteName)),
+      a(href := "/about")(trans.site.aboutX(lila.core.chessmen.nameInText(siteName))), // chessmen M-293
       // chessmen: Lichess FAQ, contact, app, ads and social links only when "lichess" is not hidden
       lila.web.Chessmen.shown("lichess").option(
         frag(
