@@ -58,7 +58,11 @@ final class StudyUi(helpers: Helpers)(endpoints: AnalyseEndpoints):
         OpenGraph(
           title = s.name.value,
           url = routeUrl(routes.Study.show(s.id)),
-          description = s"A chess study by ${titleNameOrId(s.ownerId)}",
+          // chessmen M-291: never the owner's member number
+          description =
+            if !lila.core.chessmenStudy.enabled then s"A chess study by ${titleNameOrId(s.ownerId)}"
+            else if s.isPublic then s"A chess study by ${lila.core.chessmenStudy.publicAuthor}"
+            else "A chess study",
           image = fenThumbnailUrl(
             chapter.root.fen.opening,
             chapter.setup.orientation.some,

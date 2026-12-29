@@ -115,7 +115,7 @@ final class StudyPager(
   /* chessmen M-291: the studies of these owners (my coach, the coaches I assist), as the chess.men site answered */
   def fromCoach(owners: Set[UserId], order: StudyOrder, page: Int)(using me: Me)(using StudyFormat) =
     paginator(
-      bdoc("ownerId" -> bdoc("$in" -> owners.toList.map(_.value))) ++ bdoc("ownerId".neq(me.userId)),
+      bdoc("ownerId" -> bdoc("$in" -> owners.toList.map(_.value), "$ne" -> me.userId.value)),
       order,
       page
     )
