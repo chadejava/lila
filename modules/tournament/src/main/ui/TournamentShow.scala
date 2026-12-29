@@ -193,7 +193,7 @@ final class TournamentShow(helpers: Helpers, gathering: GatheringUi)(
     private def sideBotsWarning(tour: Tournament) =
       tour.conditions.allowsBots.option:
         div(cls := "tour__bots-warning")(
-          img(src := staticAssetPath("images/icons/bot.webp")),
+          img(src := staticAssetPath("images/chessmen/bot.svg")), // chessmen M-298
           div(
             h2("Bot tournament"),
             p(

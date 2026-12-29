@@ -269,7 +269,7 @@ $disclosure-btn-size: calc(15px + var(---button-size-pointer-adjust, 0px));
   align-self: center;
   width: $disclosure-btn-size;
   height: $disclosure-btn-size;
-  mask: url('/assets/images/buttons/plus-button-mask.webp') 0 0 / contain no-repeat;
+  mask: url('/assets/images/chessmen/disclosure-plus.svg') 0 0 / contain no-repeat; // chessmen M-298
 
   + san::before,
   + index::before {
@@ -279,7 +279,7 @@ $disclosure-btn-size: calc(15px + var(---button-size-pointer-adjust, 0px));
 }
 
 .tview2 .disclosure.expanded {
-  mask: url('/assets/images/buttons/minus-button-mask.webp') 0 0 / contain no-repeat;
+  mask: url('/assets/images/chessmen/disclosure-minus.svg') 0 0 / contain no-repeat; // chessmen M-298
 
   + san::before,
   + index::before {

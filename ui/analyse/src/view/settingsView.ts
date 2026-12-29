@@ -272,8 +272,9 @@ function videoHtml(path: string) {
     <br>`;
 }
 
-function imageHtml(path: string) {
-  return `<img src="${site.asset.url('images/help/' + path + '.webp')}" alt=""><br>`;
+// chessmen M-298: no Lichess screenshots in the help (not free artwork): the text stays
+function imageHtml(_path: string) {
+  return '';
 }
 
 async function preload(html: string): Promise<Node[]> {

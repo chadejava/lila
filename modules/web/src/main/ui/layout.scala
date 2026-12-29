@@ -108,7 +108,7 @@ final class layout(helpers: Helpers, assetHelper: lila.web.ui.AssetFullHelper)(
     )
 
   def botImage = img(
-    src := staticAssetPath("images/icons/bot.webp"),
+    src := staticAssetPath("images/chessmen/bot.svg"), // chessmen M-298
     title := "Robot chess",
     style := "display:inline;width:34px;height:34px;vertical-align:top;margin-right:5px;vertical-align:text-top"
   )

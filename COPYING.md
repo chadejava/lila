@@ -73,18 +73,20 @@ public/piece/Firi | [James Faure](https://github.com/jfaure/Firi-pieceset) | [CC
 public/piece/minimal-warmth | [blunder_reign](https://lichess.org/@/blunder_reign) | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 public/piece/chessboart | [Michał Fudalej / ChessboArt](https://chessboart.com) | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 public/images/board/svg/chessboart.svg | [Michał Fudalej / ChessboArt](https://chessboart.com) | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
-public/sounds/futuristic | [Enigmahack](https://github.com/Enigmahack) | AGPLv3+
-public/sounds/nes | [Enigmahack](https://github.com/Enigmahack) | AGPLv3+
-public/sounds/piano | [Enigmahack](https://github.com/Enigmahack) | AGPLv3+
-public/sounds/sfx | [Enigmahack](https://github.com/Enigmahack) | AGPLv3+
-public/sounds/lisp | [EdinburghCollective](http://lichess.org/@/EdinburghCollective) | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+public/sound/futuristic | [Enigmahack](https://github.com/Enigmahack) | AGPLv3+
+public/sound/nes | [Enigmahack](https://github.com/Enigmahack) | AGPLv3+
+public/sound/piano | [Enigmahack](https://github.com/Enigmahack) | AGPLv3+
+public/sound/sfx | [Enigmahack](https://github.com/Enigmahack) | AGPLv3+
+public/sound/lisp | [EdinburghCollective](http://lichess.org/@/EdinburghCollective) | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 SVG in ui/learn/src/apple.ts | [Sensa](https://www.svgrepo.com/svg/434273/star) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
 public/flair/img/symbols.neovim-mark.webp | Jason Long | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) (Modified by converting to webp and resizing)
 public/flair/img/symbols.helix-logo.webp | [jakenvac](https://github.com/jakenvac) | [MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/)
-
-public/images/practice/_ [game-icons.net](https://game-icons.net/about.html) [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/)
-public/images/puzzle-themes/_ [game-icons.net](https://game-icons.net/about.html) [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/)
+public/images/practice | [game-icons.net](https://game-icons.net/about.html) | [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/)
+public/images/puzzle-themes | [game-icons.net](https://game-icons.net/about.html) | [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/)
 translation/source/puzzleTheme.xml | the lila authors and contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+public/images/wbK.svg (half white, half black king) | [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) (the cburnett king) | [GPLv2+](https://www.gnu.org/licenses/gpl-2.0.txt)
+public/images/chessmen/{loader-light,loader-dark,disclosure-plus,disclosure-minus}.svg | chess.men (Chacha Nugroho) | AGPLv3+
+public/images/chessmen/{pause,pointer,trash,bot}.svg | [Lucide](https://lucide.dev) contributors | [ISC](https://lucide.dev/license)
 
 ## Exceptions (non-free)
 
@@ -105,6 +107,10 @@ public/piece/papercut | [Nikolay Anzarov](https://nikoichu.itch.io/) | [CC BY 4.
 
 - The other sounds in public/sound
 - The other artwork in public/images
+
+chess.men (M-298, 2026-12-29): the Lichess octopus mascot (public/images/mascot, icons/octopus.svg, the octopus flairs) was removed, and so were
+the non-free pictures that visitors could see (engine loader, engine bar, move-tree buttons, help screenshots, board editor icons, bot icon)
+and unused non-free pictures. They were replaced by the free files listed above.
 
 ## External services
 
