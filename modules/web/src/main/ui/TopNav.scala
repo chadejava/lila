@@ -24,6 +24,8 @@ final class TopNav(helpers: Helpers):
     val home = langHref("/")
     // chessmen: M-264, Know Your Board (a page of the chess.men site), last under Practice and under Play
     val board = Chessmen.siteUrl.map(u => a(href := s"${u.stripSuffix("/")}/board")(t("nav.board")))
+    // chessmen: M-279, Study (a page of the chess.men site: a student's lessons, free lessons), under Practice
+    val study = Chessmen.siteUrl.map(u => a(href := s"${u.stripSuffix("/")}/study")(t("nav.study")))
     st.nav(id := "topnav", cls := "hover", aria.label := t("nav.aria"))(
       st.section(
         linkTitle(s"$home#practice", frag(span(trans.site.practice()), chevron)),
@@ -35,7 +37,8 @@ final class TopNav(helpers: Helpers):
           (Chessmen.thematic && ctx.isAuth)
             .so(Chessmen.siteUrl)
             .map(u => a(href := s"${u.stripSuffix("/")}/openings")(t("nav.practice.opening"))),
-          board
+          board,
+          study
         )
       ),
       st.section(
