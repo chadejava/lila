@@ -18,6 +18,7 @@ export interface State {
 
 export default class GamebookPlayCtrl {
   state: State;
+  private cmCarry?: string; // chessmen M-305: the start text, shown again after the first move is played by itself
 
   constructor(
     readonly root: AnalyseCtrl,
@@ -44,6 +45,10 @@ export default class GamebookPlayCtrl {
     const cmJoin = (...t: (string | undefined)[]) =>
       t.map(s => s?.replace(/\[%cm_[^\]]*\]/g, '').trim()).filter(Boolean).join('\n\n') || undefined;
     state.comment = cmJoin(state.comment);
+    if (this.cmCarry !== undefined && this.root.path.length === 2 && this.root.onMainline) {
+      state.comment = cmJoin(this.cmCarry, state.comment);
+      this.cmCarry = undefined;
+    }
     const cmAccepted =
       !this.root.onMainline &&
       this.root.tree.pathIsMainline(parPath) &&
@@ -73,7 +78,11 @@ export default class GamebookPlayCtrl {
       if (!state.comment) state.comment = parNode.children[0].gamebook?.deviation;
     }
     this.state = state as State;
-    if (!state.comment) {
+    // chessmen M-305: an exercise that starts with the other side's move: play that move by itself
+    if (state.init && state.feedback === 'good' && exerciseOf(node.children[0])) {
+      this.cmCarry = state.comment;
+      setTimeout(() => this.root.path === '' && this.next(), 600);
+    } else if (!state.comment) {
       if (state.feedback === 'good') setTimeout(this.next, this.root.path ? 1000 : 300);
       else if (state.feedback === 'bad') setTimeout(this.retry, 800);
     }

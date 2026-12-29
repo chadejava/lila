@@ -59,25 +59,29 @@ final private class ChapterMaker(
 
   private def fromPgn(study: Study, pgn: PgnStr, data: Data, order: Int, userId: UserId): Fu[Chapter] =
     for parsed <- toStudyPgn(study, pgn, userId, strict = false)
-    yield Chapter.make(
-      studyId = study.id,
-      name = getChapterNameFromPgn(data, parsed),
-      setup = Chapter.Setup(
-        none,
-        parsed.variant,
-        resolveOrientation(data, parsed.root, userId, parsed.tags)
-      ),
-      root = parsed.root,
-      tags = parsed.tags,
-      order = order,
-      ownerId = userId,
-      practice = data.isPractice,
-      // chessmen M-291: an exported interactive lesson comes back interactive
-      gamebook = data.isGamebook || chessmenGamebookTag.findFirstIn(pgn.value).isDefined ||
-        // chessmen M-294: an exercise from the start ([%cm_exercise] before the first move) is an interactive lesson
-        parsed.root.comments.value.exists(_.text.value.contains("[%cm_exercise")),
-      conceal = data.isConceal.option(parsed.root.ply)
-    )
+    yield
+      // chessmen M-305: the first main line position with [%cm_exercise] (before the first move or after one):
+      // the chapter is an interactive lesson, and the student plays the side to move there
+      val cmExercise = parsed.root.mainlineNodeList.find(_.comments.value.exists(_.text.value.contains("[%cm_exercise")))
+      Chapter.make(
+        studyId = study.id,
+        name = getChapterNameFromPgn(data, parsed),
+        setup = Chapter.Setup(
+          none,
+          parsed.variant,
+          resolveOrientation(data, parsed.root, userId, parsed.tags, cmExercise.map(_.color))
+        ),
+        root = parsed.root,
+        tags = parsed.tags,
+        order = order,
+        ownerId = userId,
+        practice = data.isPractice,
+        // chessmen M-291: an exported interactive lesson comes back interactive
+        gamebook = data.isGamebook || chessmenGamebookTag.findFirstIn(pgn.value).isDefined ||
+          // chessmen M-294/M-305: a chapter with an exercise is an interactive lesson
+          cmExercise.isDefined,
+        conceal = data.isConceal.option(parsed.root.ply)
+      )
 
   // chessmen M-291
   private val chessmenGamebookTag = """(?m)^\[ChapterMode\s+"gamebook"\]""".r
@@ -97,13 +101,20 @@ final private class ChapterMaker(
           fromPgnTags.map(_.trim).filter(_.nonEmpty)
       .getOrElse(data.name)
 
-  private def resolveOrientation(data: Data, root: Root, userId: UserId, tags: Tags = Tags.empty): Color =
+  private def resolveOrientation(
+      data: Data,
+      root: Root,
+      userId: UserId,
+      tags: Tags = Tags.empty,
+      cmStudent: Option[Color] = None // chessmen M-305: the side that answers the exercise
+  ): Color =
     def isMe(name: Option[chess.PlayerName]) = name.flatMap(n => UserStr.read(n.value)).exists(_.is(userId))
     data.orientation match
       case Orientation.Fixed(color) => color
       case _ =>
         tags("Orientation").flatMap(Color.fromName) | {
-          if isMe(tags.names.white) then Color.white
+          if cmStudent.isDefined then cmStudent.get
+          else if isMe(tags.names.white) then Color.white
           else if isMe(tags.names.black) then Color.black
           // If it is a concealed chapter (puzzles from a coach/book/course), start from side which moves first
           else if data.isConceal then root.color

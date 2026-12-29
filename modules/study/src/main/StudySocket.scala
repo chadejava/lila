@@ -185,9 +185,10 @@ final private class StudySocket(
           do applyWho(api.chessmenDeleteChatLine(studyId, author, text, nth))
 
         case "editStudy" =>
-          (o \ "d")
-            .asOpt[StudyForm.FormData]
-            .foreach: data =>
+          (o \ "d").asOpt[StudyForm.FormData] match
+            case None => lila.log("chessmen").info(s"Study edit dropped: unreadable settings for $studyId") // M-305
+            case Some(data) =>
+              if who.isEmpty then lila.log("chessmen").info(s"Study edit dropped: no user on the socket for $studyId")
               applyWho(api.editStudy(studyId, data))
 
         case "setTag" =>

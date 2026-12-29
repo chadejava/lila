@@ -73,3 +73,22 @@
     }
   }
 }
+
+/* chessmen M-305: "Saved." / "Not saved" after changing the study settings */
+.cm-study-notice {
+  position: fixed;
+  z-index: $z-complete-113;
+  bottom: 1.5em;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.6em 1.2em;
+  border-radius: 6px;
+  background: $c-good;
+  color: $c-over;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  font-weight: bold;
+  &--bad {
+    background: $c-bad;
+    color: $c-over;
+  }
+}

@@ -107,3 +107,22 @@ $top-height: 3.2rem;
     width: 100%;
   }
 }
+
+// chessmen M-305: English / Bahasa Indonesia / All languages
+.cm-study-lang {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em 1.2em;
+  padding: 0 $box-padding 1em $box-padding;
+  font-size: 0.95em;
+
+  a {
+    color: $c-font-dim;
+
+    &.active {
+      color: $c-font;
+      font-weight: bold;
+      border-bottom: 2px solid $c-primary;
+    }
+  }
+}

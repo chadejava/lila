@@ -33,6 +33,18 @@ final class Study(
 
   private def pgnDump = env.study.pgnDump
 
+  /* chessmen M-305: the language choice of the lists All studies, Topics and Search (None when Study on Play is off) */
+  private def cmLangFilter(using ctx: Context): Option[String] =
+    chessmenOn.so(lila.study.ChessmenStudyLang.filter(lila.study.ChessmenStudyLang.choice(ctx.req, ctx.lang)))
+  private def cmLangKeep(res: Result)(using ctx: Context): Result =
+    lila.study.ChessmenStudyLang
+      .chosenNow(ctx.req)
+      .filter(_ => chessmenOn)
+      .fold(res): c =>
+        res.withCookies(
+          Cookie(lila.study.ChessmenStudyLang.cookieName, c, maxAge = Some(365 * 24 * 3600), httpOnly = false)
+        )
+
   def search(text: String, page: Int, order: Option[StudyOrder]) =
     OpenOrScopedBody(parse.anyContent)(_.Study.Read, _.Web.Mobile):
       Reasonable(page):
@@ -45,23 +57,24 @@ final class Study(
           text.trim.nonEmptyOption.filter(_.sizeIs > 2).filter(_.sizeIs < maxLen) match
             case None =>
               for
-                pag <- env.study.pager.all(Orders.default, page)
+                pag <- env.study.pager.all(Orders.default, page, cmLangFilter)
                 _ <- preloadMembers(pag)
                 res <- negotiate(
                   Ok.page(views.study.list.all(pag, Orders.default)),
                   apiStudies(pag)
                 )
-              yield res
+              yield cmLangKeep(res)
             case Some(clean) =>
               limit.enumeration.search(rateLimited):
                 // chessmen M-291: no search service on Play; names in MongoDB instead
-                (if chessmenOn then env.study.pager.chessmenSearch(clean.take(100), order | StudyOrder.hot, page)
+                (if chessmenOn then
+                   env.study.pager.chessmenSearch(clean.take(100), order | StudyOrder.hot, page, cmLangFilter)
                  else env.studySearch(clean.take(100), order | StudyOrder.relevant, page))
                   .flatMap: pag =>
                     negotiate(
                       Ok.page(views.study.list.search(pag, order | StudyOrder.relevant, text)),
                       apiStudies(pag)
-                    )
+                    ).map(cmLangKeep)
 
   def homeLang = LangPage(routes.Study.allDefault())(allResults(StudyOrder.hot, 1))
 
@@ -78,13 +91,13 @@ final class Study(
           Redirect(routes.Study.allDefault(page))
         case order =>
           for
-            pag <- env.study.pager.all(order, page)
+            pag <- env.study.pager.all(order, page, cmLangFilter)
             _ <- preloadMembers(pag)
             res <- negotiate(
               Ok.page(views.study.list.all(pag, order)),
               apiStudies(pag)
             )
-          yield res
+          yield cmLangKeep(res)
 
   def byOwnerDefault(username: UserStr, page: Int) =
     byOwner(username, Orders.default, page)
@@ -147,7 +160,7 @@ final class Study(
   def byTopic(name: String, order: StudyOrder, page: Int) = Open:
     Found(lila.study.StudyTopic.fromStr(name)): topic =>
       for
-        pag <- env.study.pager.byTopic(topic, order, page)
+        pag <- env.study.pager.byTopic(topic, order, page, cmLangFilter)
         _ <- preloadMembers(pag)
         res <- negotiate(
           Ok.async:
@@ -157,7 +170,7 @@ final class Study(
           ,
           apiStudies(pag)
         )
-      yield res
+      yield cmLangKeep(res)
 
   private def preloadMembers(pag: Paginator[StudyModel.WithChaptersAndLiked]) =
     env.user.lightUserApi.preloadMany(
@@ -378,7 +391,14 @@ final class Study(
   private def createStudy(data: StudyForm.importGame.Data)(using ctx: Context, me: Me) =
     val cost = if !data.isNewStudy then 0 else if coachOrTitled then 1 else 2
     limit.studyCreate(me.userId, rateLimited, cost):
-      Found(env.study.api.importGame(lila.study.StudyMaker.ImportGame(data), me, ctx.pref.showRatings)): sc =>
+      Found(
+        env.study.api.importGame(
+          lila.study.StudyMaker.ImportGame(data),
+          me,
+          ctx.pref.showRatings,
+          chessmenOn.option(lila.study.ChessmenStudyLang.ofLang(ctx.lang)) // chessmen M-305
+        )
+      ): sc =>
         Redirect(routes.Study.chapter(sc.study.id, sc.chapter.id))
 
   def apiCreate = ScopedBody(_.Study.Write, _.Web.Mobile) { _ ?=> me ?=>
@@ -423,6 +443,20 @@ final class Study(
       env.study.api
         .importPgns(id, chapterDatas, sticky = data.sticky, ctx.pref.showRatings)(Who(me, sri))
         .map(f.tupled)
+
+  // chessmen M-305: study settings over HTTP; the answer says what is stored now
+  def chessmenEdit(id: StudyId) = AuthBody { ctx ?=> me ?=>
+    bindForm(lila.study.StudyForm.form)(
+      _ => BadRequest(Json.obj("saved" -> false)),
+      data =>
+        env.study.api
+          .chessmenEditStudy(id, data)(lila.study.Who(me.userId, Sri(get("sri") | "http")))
+          .map:
+            case None => NotFound(Json.obj("saved" -> false))
+            case Some((s, saved, clamped)) =>
+              JsonOk(Json.obj("saved" -> saved, "visibility" -> s.visibility.key, "clamped" -> clamped))
+    )
+  }
 
   def importPgn(id: StudyId) = AuthBody { ctx ?=> me ?=>
     get("sri").so: sri =>

@@ -135,6 +135,7 @@ final class StudyRepo(private[study] val coll: AsyncColl)(using
             "settings" -> s.settings.some,
             "visibility" -> s.visibility.some,
             "description" -> s.description,
+            "lang" -> s.lang, // chessmen M-305
             "updatedAt" -> nowInstant.some
           )
         )

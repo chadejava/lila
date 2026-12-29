@@ -21,6 +21,7 @@ case class Study(
     description: Option[String] = None,
     topics: Option[StudyTopics] = None,
     flair: Option[Flair] = None,
+    lang: Option[String] = None, // chessmen M-305: "en", "id" (ChessmenStudyLang)
     createdAt: Instant,
     updatedAt: Instant
 ) extends hub.Study:

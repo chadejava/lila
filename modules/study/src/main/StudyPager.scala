@@ -1,5 +1,6 @@
 package lila.study
 
+import reactivemongo.api.bson.{ BSONNull, BSONString }
 import scalalib.paginator.Paginator
 
 import lila.core.i18n.I18nKey
@@ -51,11 +52,15 @@ final class StudyPager(
     selectTopic
   }
 
-  def all(order: StudyOrder, page: Int)(using Option[Me], StudyFormat) =
+  /* chessmen M-305: only studies in this language, or without a language (None = every language) */
+  private def langSelect(lang: Option[String]) =
+    lang.so(l => bdoc("lang" -> bdoc("$in" -> List(BSONString(l), BSONNull))))
+
+  def all(order: StudyOrder, page: Int, lang: Option[String] = None)(using Option[Me], StudyFormat) =
     val showFeatured = (order == StudyOrder.hot || order == StudyOrder.popular) && page == 1
     val featuredIds = showFeatured.so(featured.setting.get())
     paginator(
-      accessSelect() ++ featuredIds.nonEmptyOption.so(ids => bdoc("_id".nin(ids))),
+      accessSelect() ++ langSelect(lang) ++ featuredIds.nonEmptyOption.so(ids => bdoc("_id".nin(ids))),
       order,
       page,
       fuccess(9999).some
@@ -104,10 +109,13 @@ final class StudyPager(
 
   /* chessmen M-291: search without the search service: study names, among what the reader may open (public
    * studies and their own). The coach's studies are found on "From my coach". */
-  def chessmenSearch(text: String, order: StudyOrder, page: Int)(using Option[Me], StudyFormat) =
+  def chessmenSearch(text: String, order: StudyOrder, page: Int, lang: Option[String] = None)(using
+      Option[Me],
+      StudyFormat
+  ) =
     paginator(
       bdoc("name" -> bdoc("$regex" -> java.util.regex.Pattern.quote(text), "$options" -> "i")) ++
-        accessSelect(trash = true),
+        accessSelect(trash = true) ++ langSelect(lang),
       order,
       page
     )
@@ -128,10 +136,12 @@ final class StudyPager(
       page
     )
 
-  def byTopic(topic: StudyTopic, order: StudyOrder, page: Int)(using me: Option[Me])(using StudyFormat) =
+  def byTopic(topic: StudyTopic, order: StudyOrder, page: Int, lang: Option[String] = None)(using
+      me: Option[Me]
+  )(using StudyFormat) =
     val onlyMine = me.ifTrue(order == StudyOrder.mine && !lila.core.chessmenStudy.enabled) // chessmen M-295
     paginator(
-      selectTopic(topic) ++ onlyMine.fold(accessSelect())(selectMemberId(_)),
+      selectTopic(topic) ++ onlyMine.fold(accessSelect())(selectMemberId(_)) ++ langSelect(lang),
       order,
       page,
       hint = onlyMine.isDefined.option(bdoc("uids" -> 1, "rank" -> -1))

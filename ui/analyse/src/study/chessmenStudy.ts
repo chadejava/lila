@@ -6,6 +6,7 @@
 //   comments, so exporting and importing a study keeps them, and a chapter without them works exactly as before.
 import { cmTag, cmTagSet, type CmAttrs } from 'lib/chessmenTags';
 import { cmText } from 'lib/chessmenText';
+import { json as xhrJson, form as xhrForm } from 'lib/xhr';
 import type { TreeNode, TreePath } from 'lib/tree/types';
 import { type VNode, bind, hl } from 'lib/view';
 
@@ -229,4 +230,29 @@ export function toolsView(ctrl: AnalyseCtrl): VNode | undefined {
       ]),
     ]),
   ]);
+}
+
+/** M-305: study settings are saved over HTTP, and the page says whether they were really saved. */
+export async function saveSettings(studyId: string, d: object): Promise<void> {
+  let saved = false;
+  try {
+    const res = await xhrJson(`/study/${studyId}/cm-edit?sri=${site.sri}`, { method: 'POST', body: xhrForm(d as Record<string, string | boolean | undefined>) });
+    saved = !!res?.saved;
+  } catch {
+    saved = false;
+  }
+  notice(
+    saved ? cmText('study.cm.saved', 'Saved.') : cmText('study.cm.notSaved', 'Not saved. Please try again.'),
+    saved,
+  );
+}
+
+function notice(text: string, ok: boolean) {
+  document.querySelector('.cm-study-notice')?.remove();
+  const el = document.createElement('div');
+  el.className = 'cm-study-notice' + (ok ? '' : ' cm-study-notice--bad');
+  el.setAttribute('role', 'status');
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), ok ? 2500 : 6000);
 }

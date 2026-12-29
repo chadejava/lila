@@ -35,7 +35,8 @@ object StudyForm:
       shareable: Settings.UserSelection,
       chat: Settings.UserSelection,
       sticky: Option[Boolean],
-      description: Option[Boolean]
+      description: Option[Boolean],
+      lang: Option[String] = None // chessmen M-305
   ):
     def studyName = StudyName.from(lila.common.String.fullCleanUp(name).take(100).nonEmptyOption)
     def settings = Settings(computer, explorer, cloneable, shareable, chat, sticky | true, ~description)
@@ -52,7 +53,8 @@ object StudyForm:
       "shareable" -> userSelectionField,
       "chat" -> userSelectionField,
       "sticky" -> optional(boolean),
-      "description" -> optional(boolean)
+      "description" -> optional(boolean),
+      "lang" -> optional(nonEmptyText(maxLength = 10)) // chessmen M-305
     )(FormData.apply)(unapply)
 
   object importGame:

@@ -111,7 +111,8 @@ final class PgnDump(
           )
         } ::: List(
           flags.orientation.option(Tag("Orientation", chapter.setup.orientation.name)),
-          chapter.isGamebook.option(Tag("ChapterMode", "gamebook"))
+          chapter.isGamebook.option(Tag("ChapterMode", "gamebook")),
+          study.lang.map(Tag(ChessmenStudyLang.pgnTag, _)) // chessmen M-305
         ).flatten
         genTags
           .foldLeft(chapter.tagsExport.value.reverse): (tags, tag) =>

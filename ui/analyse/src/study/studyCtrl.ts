@@ -14,6 +14,7 @@ import { alert } from 'lib/view';
 import type AnalyseCtrl from '../ctrl';
 import type { EvalHitMulti, EvalHitMultiArray } from '../interfaces';
 import type { StudySocketSendParams } from '../socket';
+import { saveSettings as cmSaveSettings } from './chessmenStudy';
 import { CommentForm } from './commentForm';
 import { DescriptionCtrl } from './description';
 import GamebookPlayCtrl from './gamebook/gamebookPlayCtrl';
@@ -179,7 +180,9 @@ export default class StudyCtrl {
     this.multiBoard = new MultiBoardCtrl(this.chapters.list, this.relay, this.multiCloudEval, this.redraw);
     this.form = new StudyForm(
       (d, isNew) => {
-        this.send('editStudy', d);
+        // chessmen M-305: over HTTP with an answer when our rules are on (was: only the websocket message)
+        if ((data as { cmVis?: string[] }).cmVis) cmSaveSettings(data.id, d);
+        else this.send('editStudy', d);
         if (
           isNew &&
           data.chapter.setup.variant.key === 'standard' &&

@@ -19,6 +19,7 @@ export interface FormData {
   chat: string;
   sticky: boolean;
   description: boolean;
+  lang?: string; // chessmen M-305
 }
 
 interface Select {
@@ -69,6 +70,10 @@ const select = (s: Select): VNode =>
 function view(ctrl: StudyForm) {
   const data = ctrl.getData();
   const cmVis = (data as StudyData & { cmVis?: string[] }).cmVis; // chessmen M-295
+  // chessmen M-305: the language of the study (default: the language of the page)
+  const cmData = data as StudyData & { cmLang?: string; cmSite?: string };
+  const cmLangOn = !ctrl.relay && (!!cmVis || !!cmData.cmSite);
+  const cmLangSelected = cmData.cmLang ?? (document.documentElement.lang.startsWith('id') ? 'id' : 'en');
   const isNew = ctrl.isNew();
   const isEditable = !ctrl.relay?.isOfficial();
   const updateName = (elem: HTMLInputElement, isUpdate: boolean) => {
@@ -155,6 +160,16 @@ function view(ctrl: StudyForm) {
         visible: isEditable,
       }),
     ]),
+    cmLangOn &&
+      hl('div.form-split', [
+        select({
+          key: 'lang',
+          name: cmText('study.cm.lang', 'Language'),
+          choices: cmLangChoices,
+          selected: cmLangSelected,
+          visible: isEditable,
+        }),
+      ]),
     hl('div.form-split', [
       select({
         key: 'computer',
@@ -291,6 +306,7 @@ function view(ctrl: StudyForm) {
                 chat: getVal('chat'),
                 sticky: getVal('sticky') === 'true',
                 description: getVal('description') === 'true',
+                ...(cmLangOn ? { lang: getVal('lang') } : {}),
               },
               isNew,
             );
@@ -309,6 +325,12 @@ function view(ctrl: StudyForm) {
     ],
   });
 }
+
+// chessmen M-305: the languages a study can have (each in its own language)
+const cmLangChoices: Choice[] = [
+  ['en', 'English'],
+  ['id', 'Bahasa Indonesia'],
+];
 
 // chessmen M-295
 const cmVisName = (v: string): string =>

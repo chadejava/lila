@@ -130,10 +130,12 @@ final class StudyApi(
   def importGame(
       data: StudyMaker.ImportGame,
       user: User,
-      withRatings: Boolean
+      withRatings: Boolean,
+      cmLang: Option[String] = None // chessmen M-305: the language of a new study (the PGN tag wins)
   ): Fu[Option[Study.WithChapter]] = data.form.as match
     case StudyForm.importGame.As.NewStudy =>
-      create(data, user, withRatings).addEffect:
+      val lang = data.form.pgnStr.flatMap(p => ChessmenStudyLang.fromPgn(p.value)).orElse(cmLang)
+      create(data, user, withRatings, transform = s => lang.fold(s)(l => s.copy(lang = l.some))).addEffect:
         _.so: sc =>
           Bus.pub(hub.StartStudy(sc.study.id))
     case StudyForm.importGame.As.ChapterOf(studyId) =>
@@ -707,6 +709,10 @@ final class StudyApi(
               sendTo(study.id)(_.validationError(error, who.sri))
               ErrorMsg(error).raise
         maybeWithAnalysis <- linkGameAnalysis(chapter)
+        // chessmen M-305: [Language "id"] in an imported PGN gives a study without a language its language
+        _ <- study.lang.isEmpty.so:
+          data.pgn.flatMap(p => ChessmenStudyLang.fromPgn(p.value)).so: l =>
+            studyRepo.updateSomeFields(study.copy(lang = l.some))
         _ <- doAddChapter(study, maybeWithAnalysis, sticky, who)
       yield maybeWithAnalysis.some
 
@@ -908,9 +914,24 @@ final class StudyApi(
     sequenceStudy(studyId): study =>
       studyRepo.updateTopics(study.addTopics(StudyTopics.fromStrs(topics, StudyTopics.studyMax)))
 
+  // chessmen M-305: the same edit over HTTP; the answer is the study as stored afterwards, so the page can say
+  // whether the change was saved (a websocket message has no answer)
+  // (stored study, saved as asked after our rules, visibility changed by our rules)
+  def chessmenEditStudy(studyId: StudyId, data: StudyForm.FormData)(
+      who: Who
+  ): Fu[Option[(Study, Boolean, Boolean)]] =
+    for
+      _ <- editStudy(studyId, data)(who)
+      stored <- studyRepo.byId(studyId)
+      rules <- chessmenClamp(who.u)
+    yield stored.map: s =>
+      val expected = rules(s.copy(visibility = data.visibility, settings = data.settings))
+      (s, s.visibility == expected.visibility && s.settings == expected.settings, expected.visibility != data.visibility)
+
   def editStudy(studyId: StudyId, data: StudyForm.FormData)(who: Who) =
     sequenceStudy(studyId): study =>
       canActAsOwner(study, who.u).flatMap: asOwner =>
+        if !asOwner then lila.log("chessmen").info(s"Study edit refused: ${who.u} is not the owner of ${study.id}")
         asOwner
           .option(data.settings)
           .so: settings =>
@@ -920,6 +941,8 @@ final class StudyApi(
                 flair = data.flair.flatMap(flairApi.find),
                 settings = settings,
                 visibility = data.visibility,
+                // chessmen M-305: the language as chosen; an unknown value keeps the old one
+                lang = data.lang.flatMap(ChessmenStudyLang.valid).orElse(study.lang),
                 description = settings.description.option:
                   study.description.filter(_.nonEmpty) | "-"
               )

@@ -151,6 +151,7 @@ final class JsonView(
       )
       .add("isNew" -> s.isNew)
       .add("flair" -> s.flair)
+      .add("cmLang" -> s.lang) // chessmen M-305
 
 object JsonView:
 
