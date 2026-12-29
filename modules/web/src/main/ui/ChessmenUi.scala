@@ -257,14 +257,8 @@ object ChessmenUi:
       url match
         case None => p(cls := "cm-support__wip")(underDevelopment("support"))
         case Some(_) =>
+          // M-288: one-time only; "Monthly" comes back when PayPal subscriptions are set up
           form(cls := "cm-support__form", action := "/support-paypal", method := "get")(
-            div(cls := "cm-support__freq", role := "group", aria.label := t("support.frequency"))(
-              span(cls := "cm-support__seg cm-support__seg--on", aria("current") := "true")(t("support.oneTime")),
-              span(cls := "cm-support__seg cm-support__seg--off", aria("disabled") := "true")(
-                t("support.monthly"),
-                underDevelopment("monthly")
-              )
-            ),
             st.fieldset(cls := "cm-support__amounts")(
               legend(cls := "cm-support__legend")(t("support.amount")),
               List(3, 5, 10, 25).map: a =>
@@ -293,6 +287,13 @@ object ChessmenUi:
           )
       ,
       p(cls := "cm-support__foot")(t("support.foot"))
+    )
+
+  /* M-288: under the support page's text, outside the payment box */
+  def supportSpecial(using Translate) =
+    st.section(cls := "cm-support-special")(
+      h2(t("support.special.title")),
+      p(t("support.special.text"))
     )
 
   /* ---------- Practice (primary experience) ---------- */

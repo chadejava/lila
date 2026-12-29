@@ -719,8 +719,16 @@ main.page-menu .page-menu__content h2 {
 
 /* ---------- Support chess.men: contribution box (UX architect mockup) ---------- */
 
-.cm-support {
+/* M-288: "Need something special?" under the text, outside the payment box */
+.cm-support-special {
   margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid $c-border;
+}
+
+.cm-support {
+  /* chessmen M-288: the box is now on top of the page's text */
+  margin-bottom: 32px;
   padding: 32px 24px 24px;
   background: $c-bg-page;
   border: 1px solid $c-border;
