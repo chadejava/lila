@@ -17,10 +17,10 @@ final class ChessmenStudySocketGrant(coll: AsyncColl)(using Executor):
     coll:
       _.update
         .one(
-          $id(s"$studyId:$userId"),
-          $doc("s" -> studyId, "u" -> userId, "until" -> nowInstant.plusMinutes(minutes)),
+          bid(s"$studyId:$userId"),
+          bdoc("s" -> studyId, "u" -> userId, "until" -> nowInstant.plusMinutes(minutes)),
           upsert = true
         )
         .void
 
-  def removeStudy(studyId: StudyId): Funit = coll(_.delete.one($doc("s" -> studyId)).void)
+  def removeStudy(studyId: StudyId): Funit = coll(_.delete.one(bdoc("s" -> studyId)).void)

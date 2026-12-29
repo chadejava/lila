@@ -1,6 +1,7 @@
 package lila.web
 
 import play.api.libs.json.*
+import play.api.libs.ws.DefaultBodyReadables.*
 import play.api.libs.ws.DefaultBodyWritables.*
 import play.api.libs.ws.StandaloneWSClient
 
