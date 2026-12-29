@@ -122,6 +122,8 @@ final private class ChapterMaker(
           else if tags.outcome.isDefined then Color.white
           // in gamebooks (interactive chapter), we guess the orientation based on the last node
           else if data.isGamebook then !root.lastMainlineNode.color
+          // chessmen M-305: a lesson chapter is shown from the side to move at its start
+          else if lila.core.chessmenStudy.enabled then root.color
           // else we show from the perspective of whoever turn it is to move
           else root.lastMainlineNode.color
         }

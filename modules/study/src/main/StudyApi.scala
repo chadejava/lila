@@ -709,8 +709,9 @@ final class StudyApi(
               sendTo(study.id)(_.validationError(error, who.sri))
               ErrorMsg(error).raise
         maybeWithAnalysis <- linkGameAnalysis(chapter)
-        // chessmen M-305: [Language "id"] in an imported PGN gives a study without a language its language
-        _ <- study.lang.isEmpty.so:
+        // chessmen M-305: [Language "id"] in an imported PGN gives the study its language, when the study has none
+        // yet or this is the first import into a new study
+        _ <- (study.lang.isEmpty || (data.initial && count <= 1)).so:
           data.pgn.flatMap(p => ChessmenStudyLang.fromPgn(p.value)).so: l =>
             studyRepo.updateSomeFields(study.copy(lang = l.some))
         _ <- doAddChapter(study, maybeWithAnalysis, sticky, who)
