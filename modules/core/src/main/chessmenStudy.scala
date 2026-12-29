@@ -24,7 +24,7 @@ object chessmenStudy:
 
   val none = Access(false, false, Set.empty, Set.empty, Map.empty)
 
-  @volatile private var fetch: String => Fu[Access] = _ => fuccess(none)
+  @volatile private var fetch: String => Fu[Access] = _ => scala.concurrent.Future.successful(none)
   def setFetch(f: String => Fu[Access]): Unit = fetch = f
   def of(userId: String): Fu[Access] = fetch(userId)
 
