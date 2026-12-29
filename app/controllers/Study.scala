@@ -193,6 +193,10 @@ final class Study(
                 cmVis <- chessmenOn.so(lila.study.ChessmenStudyRules.visibilityChoices(ctx.userId).dmap(some))
                 data = cmVis.fold(data0)(v => data0.copy(study = data0.study ++ Json.obj("cmVis" -> v)))
                 chat <- human.so(chessmenChatOf(sc.study))
+                // chessmen M-297: a browser without credentialless iframes cannot show the video
+                // in an isolated page: send a study with a video without the isolation, as relays do
+                cmVideo <- (chessmenOn && !crossOriginPolicy.supportsCredentiallessIFrames(ctx.req))
+                  .so(env.study.chapterRepo.chessmenHasVideo(sc.study.id))
                 writeable <- chessmenCanChat(sc.study)
                 cmDelete <- chessmenCanDeleteLine(sc.study)
                 chatJson = chat.map(views.study.chatJson(sc.study, _, writeable, cmDelete))
@@ -201,9 +205,9 @@ final class Study(
                 streamersFrag = views.streamer.bits.contextual(streamers)
                 page <- renderPage:
                   views.study.ui.show(sc.study, sc.chapter, data, chatJson, sVersion, streamersFrag)
-              yield Ok(page)
-                .withCanonical(routes.Study.chapter(sc.study.id, sc.chapter.id))
-                .enforceCrossSiteIsolation
+              yield
+                val res = Ok(page).withCanonical(routes.Study.chapter(sc.study.id, sc.chapter.id))
+                if cmVideo then res.withHeaders(crossOriginPolicy.unsafe*) else res.enforceCrossSiteIsolation
             ,
             json = for
               (sc, data) <- getJsonData(

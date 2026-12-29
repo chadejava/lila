@@ -391,6 +391,7 @@
   "study.cm.videoTimes": "Times as minutes:seconds, for example 1:25. Without an end, the video plays to its end. A time in the link becomes the start.",
   "study.cm.videoBad": "This is not a YouTube link.",
   "study.cm.videoRemove": "Remove video",
+  "study.cm.videoWatch": "Watch on YouTube",
   "study.cm.playOut": "Play it out",
   "study.cm.playOutHint": "After this chapter the student plays its first position to the end against a full-strength opponent.",
   "study.cm.goal": "Goal",

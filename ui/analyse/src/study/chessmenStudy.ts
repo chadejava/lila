@@ -54,9 +54,12 @@ export function videoView(ctrl: AnalyseCtrl): VNode | undefined {
     `https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1` +
     (start > 0 ? `&start=${start}` : '') +
     (end > start ? `&end=${end}` : '');
+  const watch = `https://www.youtube.com/watch?v=${id}` + (start > 0 ? `&t=${start}s` : '');
   return hl('div.cm-study-video', { key: 'cm-video-' + src }, [
     hl('iframe', {
       attrs: {
+        // chessmen M-297: the study page is cross-origin isolated (engine): without this the frame is blocked
+        credentialless: true,
         src,
         title: cmText('study.cm.video', 'Video'),
         allow: 'encrypted-media; picture-in-picture; fullscreen',
@@ -65,6 +68,11 @@ export function videoView(ctrl: AnalyseCtrl): VNode | undefined {
         loading: 'lazy',
       },
     }),
+    hl(
+      'a.cm-study-video__watch',
+      { attrs: { href: watch, target: '_blank', rel: 'noopener noreferrer' } },
+      cmText('study.cm.videoWatch', 'Watch on YouTube'),
+    ),
   ]);
 }
 

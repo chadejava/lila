@@ -330,6 +330,7 @@
   "study.cm.videoTimes": "Tulis waktu sebagai menit:detik, misalnya 1:25. Tanpa waktu selesai, video diputar sampai akhir. Waktu di dalam tautan menjadi waktu mulai.",
   "study.cm.videoBad": "Ini bukan tautan YouTube.",
   "study.cm.videoRemove": "Hapus video",
+  "study.cm.videoWatch": "Tonton di YouTube",
   "study.cm.playOut": "Lanjut bermain",
   "study.cm.playOutHint": "Setelah bab ini, murid memainkan posisi pertamanya sampai selesai melawan lawan kekuatan penuh.",
   "study.cm.goal": "Tujuan",

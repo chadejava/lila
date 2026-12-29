@@ -45,6 +45,10 @@ final class ChapterRepo(val coll: AsyncColl)(using Executor, org.apache.pekko.st
   def existsByStudy(sid: StudyId): Fu[Boolean] =
     coll(_.exists(studyId(sid)))
 
+  // chessmen M-297: does a chapter of this study have a video ([%cm_video] in its first comment)
+  def chessmenHasVideo(sid: StudyId): Fu[Boolean] =
+    coll(_.exists(studyId(sid) ++ $doc("root._.co.text" -> BSONRegex("%cm_video", ""))))
+
   def orderedByStudySource(sid: StudyId): Source[Chapter, ?] =
     Source.futureSource:
       coll.map:
