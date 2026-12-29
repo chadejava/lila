@@ -153,7 +153,9 @@ function videoMover(wrap: CmMover) {
     const w = Math.round(Math.min(Math.max(p.w, 260), window.innerWidth - 16));
     box.style.width = w + 'px';
     box.style.left = Math.round(Math.min(Math.max(p.x, 0), window.innerWidth - w)) + 'px';
-    box.style.top = Math.round(Math.min(Math.max(p.y, 0), window.innerHeight - 48)) + 'px';
+    // below the site header
+    const top = Math.max(0, document.querySelector('header#top')?.getBoundingClientRect().bottom ?? 0);
+    box.style.top = Math.round(Math.min(Math.max(p.y, top), window.innerHeight - 48)) + 'px';
     set('float', true);
   };
   const here = (): CmPlace => {
