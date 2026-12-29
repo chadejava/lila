@@ -73,9 +73,12 @@ final private class ChapterMaker(
       ownerId = userId,
       practice = data.isPractice,
       // chessmen M-291: an exported interactive lesson comes back interactive
-      gamebook = data.isGamebook || parsed.tags("ChapterMode").contains("gamebook"),
+      gamebook = data.isGamebook || chessmenGamebookTag.findFirstIn(pgn.value).isDefined,
       conceal = data.isConceal.option(parsed.root.ply)
     )
+
+  // chessmen M-291
+  private val chessmenGamebookTag = """(?m)^\[ChapterMode\s+"gamebook"\]""".r
 
   private def getChapterNameFromPgn(data: Data, parsed: StudyPgnImport.Result): StudyChapterName =
     def fromPgnTags =
