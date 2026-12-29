@@ -1112,9 +1112,12 @@ object ChessmenUi:
   def philosophy(using Translate) =
     st.section(cls := "cm-philosophy", aria("labelledby") := "cm-philosophy-title")(
       h2(id := "cm-philosophy-title", cls := "cm-eyebrow")(t("philosophy.title")),
-      // Chacha 2026-12-12
-      p(cls := "cm-philosophy__lead")(t("philosophy.lead")),
-      p(cls := "cm-philosophy__accent")(t("philosophy.accent"))
+      // Chacha 2026-12-29: one paragraph, both sentences the same size (white, then green)
+      p(cls := "cm-philosophy__text")(
+        span(cls := "cm-philosophy__lead")(t("philosophy.lead")),
+        " ",
+        span(cls := "cm-philosophy__accent")(t("philosophy.accent"))
+      )
     )
 
   // must match the anonymous playground (lila.core.chessmen, docs/PRIVACY_PLAN.md)
