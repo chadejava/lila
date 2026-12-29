@@ -1,6 +1,7 @@
 package lila.chat
 
 import cats.data.OptionT
+import play.api.libs.json.JsArray
 
 import lila.common.Bus
 import lila.common.String.{ fullCleanUp, noShouting }
@@ -29,6 +30,22 @@ final class ChatApi(
   export userChat.{ write, volatile, timeout, system }
 
   def exists(id: ChatId) = coll.exists(bid(id))
+
+  // chessmen M-294: a coach, assistant coach or admin deletes one line of a study chat (the caller checks the right)
+  override def chessmenDeleteLine(chatId: ChatId, author: String, text: String, nth: Int): Fu[Option[JsArray]] =
+    userChat.findOption(chatId).flatMap:
+      case Some(chat) =>
+        val at = chat.lines.zipWithIndex
+          .collect { case (l, i) if l.username.value == author && l.text == text => i }
+          .lift(nth)
+        at.fold(fuccess(none[JsArray])): i =>
+          val left = chat.copy(lines = chat.lines.patch(i, Nil, 1))
+          for
+            _ <- coll.update.one(bid(chatId), left)
+            _ = userChat.cached.invalidate(chatId)
+            js <- jsonView.asyncLines(left.filterLines(l => !l.troll && !l.deleted))
+          yield js.value.some
+      case None => fuccess(none)
 
   object userChat:
 

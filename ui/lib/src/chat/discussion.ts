@@ -10,6 +10,7 @@ import {
   thunk,
   enter,
   alert,
+  confirm,
   bind,
   onInsert,
   input,
@@ -21,6 +22,7 @@ import {
   type MaybeVNodes,
 } from '@/view';
 import { userLink } from '@/view/userLink';
+import { cmText } from '@/chessmenText';
 
 import type { ChatCtrl } from './chatCtrl';
 import type { Line, PositionRef } from './interfaces';
@@ -64,6 +66,12 @@ export default function (ctrl: ChatCtrl): MaybeVNodes {
                 ctrl.moderation?.open((e.target as HTMLElement).parentNode as HTMLElement),
               );
             else $el.on('click', '.flag', (e: Event) => flagReport(ctrl, e.target as HTMLElement));
+            // chessmen M-294: a coach, assistant coach or admin deletes one line of a study chat
+            $el.on('click', '.cm-delete', async (e: Event) => {
+              const d = (e.target as HTMLElement).dataset;
+              if (d.u && d.t !== undefined && (await confirm(cmText('chat.deleteConfirm', 'Delete this message?'))))
+                pubsub.emit('socket.send', 'chessmenChatDelete', { u: d.u, t: d.t, n: parseInt(d.n || '0') });
+            });
 
             el.addEventListener('scroll', () => {
               if (el.scrollTop < scrollState.lastScrollTop) scrollState.pinToBottom = false;
@@ -287,7 +295,26 @@ function renderText(t: string, opts?: enhance.EnhanceOpts) {
 const userThunk = (name: string, title?: string, patronColor?: PatronColor, flair?: Flair) =>
   userLink({ name, title, patronColor, line: !!patronColor, flair, online: !!patronColor });
 
+// chessmen M-294: a study chat on chess.men shows display names: no reply or report (they need an account name),
+// a delete button for the coach, assistant coach and admin
+const cmDeleteIcon = (ctrl: ChatCtrl, line: Line): Array<VNode | null> => {
+  if (!ctrl.data.cmDelete || !line.u) return [];
+  const n = ctrl.data.lines.slice(0, ctrl.data.lines.indexOf(line)).filter(l => l.u === line.u && l.t === line.t).length;
+  return [
+    snabH('action.cm-delete', {
+      attrs: {
+        'data-icon': licon.Trash,
+        title: cmText('chat.delete', 'Delete'),
+        'data-u': line.u,
+        'data-t': line.t,
+        'data-n': String(n),
+      },
+    }),
+  ];
+};
+
 const actionIcons = (ctrl: ChatCtrl, line: Line): Array<VNode | null> => {
+  if (ctrl.data.cmDelete !== undefined) return cmDeleteIcon(ctrl, line);
   if (!ctrl.data.userId || !line.u || ctrl.data.userId === line.u) return [];
   const icons = [];
   if (ctrl.canPostArbitraryText() && !ctrl.data.resourceId.startsWith('game'))
@@ -313,7 +340,10 @@ function renderLine(ctrl: ChatCtrl, line: Line): VNode {
 
   if (line.c) return li([span('.color', '[' + line.c + ']'), textNode]);
 
-  const userNode = thunk('a', line.u, userThunk, [line.u, line.title, line.pc, line.f]);
+  const userNode =
+    ctrl.data.cmDelete !== undefined
+      ? span('.user-link.cm-chat-name', line.u) // chessmen M-294: a display name, not an account to link to
+      : thunk('a', line.u, userThunk, [line.u, line.title, line.pc, line.f]);
   const userId = line.u?.toLowerCase();
 
   const myUserId = ctrl.data.userId;

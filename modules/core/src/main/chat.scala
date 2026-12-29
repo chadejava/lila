@@ -95,6 +95,9 @@ trait ChatApi:
       displayName: Option[UserName] = None // chessmen M-291: the name shown instead of the account name
   ): Funit
   def volatile(chatId: ChatId, text: String, busChan: BusChan.Select): Unit
+  /* chessmen M-294: delete one line (the nth line by that author with that text); the lines left, for everyone */
+  def chessmenDeleteLine(chatId: ChatId, author: String, text: String, nth: Int): Fu[Option[play.api.libs.json.JsArray]] =
+    scala.concurrent.Future.successful(None)
   def system(chatId: ChatId, text: String, busChan: BusChan.Select): Funit
   def timeout(
       chatId: ChatId,

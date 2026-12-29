@@ -78,6 +78,7 @@ export class ChatCtrl {
       ['socket.in.message', this.onMessage],
       ['socket.in.chat_timeout', this.onTimeout],
       ['socket.in.chat_reinstate', this.onReinstate],
+      ['socket.in.chessmenChatLines', this.onChessmenLines], // chessmen M-294
       ['chat.writeable', this.onWriteable],
       ['chat.permissions', this.onPermissions],
     ];
@@ -116,6 +117,13 @@ export class ChatCtrl {
   };
 
   listenToIncoming = (cb: (line: Line) => void): void => pubsub.on('socket.in.message', cb);
+
+  // chessmen M-294: a line was deleted in a study chat: the lines left
+  private readonly onChessmenLines = (lines: Line[]): void => {
+    this.data.lines = lines;
+    this.vm.domVersion++;
+    this.redraw();
+  };
 
   private readonly onTimeout = (userId: string): void => {
     let change = false;

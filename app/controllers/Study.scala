@@ -191,7 +191,8 @@ final class Study(
                 (sc, data) <- getJsonData(oldSc, withChapters = true)
                 chat <- human.so(chessmenChatOf(sc.study))
                 writeable <- chessmenCanChat(sc.study)
-                chatJson = chat.map(views.study.chatJson(sc.study, _, writeable))
+                cmDelete <- chessmenCanDeleteLine(sc.study)
+                chatJson = chat.map(views.study.chatJson(sc.study, _, writeable, cmDelete))
                 sVersion <- human.so(env.study.version(sc.study.id))
                 streamers <- human.so(streamerCache.get(sc.study.id))
                 streamersFrag = views.streamer.bits.contextual(streamers)
@@ -327,6 +328,11 @@ final class Study(
   private def chessmenCanChat(study: lila.study.Study)(using ctx: Context): Fu[Option[Boolean]] =
     if !chessmenOn then fuccess(none)
     else ctx.userId.fold(fuccess(false))(lila.study.ChessmenStudyRules.canChat(study, _)).dmap(_.some)
+
+  // chessmen M-294: Some(may delete one chat line) when the chessmen rules decide it
+  private def chessmenCanDeleteLine(study: lila.study.Study)(using ctx: Context): Fu[Option[Boolean]] =
+    if !chessmenOn then fuccess(none)
+    else ctx.userId.fold(fuccess(false))(lila.study.ChessmenStudyRules.canDeleteChatLine(study, _)).dmap(_.some)
 
   private[controllers] def chatOf(study: lila.study.Study)(using ctx: Context) = {
     ctx.kid.no && ctx.noBot // no public chats for kids and bots

@@ -11,10 +11,15 @@ lazy val ui = lila.study.ui.StudyUi(helpers)(analyseEndpoints)
 lazy val list = lila.study.ui.StudyListUi(helpers, bits)
 
 // chessmen M-291: `writeable` decided by the chessmen rules when given
-def chatJson(s: lila.study.Study, c: lila.chat.UserChat.Mine, writeable: Option[Boolean] = None)(using
+def chatJson(
+    s: lila.study.Study,
+    c: lila.chat.UserChat.Mine,
+    writeable: Option[Boolean] = None,
+    cmDelete: Option[Boolean] = None // chessmen M-294: Some(may delete single lines) when Study on Play decides
+)(using
     ctx: Context
 ) =
-  views.chat.json(
+  val js = views.chat.json(
     c.chat,
     c.lines,
     name = trans.site.chatRoom.txt(),
@@ -22,8 +27,10 @@ def chatJson(s: lila.study.Study, c: lila.chat.UserChat.Mine, writeable: Option[
     writeable = writeable.getOrElse(ctx.userId.exists(s.canChat)),
     public = true,
     resource = lila.core.chat.PublicSource.Study(s.id),
-    localMod = ctx.userId.exists(s.canContribute)
+    // chessmen M-294: lila's own moderation works with account names, which a study chat no longer shows
+    localMod = cmDelete.isEmpty && ctx.userId.exists(s.canContribute)
   )
+  cmDelete.fold(js)(d => js.deepMerge(Json.obj("data" -> Json.obj("cmDelete" -> d))))
 
 def embed(s: lila.study.Study, chapterId: StudyChapterId, pgn: PgnStr)(using ctx: EmbedContext) =
   val canGetPgn = s.settings.shareable == lila.study.Settings.UserSelection.Everyone

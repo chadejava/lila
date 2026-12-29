@@ -241,6 +241,17 @@ final class StudyApi(
               logger.warn(s"Couldn't reset study ${study.id}, no first chapter id found?!")
               fuccess(defaultResult)
 
+  // chessmen M-294: the coach, an assistant of that coach or an admin deletes one chat line; everyone gets the lines left
+  def chessmenDeleteChatLine(studyId: StudyId, author: String, text: String, nth: Int)(who: Who): Funit =
+    byId(studyId).flatMapz: study =>
+      ChessmenStudyRules
+        .canDeleteChatLine(study, who.u)
+        .flatMapz:
+          chatApi
+            .chessmenDeleteLine(study.id.into(ChatId), author, text, nth)
+            .map:
+              _.foreach(lines => sendTo(study.id)(_.chessmenChatLines(lines)))
+
   def talk(userId: UserId, studyId: StudyId, text: String) =
     byId(studyId).foreach:
       _.foreach: study =>
@@ -587,7 +598,13 @@ final class StudyApi(
           node.comments.findBy(comment.by).so { c =>
             for _ <- chapterRepo.setComments(node.comments.filterEmpty)(newChapter, position.path)
             yield
-              sendTo(study.id)(_.setComment(position.ref, c, who))
+              // chessmen M-294: the live comment carries the author's display name, never a member number
+              if lila.core.chessmenStudy.enabled then
+                ChessmenStudyRules
+                  .displayName(study, who.u)
+                  .foreach: name =>
+                    sendTo(study.id)(_.setComment(position.ref, c.copy(by = Comment.Author.External(name)), who))
+              else sendTo(study.id)(_.setComment(position.ref, c, who))
               setStudyUpdated(study)
           }
         }

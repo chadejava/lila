@@ -379,5 +379,7 @@
   "finish.continue": "Continue",
   "finish.retry": "Try again",
   "finish.win.title": "You finished it.",
-  "gametitle.finish": "Can you finish it?"
+  "gametitle.finish": "Can you finish it?",
+  "chat.delete": "Delete",
+  "chat.deleteConfirm": "Delete this message?"
 }

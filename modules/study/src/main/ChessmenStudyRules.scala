@@ -37,6 +37,13 @@ object ChessmenStudyRules:
         else if a.under(study.ownerId.value) then fuccess(true)
         else fuccess(false)
 
+  /* chessmen M-294: who may delete a single chat line: the coach (owner), an assistant of that coach, an admin */
+  def canDeleteChatLine(study: Study, userId: UserId): Fu[Boolean] =
+    if !chessmenStudy.enabled || study.isPublic then fuccess(false)
+    else
+      access(userId.some).map: a =>
+        a.admin || (study.isOwner(userId) && a.coach) || a.assists.contains(study.ownerId.value)
+
   /* whether a study shows a chat at all (the owner's coach status decides): for the page and the socket */
   def isCoachStudy(study: Study): Fu[Boolean] =
     if study.isPublic then fuccess(false)
@@ -74,8 +81,9 @@ object ChessmenStudyRules:
             u -> (if study.isOwner(u) then a.names.getOrElse(u.value, random(u)) else random(u))
           .toMap
 
+  // asked as that user: a coach gets the own name from the site, anyone else a random name
   def displayName(study: Study, userId: UserId): Fu[String] =
-    names(study, none, List(userId)).map(_.getOrElse(userId, "?"))
+    names(study, userId.some, List(userId)).map(_.getOrElse(userId, "?"))
 
   /* a reader (not a contributor) never gets a member number in the comments: each comment author becomes
    * the display name ("chess.men", the coach's name or a random name) */

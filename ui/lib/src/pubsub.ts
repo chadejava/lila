@@ -33,6 +33,7 @@ export interface PubsubEvents {
   'socket.in.challenges': (data: any) => void;
   'socket.in.chat_reinstate': (userId: string) => void;
   'socket.in.chat_timeout': (userId: string) => void;
+  'socket.in.chessmenChatLines': (lines: import('./chat/interfaces').Line[]) => void; // chessmen M-294
   'socket.in.crowd': (data: {
     nb: number;
     users?: string[];

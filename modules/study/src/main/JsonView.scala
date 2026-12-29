@@ -250,4 +250,5 @@ object JsonView:
   private[study] given Writes[Chapter.ServerEval] = Json.writes
 
   private[study] given OWrites[Who] = OWrites: w =>
-    Json.obj("u" -> w.u, "s" -> w.sri)
+    // chessmen M-294: live messages never carry a member number (the client only uses it to mark the active member)
+    Json.obj("u" -> (if lila.core.chessmenStudy.enabled then "" else w.u.value), "s" -> w.sri)

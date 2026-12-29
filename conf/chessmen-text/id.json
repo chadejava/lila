@@ -318,5 +318,7 @@
   "finish.continue": "Lanjut",
   "finish.retry": "Coba lagi",
   "finish.win.title": "Anda menyelesaikannya.",
-  "gametitle.finish": "Bisa menyelesaikan?"
+  "gametitle.finish": "Bisa menyelesaikan?",
+  "chat.delete": "Hapus",
+  "chat.deleteConfirm": "Hapus pesan ini?"
 }

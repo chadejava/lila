@@ -50,6 +50,7 @@ export interface ChatData {
   restricted: boolean;
   hostIds?: string[];
   opponentId?: string;
+  cmDelete?: boolean; // chessmen M-294: set in a study chat on chess.men; true = may delete single lines
 }
 
 export interface Line {

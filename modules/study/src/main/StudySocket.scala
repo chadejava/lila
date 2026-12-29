@@ -176,6 +176,14 @@ final private class StudySocket(
               .foreach: ids =>
                 applyWho(api.sortChapters(studyId, ids))
 
+        case "chessmenChatDelete" => // chessmen M-294: delete one chat line
+          for
+            d <- (o \ "d").asOpt[JsObject]
+            author <- (d \ "u").asOpt[String]
+            text <- (d \ "t").asOpt[String]
+            nth = (d \ "n").asOpt[Int].getOrElse(0)
+          do applyWho(api.chessmenDeleteChatLine(studyId, author, text, nth))
+
         case "editStudy" =>
           (o \ "d")
             .asOpt[StudyForm.FormData]
@@ -323,6 +331,8 @@ final private class StudySocket(
         "w" -> who
       )
     )
+  def chessmenChatLines(lines: JsArray)(studyId: StudyId) = // chessmen M-294: after a deleted line
+    send.exec(RP.Out.tellRoom(studyId.into(RoomId), makeMessage("chessmenChatLines", lines)))
   def reloadMembers(members: StudyMembers, sendTo: Iterable[UserId])(studyId: StudyId) =
     send.exec(RP.Out.tellRoomUsers(studyId, sendTo, makeMessage("members", members)))
 
