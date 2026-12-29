@@ -63,7 +63,8 @@ final class ChessmenSettings(
       // chessmen: M-191, easier games per member (the site decides) and the time-loss rule
       "ai.style.enabled" -> onOff,
       "ai.timewin.cp" -> Set("0", "200", "300", "400", "500"),
-      "ai.resign.members" -> onOff // chessmen: M-221
+      "ai.resign.members" -> onOff, // chessmen: M-221
+      "study.enabled" -> onOff // chessmen: M-294, Study on Play (the site uses the same setting for its Study links)
     ) ++ borderKeys.map(_ -> borderValues) ++ base.characters.keys.map(id => s"character.$id.enabled" -> onOff)
 
   @volatile private var current: Map[String, String] = Map.empty
@@ -278,6 +279,8 @@ final class ChessmenSettings(
               resignMembers = on("ai.resign.members", base.style.resignMembers)
             )
           )
+        // chessmen M-294: Study on Play follows the chess.men setting; without it the config file decides
+        Chessmen.setStudy(on("study.enabled", Chessmen.studyFromConfig))
         val now = lists.view.mapValues(_.toList.sorted.mkString("[", ",", "]")).toMap ++ sw
         if now != current then
           logger.info(

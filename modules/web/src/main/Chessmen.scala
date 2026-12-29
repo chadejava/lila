@@ -131,10 +131,9 @@ object Chessmen:
       hiddenPrefixes = prefixesOf(hidden)
     // M-291: feature flag for Study on Play (lila's own Study, with the chess.men access rules); off by default,
     // so production keeps Study hidden until Chacha's go. chessmen.study.chat: one switch for all study chat.
-    if config.getOptional[Boolean]("chessmen.study.enabled").getOrElse(false) then
-      hidden = hidden - "study"
-      hiddenPrefixes = prefixesOf(hidden)
-      lila.core.chessmenStudy.setEnabled(true)
+    // M-294: the chess.men setting study.enabled (ChessmenSettings) overrides this value while lila runs
+    studyFromConfig = config.getOptional[Boolean]("chessmen.study.enabled").getOrElse(false)
+    setStudy(studyFromConfig)
     lila.core.chessmenStudy.setChat(config.getOptional[Boolean]("chessmen.study.chat").getOrElse(true))
     // anonymous playground (lila.core.chessmen): players never see each other's identity
     lila.core.chessmen.setAnonymous(config.getOptional[Boolean]("chessmen.anonymous").getOrElse(true))
@@ -298,6 +297,16 @@ object Chessmen:
   /* "Support chess.men" payment link (PayPal), config chessmen.support-url = "https://..." */
   @volatile private var support: Option[String] = None
   def supportUrl: Option[String] = support
+
+  // chessmen M-294: Study on Play on or off while lila runs (config default, then the chess.men setting study.enabled)
+  @volatile var studyFromConfig = false
+  @volatile private var studyOn = false
+  def setStudy(on: Boolean): Unit =
+    if on != studyOn || hidden("study") == on then
+      studyOn = on
+      hidden = if on then hidden - "study" else hidden + "study"
+      hiddenPrefixes = prefixesOf(hidden)
+      lila.core.chessmenStudy.setEnabled(on)
 
   def isHidden(feature: String): Boolean = hidden(feature)
   def shown(feature: String): Boolean = !hidden(feature)
