@@ -61,7 +61,9 @@ object ChessmenUi:
   /* "chess" + ".men" in the brand colour (any "name.tld" site name works the same way) */
   def wordmark(siteName: String): Frag =
     siteName.indexOf('.') match
-      case i if i > 0 => frag(siteName.take(i), span(cls := "cm-wordmark-tld")(siteName.drop(i)))
+      // chessmen: M-274, the dot in its own span, set closer to its neighbours (the text stays "chess.men")
+      case i if i > 0 =>
+        frag(siteName.take(i), span(cls := "cm-wordmark-tld")(span(cls := "cm-wordmark-dot")("."), siteName.drop(i + 1)))
       case _ => frag(siteName)
 
   // our texts are in conf/chessmen-text/<language>.json (lila.web.ChessmenText)

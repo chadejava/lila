@@ -1277,6 +1277,11 @@ main.page-menu .page-menu__content h2 {
   color: var(--cm-highlight);
 }
 
+// M-274: the dot closer to "s" and "m", so the word logo reads as "chessmen" (the same as the chess.men site)
+.cm-wordmark-dot {
+  margin: 0 -0.07em;
+}
+
 /* ---------- sign-in page (Google, Lichess, Chess.com through Raynoe; no passwords) ---------- */
 
 .cm-login {
