@@ -396,6 +396,8 @@
   "study.cm.videoWatch": "Watch on YouTube",
   "study.cm.saved": "Saved.",
   "study.cm.notSaved": "Not saved. Please try again.",
+  "study.cm.videoDrag": "Drag to move the video",
+  "study.cm.videoBack": "Put back",
   "study.cm.playOut": "Play it out",
   "study.cm.playOutHint": "After this chapter the student plays its first position to the end against a full-strength opponent.",
   "study.cm.goal": "Goal",

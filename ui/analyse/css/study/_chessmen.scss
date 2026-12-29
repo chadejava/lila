@@ -16,6 +16,66 @@
     margin-top: 0.3em;
     font-size: 0.9em;
   }
+  /* M-305: a computer drags the bar; the video then floats (fixed), "Put back" returns it */
+  &__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1em;
+    padding: 0.2em 0.1em;
+    font-size: 0.85em;
+    color: $c-font-dim;
+    cursor: move;
+    user-select: none;
+    touch-action: none;
+  }
+  &__grip::before {
+    content: '\2807';
+    margin-inline-end: 0.4em;
+  }
+  &__back {
+    display: none;
+    padding: 0.1em 0.6em;
+  }
+  &--float &__box,
+  &--mini &__box {
+    position: fixed;
+    z-index: $z-video-player-100;
+    background: $c-bg-box;
+    border: $border;
+    border-radius: 6px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    padding: 0 0.5em 0.4em;
+  }
+  &--float &__box {
+    resize: horizontal;
+    overflow: hidden;
+  }
+  &--float &__back,
+  &--mini &__back {
+    display: inline-block;
+  }
+  &--drag iframe {
+    pointer-events: none;
+  }
+  &--mini &__box {
+    top: 0.3em;
+    right: 0.3em;
+    width: 58vw;
+    padding: 0 0.3em 0.3em;
+  }
+  &--mini &__watch {
+    display: none;
+  }
+  @media (max-width: 979px), (pointer: coarse) {
+    &__bar {
+      display: none;
+      cursor: default;
+    }
+    &--mini &__bar {
+      display: flex;
+    }
+  }
 }
 
 .cm-study-playout {
