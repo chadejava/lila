@@ -159,8 +159,8 @@ export function toolsView(ctrl: AnalyseCtrl): VNode | undefined {
           const link = valueOf(box, 'cm-video-link');
           const id = youtubeId(link);
           const err = box.querySelector('.cm-study-tools__error')!;
-          if (!id) return (err.textContent = cmText('study.cm.videoBad', 'This is not a YouTube link.'));
-          err.textContent = '';
+          err.textContent = id ? '' : cmText('study.cm.videoBad', 'This is not a YouTube link.');
+          if (!id) return;
           const start = seconds(valueOf(box, 'cm-video-start')) || linkTime(link);
           const end = seconds(valueOf(box, 'cm-video-end'));
           save(ctrl, '', root, 'video', {
