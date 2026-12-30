@@ -12,6 +12,7 @@ import { text as xhrText } from 'lib/xhr';
 import RoundController from './ctrl';
 import type { RoundData, RoundOpts, SocketInEvents } from './interfaces';
 import { tourStandingCtrl, type TourStandingCtrl } from './tourStanding';
+import { chessmenGameAi } from './chessmenGameAi'; // chessmen: M-316
 import { main as view } from './view/main';
 
 export async function initModule(opts: RoundOpts): Promise<RoundController> {
@@ -113,6 +114,11 @@ async function boot(
       chat.preset = getPresetGroup(data);
       chat.enhance = { plies: true };
     }
+    // chessmen: M-316, the Chessmen AI tab on a finished game of one's own (hidden until chess.men says it is on)
+    const cmMenu = document.querySelector<HTMLElement>('#top [data-cm-menu]')?.dataset.cmMenu;
+    const me = myUserId();
+    if (!chat.plugin && chat.noteId && finished(data) && cmMenu && me)
+      chat.plugin = chessmenGameAi(cmMenu, data.game.id, me, data.player.color, ply => ctrl.userJump(ply));
     if (chat.noteId && (chat.noteAge || 0) < 10) chat.noteText = '';
     chat.instance = standaloneChat(chat);
     if (!data.tournament && !data.simul && !data.swiss) {

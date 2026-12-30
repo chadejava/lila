@@ -1,0 +1,93 @@
+// chessmen: M-316, the Chessmen AI tab on a finished game (ui/round/src/chessmenGameAi.ts)
+.mchat__content.chessmenAi {
+  overflow-y: auto;
+}
+
+.cm-gai {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7em;
+  padding: 0.6em 0.8em;
+  font-size: 0.95em;
+  line-height: 1.45;
+
+  &__intro {
+    color: $c-font-dim;
+    margin: 0;
+  }
+
+  &__turn {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3em;
+  }
+
+  &__q {
+    align-self: flex-end;
+    max-width: 90%;
+    padding: 0.3em 0.6em;
+    border-radius: 0.6em;
+    background: $c-bg-zebra2;
+  }
+
+  &__a {
+    white-space: pre-wrap;
+
+    &--wait,
+    &--note {
+      color: $c-font-dim;
+      font-style: italic;
+    }
+  }
+
+  &__move {
+    font-weight: bold;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &--line {
+      color: $c-secondary;
+      text-decoration: underline dotted;
+    }
+  }
+
+  &__board {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4em;
+
+    .mini-board {
+      width: min(100%, 15rem);
+    }
+  }
+
+  &__label {
+    color: $c-secondary;
+    font-size: 0.9em;
+  }
+
+  &__quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4em;
+
+    .button {
+      text-transform: none;
+      font-size: 0.9em;
+      padding: 0.3em 0.6em;
+    }
+  }
+
+  &__form {
+    display: flex;
+    gap: 0.4em;
+    align-items: flex-end;
+  }
+
+  &__input {
+    flex: 1 1 auto;
+    resize: vertical;
+    min-height: 2.6em;
+  }
+}

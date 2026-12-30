@@ -2,6 +2,7 @@
 @import 'tab';
 @import 'members';
 @import 'discussion';
+@import 'chessmen-ai'; // chessmen: M-316
 
 .mchat {
   @extend %box-neat-force, %flex-column;
