@@ -212,11 +212,14 @@ export default class AnalyseCtrl implements CevalHandler {
       // chessmen: M-316, the Chessmen AI tab on a finished game of one's own (hidden until chess.men says it is on)
       const cmMenu = document.querySelector<HTMLElement>('#top [data-cm-menu]')?.dataset.cmMenu;
       const me = myUserId();
-      if (!this.opts.chat.plugin && !this.study && this.opts.chat.noteId && cmMenu && me && this.data.game.id)
-        this.opts.chat.plugin = chessmenGameAi(cmMenu, this.data.game.id, me, this.data.player.color, ply => {
-          this.jumpToMain(ply);
-          this.redraw();
-        });
+      const cmAi =
+        !this.opts.chat.plugin && !this.study && this.opts.chat.noteId && cmMenu && me && this.data.game.id
+          ? chessmenGameAi(cmMenu, this.data.game.id, me, this.data.player.color, ply => {
+              this.jumpToMain(ply);
+              this.redraw();
+            })
+          : undefined;
+      if (cmAi) this.opts.chat.plugin = cmAi;
       this.chatCtrl = new ChatCtrl(
         { ...this.opts.chat, enhance: { plies: true, boards: !!this.study?.relay } },
         this.redraw,
