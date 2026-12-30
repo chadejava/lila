@@ -22,6 +22,7 @@ interface Texts {
   wait: string;
   notPlayed: string;
   back: string;
+  metaTitle?: string;
   quick: string[];
 }
 
@@ -35,6 +36,7 @@ interface Turn {
   parts?: Part[];
   message?: string;
   link?: Link;
+  meta?: string;
 }
 
 export const chessmenGameAi = (
@@ -96,6 +98,7 @@ export const chessmenGameAi = (
     fetch(url, { method: 'POST', credentials: 'include', body })
       .then(r => (r.ok ? r.json() : undefined))
       .then(d => {
+        turn.meta = typeof d?.meta === 'string' ? d.meta : undefined;
         if (d?.state === 'ok') turn.parts = d.parts;
         else {
           turn.message = d?.message || '…';
@@ -184,6 +187,7 @@ export const chessmenGameAi = (
               : turn.message
                 ? h('div.cm-gai__a.cm-gai__a--note', [turn.message, ' ', linkView(turn.link)])
                 : h('div.cm-gai__a.cm-gai__a--wait', t.wait),
+            turn.meta ? h('div.cm-gai__meta', { attrs: { title: t.metaTitle || '' } }, turn.meta) : null,
           ]),
         ),
       ),
