@@ -41,12 +41,16 @@ export class ChatCtrl {
   ) {
     this.data = opts.data;
     this.chatEnabled = storedBooleanProp(`chat.${this.data.resourceType}.enabled.${myUserId()}`, true);
-    this.storedTabKey = storedStringProp(`chat.${opts.plugin ? opts.plugin.key + '.' : ''}tab`, 'discussion');
+    // chessmen: M-321, a plugin marked `first` comes first and is open by default (its own stored choice)
+    this.storedTabKey = opts.plugin?.first
+      ? storedStringProp(`chat.${opts.plugin.key}.first.tab`, opts.plugin.key)
+      : storedStringProp(`chat.${opts.plugin ? opts.plugin.key + '.' : ''}tab`, 'discussion');
     if (!opts.kidMode) this.allTabs.push({ key: 'discussion' });
     if (opts.noteId) this.allTabs.push({ key: 'note' });
     if (opts.plugin && (opts.plugin.kidSafe || !opts.kidMode)) {
       opts.plugin.redraw = redraw;
-      this.allTabs.push(opts.plugin);
+      if (opts.plugin.first) this.allTabs.unshift(opts.plugin);
+      else this.allTabs.push(opts.plugin);
     }
     this.vm = {
       loading: false,

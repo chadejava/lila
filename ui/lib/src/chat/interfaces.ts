@@ -37,6 +37,7 @@ export interface ChatPlugin extends Tab {
   view(): VNode;
   kidSafe?: boolean; // default false
   redraw?: () => void; // populated by chat module, not you.
+  first?: boolean; // chessmen: M-321, the first tab and open by default (the Chessmen AI tab)
 }
 
 export interface ChatData {

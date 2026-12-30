@@ -26,6 +26,7 @@ import { pubsub } from 'lib/pubsub';
 import { type SocketSendOpts } from 'lib/socket';
 import { storage, once, storedBooleanProp, type LichessBooleanStorage } from 'lib/storage';
 import type { NodeCrazy } from 'lib/tree/types';
+import type { CmIdea } from 'lib/chat/chessmenGameAi'; // chessmen: M-321
 import type { QuestionOpts } from 'lib/types';
 import { toggleZenMode } from 'lib/view/zen';
 import {
@@ -73,6 +74,7 @@ export default class RoundController implements MoveRootCtrl {
   data: RoundData;
   socket: RoundSocket;
   chessground: CgApi;
+  cmIdea?: CmIdea; // chessmen: M-321, an idea of the Chessmen AI tab shown on the board
   clock?: ClockCtrl;
   corresClock?: CorresClockController;
   keyboardMove?: KeyboardMove;
@@ -263,10 +265,12 @@ export default class RoundController implements MoveRootCtrl {
   replaying = (): boolean => this.ply !== this.lastPly() && !this.data.local;
 
   userJump = (ply: Ply): void => {
+    const leftIdea = !!this.cmIdea; // chessmen: M-321, any move of the game leaves an idea of the Chessmen AI tab
+    this.cmIdea = undefined;
     this.toSubmit = undefined;
     this.promotion.dismiss();
     this.chessground.selectSquare(null);
-    if (ply !== this.ply && this.jump(ply)) site.sound.saySan(this.stepAt(this.ply).san, true);
+    if ((ply !== this.ply || leftIdea) && this.jump(ply)) site.sound.saySan(this.stepAt(this.ply).san, true);
     else this.redraw();
   };
 

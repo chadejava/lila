@@ -2,17 +2,51 @@
 // only asks the chess.men site (its api/play/game-ai, with the chess.men cookie). Who may ask, the facts, the words
 // for the model, the call and the log all stay on the site. The tab stays hidden until the site says it is on.
 // The answer comes as parts: text, a move of this game (click = show that position on the board) or a move of a
-// line that was not played (click = a small board with that position).
+// better idea that was not played (M-321: click = the BIG board shows the idea as a side line, framed in violet with
+// the label "Idea: 21.Qd1" and "Back to the game"; the moves come with the answer, so no call to the server).
 
 import { h, type VNode } from 'snabbdom';
 
 import type { ChatPlugin } from './interfaces';
-import { initMiniBoardWith } from '@/view';
 
 type Part =
   | { t: 'text'; v: string }
   | { t: 'ply'; ply: number; v: string }
-  | { t: 'line'; v: string; fen: string; uci: string; from: number };
+  | { t: 'line'; v: string; idea: string; ucis: string[]; from: number };
+
+// M-321: an idea shown on the big board. `from` is the ply of the move that was played instead.
+export interface CmIdea {
+  from: number;
+  ucis: string[];
+  label: string; // "Idea: 21.Qd1"
+  back: string; // "Back to the game"
+}
+
+// what the page (analysis or round) does for the tab
+export interface CmAiHost {
+  jump: (ply: number) => void; // a move of the game: also leaves an idea
+  idea: (idea: CmIdea) => void; // show an idea on the big board
+}
+
+// the label on the edge of the board's frame and the button beside it; the page adds the class cm-idea to its board
+export const cmIdeaBar = (idea: CmIdea, back: () => void): VNode =>
+  h('div.cm-idea__bar', [
+    h('span.cm-idea__label', idea.label),
+    h(
+      'button.button.button-thin.cm-idea__back',
+      { attrs: { type: 'button' }, on: { click: back } },
+      idea.back,
+    ),
+  ]);
+
+// a board out of sight (a phone, where the tab is below the board) is scrolled into view; the chat itself never moves
+export const cmShowBoard = (): void => {
+  const board = document.querySelector('.main-board');
+  if (!board) return;
+  const r = board.getBoundingClientRect();
+  if (r.top < 0 || r.bottom > window.innerHeight)
+    board.scrollIntoView({ block: 'center', behavior: 'smooth' });
+};
 
 interface Texts {
   tab: string;
@@ -22,6 +56,9 @@ interface Texts {
   wait: string;
   notPlayed: string;
   back: string;
+  played?: string;
+  idea?: string;
+  ideaLabel?: string;
   metaTitle?: string;
   quick: string[];
 }
@@ -43,8 +80,7 @@ export const chessmenGameAi = (
   siteMenuUrl: string,
   gameId: string,
   number: string,
-  orientation: Color,
-  jump: (ply: number) => void,
+  host: CmAiHost,
 ): ChatPlugin | undefined => {
   let site: string;
   try {
@@ -59,11 +95,11 @@ export const chessmenGameAi = (
   let keyNote = '';
   let settings: Link | undefined;
   let busy = false;
-  let board: Part | undefined;
   const turns: Turn[] = [];
 
   const plugin: ChatPlugin = {
     key: 'chessmenAi',
+    first: true, // M-321: the first tab, open by default
     name: 'Chessmen AI',
     kidSafe: true,
     isDisabled: () => !texts,
@@ -92,7 +128,6 @@ export const chessmenGameAi = (
     const turn: Turn = { q };
     turns.push(turn);
     busy = true;
-    board = undefined;
     redraw();
     const body = new URLSearchParams({ game: gameId, n: number, q, lang });
     fetch(url, { method: 'POST', credentials: 'include', body })
@@ -115,15 +150,24 @@ export const chessmenGameAi = (
 
   const renderPart = (p: Part): VNode | string => {
     if (p.t === 'text') return p.v;
-    if (p.t === 'ply') return h('a.cm-gai__move', { on: { click: () => jump(p.ply) } }, p.v);
+    if (p.t === 'ply')
+      return h(
+        'a.cm-gai__move',
+        { attrs: { title: texts?.played || '' }, on: { click: () => host.jump(p.ply) } },
+        p.v,
+      );
     return h(
       'a.cm-gai__move.cm-gai__move--line',
       {
+        attrs: { title: texts?.idea || '' },
         on: {
-          click: () => {
-            board = p;
-            redraw();
-          },
+          click: () =>
+            host.idea({
+              from: p.from,
+              ucis: p.ucis,
+              label: (texts?.ideaLabel || '{0}').replace('{0}', p.idea),
+              back: texts?.back || '',
+            }),
         },
       },
       p.v,
@@ -144,39 +188,6 @@ export const chessmenGameAi = (
       ]);
     return h('div.cm-gai', [
       h('p.cm-gai__intro', t.intro),
-      board?.t === 'line'
-        ? h('div.cm-gai__board', [
-            h('div.cm-gai__label', t.notPlayed),
-            h('div.mini-board.cg-wrap.is2d', {
-              key: board.fen,
-              hook: {
-                insert: vn =>
-                  initMiniBoardWith(vn.elm as HTMLElement, {
-                    fen: (board as { fen: string }).fen,
-                    orientation,
-                    lastMove: [
-                      (board as { uci: string }).uci.slice(0, 2),
-                      (board as { uci: string }).uci.slice(2, 4),
-                    ] as Key[],
-                  }),
-              },
-            }),
-            h(
-              'button.button.button-empty.cm-gai__back',
-              {
-                on: {
-                  click: () => {
-                    const from = (board as { from: number }).from;
-                    board = undefined;
-                    jump(from - 1);
-                    redraw();
-                  },
-                },
-              },
-              t.back,
-            ),
-          ])
-        : null,
       h(
         'div.cm-gai__turns',
         turns.map(turn =>

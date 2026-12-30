@@ -12,7 +12,11 @@ import { text as xhrText } from 'lib/xhr';
 import RoundController from './ctrl';
 import type { RoundData, RoundOpts, SocketInEvents } from './interfaces';
 import { tourStandingCtrl, type TourStandingCtrl } from './tourStanding';
-import { chessmenGameAi } from 'lib/chat/chessmenGameAi'; // chessmen: M-316
+import { chessmenGameAi, cmShowBoard } from 'lib/chat/chessmenGameAi'; // chessmen: M-316, M-321
+import { uciToMove } from '@lichess-org/chessground/util';
+import { Chess } from 'chessops/chess';
+import { makeFen, parseFen } from 'chessops/fen';
+import { parseUci } from 'chessops/util';
 import { main as view } from './view/main';
 
 export async function initModule(opts: RoundOpts): Promise<RoundController> {
@@ -118,7 +122,31 @@ async function boot(
     const cmMenu = document.querySelector<HTMLElement>('#top [data-cm-menu]')?.dataset.cmMenu;
     const me = myUserId();
     if (!chat.plugin && chat.noteId && finished(data) && cmMenu && me)
-      chat.plugin = chessmenGameAi(cmMenu, data.game.id, me, data.player.color, ply => ctrl.userJump(ply));
+      chat.plugin = chessmenGameAi(cmMenu, data.game.id, me, {
+        jump: ply => ctrl.userJump(ply),
+        // M-321: the round page has no side lines: the board shows the idea's position, framed, until a move of the game
+        idea: idea => {
+          const step = ctrl.data.steps.find(s => s.ply === idea.from - 1);
+          const pos = step && parseFen(step.fen).chain(setup => Chess.fromSetup(setup));
+          if (!pos?.isOk) return;
+          const chess = pos.value;
+          for (const uci of idea.ucis) {
+            const move = parseUci(uci);
+            if (!move || !chess.isLegal(move)) return;
+            chess.play(move);
+          }
+          ctrl.chessground.set({
+            fen: makeFen(chess.toSetup()),
+            lastMove: uciToMove(idea.ucis[idea.ucis.length - 1]),
+            check: chess.isCheck(),
+            turnColor: chess.turn,
+            movable: { color: undefined },
+          });
+          ctrl.cmIdea = idea;
+          ctrl.redraw();
+          cmShowBoard();
+        },
+      });
     if (chat.noteId && (chat.noteAge || 0) < 10) chat.noteText = '';
     chat.instance = standaloneChat(chat);
     if (!data.tournament && !data.simul && !data.swiss) {

@@ -1,4 +1,5 @@
 import { render as renderKeyboardMove } from 'keyboard-move';
+import { cmIdeaBar } from 'lib/chat/chessmenGameAi'; // chessmen: M-321
 import { renderVoiceBar } from 'voice';
 
 import { displayColumns, isTouchDevice } from 'lib/device';
@@ -44,6 +45,7 @@ export function main(ctrl: RoundController): VNode {
       hl(
         'div.round__app__board.main-board' + (hideBoard ? '.blindfold' : ''),
         {
+          class: { 'cm-idea': !!ctrl.cmIdea }, // chessmen: M-321
           hook:
             'ontouchstart' in window || !storage.boolean('scrollMoves').getOrDefault(true)
               ? undefined
@@ -61,7 +63,11 @@ export function main(ctrl: RoundController): VNode {
                   false,
                 ),
         },
-        [renderGround(ctrl), ctrl.promotion.view(d.game.variant.key === 'antichess')],
+        [
+          renderGround(ctrl),
+          ctrl.promotion.view(d.game.variant.key === 'antichess'),
+          ctrl.cmIdea && cmIdeaBar(ctrl.cmIdea, () => ctrl.userJump(ctrl.cmIdea!.from)), // chessmen: M-321
+        ],
       ),
       ctrl.voiceMove && renderVoiceBar(ctrl.voiceMove.ctrl, ctrl.redraw),
       crazyView(ctrl, topColor, 'top') || materialDiffs[0],

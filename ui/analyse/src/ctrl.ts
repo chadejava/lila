@@ -24,7 +24,7 @@ import AnalysisSession from 'lib/analysis/session';
 import { CevalCtrl, sanIrreversible, type CevalHandler, type CevalOpts } from 'lib/ceval';
 import { ChatCtrl } from 'lib/chat/chatCtrl';
 import { myUserId } from 'lib';
-import { chessmenGameAi } from 'lib/chat/chessmenGameAi'; // chessmen: M-316
+import { chessmenGameAi, cmShowBoard, type CmIdea } from 'lib/chat/chessmenGameAi'; // chessmen: M-316, M-321
 import { displayColumns } from 'lib/device';
 import { playable, fenToEpd, validUci, finished } from 'lib/game';
 import { plyColor } from 'lib/game/chess';
@@ -145,6 +145,7 @@ export default class AnalyseCtrl implements CevalHandler {
   requestInitialPly?: number; // start ply from the URL location hash
   nvui?: NvuiPlugin;
   pvUciQueue: Uci[] = [];
+  cmIdeas: (CmIdea & { root: TreePath })[] = []; // chessmen: M-321, ideas of the Chessmen AI tab, as side lines
   keyboardMove?: KeyboardMove;
   publishedEvalEngine?: AnalysisEngineInfo;
 
@@ -214,9 +215,12 @@ export default class AnalyseCtrl implements CevalHandler {
       const me = myUserId();
       const cmAi =
         !this.opts.chat.plugin && !this.study && this.opts.chat.noteId && cmMenu && me && this.data.game.id
-          ? chessmenGameAi(cmMenu, this.data.game.id, me, this.data.player.color, ply => {
-              this.jumpToMain(ply);
-              this.redraw();
+          ? chessmenGameAi(cmMenu, this.data.game.id, me, {
+              jump: ply => {
+                this.jumpToMain(ply);
+                this.redraw();
+              },
+              idea: idea => this.cmShowIdea(idea),
             })
           : undefined;
       if (cmAi) this.opts.chat.plugin = cmAi;
@@ -491,6 +495,22 @@ export default class AnalyseCtrl implements CevalHandler {
   mainlinePlyToPath(ply: Ply): TreePath {
     return treeOps.takePathWhile(this.mainline, n => n.ply <= ply);
   }
+
+  // chessmen: M-321, an idea of the Chessmen AI tab becomes a side line on the big board (the player can go on from
+  // it with the pieces and the engine); the board is framed while the current path is in it (see cmIdea)
+  cmShowIdea = (idea: CmIdea): void => {
+    const base = this.mainlinePlyToPath(idea.from - 1);
+    this.userJump(base);
+    this.playUciList(idea.ucis.slice());
+    if (this.path.length <= base.length) return this.redraw();
+    const root = this.path.slice(0, base.length + 2);
+    this.cmIdeas = [...this.cmIdeas.filter(i => i.root !== root), { ...idea, root }];
+    this.redraw();
+    cmShowBoard();
+  };
+
+  cmIdea = (): (CmIdea & { root: TreePath }) | undefined =>
+    this.onMainline ? undefined : this.cmIdeas.find(i => this.path.startsWith(i.root));
 
   jumpToMain = (ply: Ply): void => {
     this.userJump(this.mainlinePlyToPath(ply));

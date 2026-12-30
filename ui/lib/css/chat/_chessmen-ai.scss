@@ -44,32 +44,12 @@
     font-weight: bold;
     cursor: pointer;
     white-space: nowrap;
+    color: $c-good; // M-321: a move of the game
 
     &--line {
-      color: $c-secondary;
+      color: var(--cm-idea-text); // M-321: an idea, the same colour as the board's frame
       text-decoration: underline dotted;
     }
-  }
-
-  &__board {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    text-align: center;
-    gap: 0.4em;
-
-    .mini-board {
-      flex: none;
-      width: 13rem;
-      height: 13rem;
-      padding: 0;
-      margin: 0 auto;
-    }
-  }
-
-  &__label {
-    color: $c-secondary;
-    font-size: 0.9em;
   }
 
   &__quick {
@@ -105,4 +85,66 @@
 .cm-gai__meta {
   color: $c-font-dimmer;
   font-size: 0.8em;
+}
+
+// M-321: an idea of the Chessmen AI tab on the big board. One colour means "idea": violet, or orange on the boards where
+// violet is hard to see (purple, pink). The board's own colours never change; the label is always there too.
+body {
+  --cm-idea: #8b5cf6;
+  --cm-idea-text: #9f7aea;
+  --cm-idea-square: rgb(139 92 246 / 0.55);
+}
+
+body[data-board='purple'],
+body[data-board='purple-diag'],
+body[data-board='pink'] {
+  --cm-idea: #f08c00;
+  --cm-idea-text: #f08c00;
+  --cm-idea-square: rgb(240 140 0 / 0.6);
+}
+
+.main-board.cm-idea {
+  .cg-wrap {
+    outline: 3px solid var(--cm-idea);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  cg-board square.last-move {
+    background: var(--cm-idea-square) !important;
+  }
+}
+
+.cm-idea__bar {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: -5px;
+  z-index: 3;
+  display: flex;
+  align-items: stretch;
+  gap: 0.4em;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+.cm-idea__label {
+  padding: 0.1em 0.6em;
+  border-radius: 4px 4px 0 0;
+  background: var(--cm-idea);
+  color: #fff;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.cm-idea__back.button {
+  pointer-events: auto;
+  padding: 0.1em 0.6em;
+  border: 1px solid var(--cm-idea);
+  border-radius: 4px 4px 0 0;
+  background: $c-bg-box;
+  color: $c-font;
+  text-transform: none;
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
