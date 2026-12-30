@@ -33,17 +33,9 @@ final class Study(
 
   private def pgnDump = env.study.pgnDump
 
-  /* chessmen M-305: the language choice of the lists All studies, Topics and Search (None when Study on Play is off) */
+  /* chessmen M-308: the lists All studies, Topics and Search show the page language (None when Study on Play is off) */
   private def cmLangFilter(using ctx: Context): Option[String] =
-    chessmenOn.so(lila.study.ChessmenStudyLang.filter(lila.study.ChessmenStudyLang.choice(ctx.req, ctx.lang)))
-  private def cmLangKeep(res: Result)(using ctx: Context): Result =
-    lila.study.ChessmenStudyLang
-      .chosenNow(ctx.req)
-      .filter(_ => chessmenOn)
-      .fold(res): c =>
-        res.withCookies(
-          Cookie(lila.study.ChessmenStudyLang.cookieName, c, maxAge = Some(365 * 24 * 3600), httpOnly = false)
-        )
+    chessmenOn.option(lila.study.ChessmenStudyLang.ofLang(ctx.lang))
 
   def search(text: String, page: Int, order: Option[StudyOrder]) =
     OpenOrScopedBody(parse.anyContent)(_.Study.Read, _.Web.Mobile):
@@ -63,7 +55,7 @@ final class Study(
                   Ok.page(views.study.list.all(pag, Orders.default)),
                   apiStudies(pag)
                 )
-              yield cmLangKeep(res)
+              yield res
             case Some(clean) =>
               limit.enumeration.search(rateLimited):
                 // chessmen M-291: no search service on Play; names in MongoDB instead
@@ -74,7 +66,7 @@ final class Study(
                     negotiate(
                       Ok.page(views.study.list.search(pag, order | StudyOrder.relevant, text)),
                       apiStudies(pag)
-                    ).map(cmLangKeep)
+                    )
 
   def homeLang = LangPage(routes.Study.allDefault())(allResults(StudyOrder.hot, 1))
 
@@ -97,7 +89,7 @@ final class Study(
               Ok.page(views.study.list.all(pag, order)),
               apiStudies(pag)
             )
-          yield cmLangKeep(res)
+          yield res
 
   def byOwnerDefault(username: UserStr, page: Int) =
     byOwner(username, Orders.default, page)
@@ -170,7 +162,7 @@ final class Study(
           ,
           apiStudies(pag)
         )
-      yield cmLangKeep(res)
+      yield res
 
   private def preloadMembers(pag: Paginator[StudyModel.WithChaptersAndLiked]) =
     env.user.lightUserApi.preloadMany(

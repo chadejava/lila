@@ -139,7 +139,6 @@ final class StudyListUi(helpers: Helpers, bits: StudyBits):
               formatToggle,
               bits.newForm()
             ),
-            cmLangChoice, // chessmen M-305
             paginate(pag, routes.Study.search(text, 1, order.some))
           )
         )
@@ -183,7 +182,6 @@ final class StudyListUi(helpers: Helpers, bits: StudyBits):
               formatToggle,
               bits.newForm()
             ),
-            (active == StudyGroup.all).option(cmLangChoice), // chessmen M-305
             topics.map: ts =>
               div(cls := "box__pad")(topic.topicsList(ts, StudyOrder.mine)),
             paginate(pag, url(order))
@@ -258,23 +256,6 @@ final class StudyListUi(helpers: Helpers, bits: StudyBits):
       )
     )
 
-  /* chessmen M-305: English / Bahasa Indonesia / All languages above All studies, Topics and Search (kept in a
-   * cookie by the controller); a study without a language shows in every choice */
-  def cmLangChoice(using ctx: Context): Option[Tag] =
-    lila.core.chessmenStudy.enabled.option:
-      val current = lila.study.ChessmenStudyLang.choice(ctx.req, ctx.lang)
-      val keep = ctx.req.queryString.view
-        .filterKeys(k => k != "show" && k != "page")
-        .toList
-        .flatMap((k, vs) => vs.map(v => s"${k}=${java.net.URLEncoder.encode(v, "UTF-8")}"))
-      def url(code: String) = s"${ctx.req.path}?${(keep :+ s"show=$code").mkString("&")}"
-      val choices = lila.study.ChessmenStudyLang.all :+
-        ("all" -> lila.core.chessmen.text(ctx.lang.language, "study.cm.langAll"))
-      div(cls := "cm-study-lang")(
-        choices.map: (code, name) =>
-          a(href := url(code), cls := List("active" -> (code == current)))(name)
-      )
-
   def searchForm(placeholder: String, value: String, order: StudyOrder) =
     form(cls := "search", action := routes.Study.search(), method := "get")(
       form3.hidden("order", order.key),
@@ -344,7 +325,6 @@ final class StudyListUi(helpers: Helpers, bits: StudyBits):
                 formatToggle,
                 bits.newForm()
               ),
-              cmLangChoice, // chessmen M-305
               myTopics.ifTrue(order == StudyOrder.mine).map { ts =>
                 div(cls := "box__pad")(
                   topicsList(ts, StudyOrder.mine)

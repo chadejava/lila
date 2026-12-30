@@ -53,8 +53,11 @@ final class StudyPager(
   }
 
   /* chessmen M-305: only studies in this language, or without a language (None = every language) */
+  // chessmen M-308: a study without a language counts as English
   private def langSelect(lang: Option[String]) =
-    lang.so(l => bdoc("lang" -> bdoc("$in" -> List(BSONString(l), BSONNull))))
+    lang.so: l =>
+      if l == ChessmenStudyLang.default then bdoc("lang" -> bdoc("$in" -> List(BSONString(l), BSONNull)))
+      else bdoc("lang" -> l)
 
   def all(order: StudyOrder, page: Int, lang: Option[String] = None)(using Option[Me], StudyFormat) =
     val showFeatured = (order == StudyOrder.hot || order == StudyOrder.popular) && page == 1
