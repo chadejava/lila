@@ -334,6 +334,14 @@ final class ChessmenApi(env: Env) extends LilaController(env):
   private def boardDotsJson(number: String, mode: Option[lila.round.ChessmenBoardDots.Mode], shown: Boolean, rating: Option[Int]) =
     JsonOk(Json.obj("number" -> number, "mode" -> mode.map(_.key), "shown" -> shown, "rating" -> rating))
 
+  /* chessmen: M-314
+   * GET /api/chessmen/player/:number/board -> {"number", "theme"}: the 2D board chosen on Play (a known theme name;
+   *   the chess.men board when the player never chose one). Read only; the chess.men site matches it by colour. */
+  def boardGet(number: String) = Signed: _ =>
+    env.pref.api
+      .get(UserName(number).id, _.realTheme.name)
+      .map(theme => JsonOk(Json.obj("number" -> number, "theme" -> theme)))
+
   def boardDotsGet(number: String) = Signed: _ =>
     env.round.chessmenBoardDots
       .state(UserName(number).id)
