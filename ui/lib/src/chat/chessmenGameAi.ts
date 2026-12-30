@@ -25,10 +25,16 @@ interface Texts {
   quick: string[];
 }
 
+interface Link {
+  url: string;
+  label: string;
+}
+
 interface Turn {
   q: string;
   parts?: Part[];
   message?: string;
+  link?: Link;
 }
 
 export const chessmenGameAi = (
@@ -47,6 +53,9 @@ export const chessmenGameAi = (
   const lang = document.documentElement.lang?.startsWith('id') ? 'id' : 'en';
   const url = `${site}/api/play/game-ai`;
   let texts: Texts | undefined;
+  let hasKey = false;
+  let keyNote = '';
+  let settings: Link | undefined;
   let busy = false;
   let board: Part | undefined;
   const turns: Turn[] = [];
@@ -60,11 +69,16 @@ export const chessmenGameAi = (
   };
   const redraw = () => plugin.redraw?.();
 
-  fetch(`${url}?game=${gameId}&n=${number}&lang=${lang}`, { credentials: 'include' })
+  fetch(`${url}?game=${gameId}&n=${number}&lang=${lang}`, {
+    credentials: 'include',
+  })
     .then(r => (r.ok ? r.json() : undefined))
     .then(d => {
       if (d?.on && d.texts) {
         texts = d.texts;
+        hasKey = !!d.hasKey;
+        keyNote = d.keyNote || '';
+        settings = d.link;
         redraw();
       }
     })
@@ -83,7 +97,11 @@ export const chessmenGameAi = (
       .then(r => (r.ok ? r.json() : undefined))
       .then(d => {
         if (d?.state === 'ok') turn.parts = d.parts;
-        else turn.message = d?.message || '…';
+        else {
+          turn.message = d?.message || '…';
+          turn.link = d?.link;
+          if (d?.state === 'nokey' || d?.state === 'wrong' || d?.state === 'nocredit') hasKey = false;
+        }
       })
       .catch(() => (turn.message = '…'))
       .finally(() => {
@@ -94,8 +112,7 @@ export const chessmenGameAi = (
 
   const renderPart = (p: Part): VNode | string => {
     if (p.t === 'text') return p.v;
-    if (p.t === 'ply')
-      return h('a.cm-gai__move', { on: { click: () => jump(p.ply) } }, p.v);
+    if (p.t === 'ply') return h('a.cm-gai__move', { on: { click: () => jump(p.ply) } }, p.v);
     return h(
       'a.cm-gai__move.cm-gai__move--line',
       {
@@ -110,9 +127,18 @@ export const chessmenGameAi = (
     );
   };
 
+  const linkView = (l?: Link) =>
+    l && /^https?:\/\//.test(l.url) ? h('a.cm-gai__link', { attrs: { href: l.url } }, l.label) : null;
+
   function view(): VNode {
     if (!texts) return h('div.cm-gai');
     const t = texts;
+    if (!hasKey && turns.length === 0)
+      return h('div.cm-gai', [
+        h('p.cm-gai__intro', t.intro),
+        h('p.cm-gai__a--note', keyNote),
+        linkView(settings),
+      ]);
     return h('div.cm-gai', [
       h('p.cm-gai__intro', t.intro),
       board?.t === 'line'
@@ -156,44 +182,53 @@ export const chessmenGameAi = (
             turn.parts
               ? h('div.cm-gai__a', turn.parts.map(renderPart))
               : turn.message
-                ? h('div.cm-gai__a.cm-gai__a--note', turn.message)
+                ? h('div.cm-gai__a.cm-gai__a--note', [turn.message, ' ', linkView(turn.link)])
                 : h('div.cm-gai__a.cm-gai__a--wait', t.wait),
           ]),
         ),
       ),
-      turns.length === 0
-        ? h(
-            'div.cm-gai__quick',
-            t.quick.map(q => h('button.button.button-empty', { on: { click: () => ask(q) } }, q)),
-          )
-        : null,
-      h(
-        'form.cm-gai__form',
-        {
-          on: {
-            submit: (e: Event) => {
-              e.preventDefault();
-              const input = (e.target as HTMLFormElement).querySelector('textarea')!;
-              ask(input.value);
-              input.value = '';
-            },
-          },
-        },
-        [
-          h('textarea.cm-gai__input', {
-            attrs: { placeholder: t.placeholder, maxlength: 400, rows: 2, disabled: busy },
-            on: {
-              keydown: (e: KeyboardEvent) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+      !hasKey
+        ? null
+        : turns.length === 0
+          ? h(
+              'div.cm-gai__quick',
+              t.quick.map(q => h('button.button.button-empty', { on: { click: () => ask(q) } }, q)),
+            )
+          : null,
+      !hasKey
+        ? null
+        : h(
+            'form.cm-gai__form',
+            {
+              on: {
+                submit: (e: Event) => {
                   e.preventDefault();
-                  (e.target as HTMLTextAreaElement).form?.requestSubmit();
-                }
+                  const input = (e.target as HTMLFormElement).querySelector('textarea')!;
+                  ask(input.value);
+                  input.value = '';
+                },
               },
             },
-          }),
-          h('button.button.cm-gai__ask', { attrs: { type: 'submit', disabled: busy } }, t.ask),
-        ],
-      ),
+            [
+              h('textarea.cm-gai__input', {
+                attrs: {
+                  placeholder: t.placeholder,
+                  maxlength: 400,
+                  rows: 2,
+                  disabled: busy,
+                },
+                on: {
+                  keydown: (e: KeyboardEvent) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      (e.target as HTMLTextAreaElement).form?.requestSubmit();
+                    }
+                  },
+                },
+              }),
+              h('button.button.cm-gai__ask', { attrs: { type: 'submit', disabled: busy } }, t.ask),
+            ],
+          ),
     ]);
   }
 
