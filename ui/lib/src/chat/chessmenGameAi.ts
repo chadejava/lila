@@ -4,6 +4,9 @@
 // The answer comes as parts: text, a move of this game (click = show that position on the board) or a move of a
 // better idea that was not played (M-321: click = the BIG board shows the idea as a side line, framed in violet with
 // the label "Idea: 21.Qd1" and "Back to the game"; the moves come with the answer, so no call to the server).
+// M-327: a question is a job on the site. While it works, the tab shows a calm line with the real step and asks the
+// site every 3 seconds how far it is (never Claude). Each question has its own id: sending it again (a lost reply,
+// a reload) finds the same job, so the tab never makes the member pay twice. Only "Try again" asks again.
 
 import { h, type VNode } from 'snabbdom';
 
@@ -71,6 +74,9 @@ interface Texts {
   ideaLabel?: string;
   metaTitle?: string;
   quick: string[];
+  thinking?: string[]; // M-327: game, moments, comparing, writing
+  lost?: string;
+  retry?: string;
 }
 
 interface Link {
@@ -84,7 +90,22 @@ interface Turn {
   message?: string;
   link?: Link;
   meta?: string;
+  job?: string; // M-327: the question's id while the site works on it
+  step?: string;
+  since: number; // when the question (or its current step) started, for the thinking line
+  stepSince: number;
+  fails: number; // checks in a row without a reply
+  retry?: boolean; // failed or too slow: "Try again"
 }
+
+// M-327: a site answer that may be tried again by the member (never automatically)
+const retryable = (state?: string) =>
+  state === 'timeout' || state === 'error' || state === 'gone' || state === 'busy' || !state;
+
+const newJobId = (): string =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
 
 export const chessmenGameAi = (
   siteMenuUrl: string,
@@ -106,6 +127,7 @@ export const chessmenGameAi = (
   let settings: Link | undefined;
   let busy = false;
   const turns: Turn[] = [];
+  let timer: number | undefined;
 
   const plugin: ChatPlugin = {
     key: 'chessmenAi',
@@ -127,36 +149,133 @@ export const chessmenGameAi = (
         hasKey = !!d.hasKey;
         keyNote = d.keyNote || '';
         settings = d.link;
+        if (d.open?.job && d.open.q) {
+          // M-327: a question still open from before a reload: follow it, never send it again
+          const now = Date.now();
+          turns.push({ q: d.open.q, job: d.open.job, step: 'game', since: now, stepSince: now, fails: 0 });
+          busy = true;
+          tick();
+        }
         redraw();
       }
     })
     .catch(() => {}); // no site, no tab: the game page works as usual
 
+  const finish = (turn: Turn, d: any) => {
+    turn.job = undefined;
+    turn.fails = 0;
+    turn.meta = typeof d?.meta === 'string' ? d.meta : undefined;
+    if (d?.state === 'ok') turn.parts = d.parts;
+    else {
+      turn.message = d?.message || '…';
+      turn.link = d?.link;
+      turn.retry = retryable(d?.state);
+      if (d?.state === 'nokey' || d?.state === 'wrong' || d?.state === 'nocredit') hasKey = false;
+    }
+    busy = false;
+    clearTimeout(timer);
+    timer = undefined;
+    redraw();
+  };
+
+  // a reply from the site: still working (the step), or the answer
+  const handle = (turn: Turn, d: any) => {
+    turn.fails = 0;
+    if (d?.state !== 'working') return finish(turn, d);
+    if (d.step && d.step !== turn.step) {
+      turn.step = d.step;
+      turn.stepSince = Date.now();
+    }
+  };
+
+  const failed = (turn: Turn) => {
+    turn.fails++;
+  };
+
+  // M-327: every second the thinking line may change; every 3 seconds one light check at the site (never Claude).
+  // No checks while the tab is out of sight or the page is hidden; they stop when the answer is there.
+  let lastCheck = 0;
+  const tick = () => {
+    clearTimeout(timer);
+    const turn = turns.find(t => t.job);
+    if (!turn) return (timer = undefined);
+    redraw();
+    const shown = !document.hidden && !!document.querySelector('.cm-gai__turns');
+    if (shown && Date.now() - lastCheck >= 3000) {
+      lastCheck = Date.now();
+      fetch(`${url}?game=${gameId}&n=${number}&job=${encodeURIComponent(turn.job!)}&lang=${lang}`, {
+        credentials: 'include',
+      })
+        .then(r => (r.ok ? r.json() : Promise.reject()))
+        .then(d => turn.job && handle(turn, d))
+        .catch(() => turn.job && failed(turn))
+        .finally(redraw);
+    }
+    timer = setTimeout(tick, 1000);
+  };
+
+  const send = (turn: Turn) => {
+    const now = Date.now();
+    Object.assign(turn, {
+      parts: undefined,
+      message: undefined,
+      link: undefined,
+      meta: undefined,
+      retry: false,
+      job: newJobId(),
+      step: 'game',
+      since: now,
+      stepSince: now,
+      fails: 0,
+    });
+    busy = true;
+    lastCheck = now; // the first check comes 3 seconds after the question
+    redraw();
+    const body = new URLSearchParams({ game: gameId, n: number, q: turn.q, lang, job: turn.job! });
+    fetch(url, { method: 'POST', credentials: 'include', body })
+      .then(r => (r.ok ? r.json() : Promise.reject()))
+      .then(d => turn.job && handle(turn, d))
+      .catch(() => turn.job && failed(turn)) // the checks find out whether the site got it; never sent again
+      .finally(() => {
+        if (turn.job) tick();
+      });
+  };
+
   const ask = (q: string) => {
     q = q.trim();
     if (!q || busy || !texts) return;
-    const turn: Turn = { q };
+    const now = Date.now();
+    const turn: Turn = { q, since: now, stepSince: now, fails: 0 };
     turns.push(turn);
-    busy = true;
-    redraw();
-    const body = new URLSearchParams({ game: gameId, n: number, q, lang });
-    fetch(url, { method: 'POST', credentials: 'include', body })
-      .then(r => (r.ok ? r.json() : undefined))
-      .then(d => {
-        turn.meta = typeof d?.meta === 'string' ? d.meta : undefined;
-        if (d?.state === 'ok') turn.parts = d.parts;
-        else {
-          turn.message = d?.message || '…';
-          turn.link = d?.link;
-          if (d?.state === 'nokey' || d?.state === 'wrong' || d?.state === 'nocredit') hasKey = false;
-        }
-      })
-      .catch(() => (turn.message = '…'))
-      .finally(() => {
-        busy = false;
-        redraw();
-      });
+    send(turn);
   };
+
+  // M-327: the words of the real step; while Claude works: "comparing", then "writing"; unknown: they rotate
+  const thinkingLine = (turn: Turn): string => {
+    const w = texts?.thinking?.length === 4 ? texts.thinking : undefined;
+    if (!w) return texts?.wait || '…';
+    const inStep = Date.now() - turn.stepSince;
+    switch (turn.step) {
+      case 'game':
+        return w[0];
+      case 'moments':
+        return w[1];
+      case 'asking':
+        return inStep < 3000 ? w[2] : w[3];
+      case 'writing':
+        return w[3];
+      default:
+        return w[Math.floor((Date.now() - turn.since) / 2500) % 4];
+    }
+  };
+
+  const waitView = (turn: Turn): VNode =>
+    turn.fails >= 2
+      ? h('div.cm-gai__a.cm-gai__a--wait.cm-gai__think', [texts?.lost || '…', h('span.cm-gai__dots')])
+      : h('div.cm-gai__a.cm-gai__a--wait.cm-gai__think', { attrs: { 'aria-live': 'polite' } }, [
+          thinkingLine(turn),
+          h('span.cm-gai__dots'),
+        ]);
 
   const renderPart = (p: Part): VNode | string => {
     if (p.t === 'text') return p.v;
@@ -206,8 +325,19 @@ export const chessmenGameAi = (
             turn.parts
               ? h('div.cm-gai__a', turn.parts.map(renderPart))
               : turn.message
-                ? h('div.cm-gai__a.cm-gai__a--note', [turn.message, ' ', linkView(turn.link)])
-                : h('div.cm-gai__a.cm-gai__a--wait', t.wait),
+                ? h('div.cm-gai__a.cm-gai__a--note', [
+                    turn.message,
+                    ' ',
+                    linkView(turn.link),
+                    turn.retry && hasKey && !busy
+                      ? h(
+                          'button.button.button-thin.cm-gai__retry',
+                          { attrs: { type: 'button' }, on: { click: () => send(turn) } },
+                          t.retry || '↻',
+                        )
+                      : null,
+                  ])
+                : waitView(turn),
             turn.meta ? h('div.cm-gai__meta', { attrs: { title: t.metaTitle || '' } }, turn.meta) : null,
           ]),
         ),

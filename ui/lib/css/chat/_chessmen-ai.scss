@@ -31,13 +31,38 @@
   }
 
   &__a {
-    white-space: pre-wrap;
+    white-space: pre-wrap; // M-327: the empty line between paragraphs shows
 
     &--wait,
     &--note {
       color: $c-font-dim;
       font-style: italic;
     }
+  }
+
+  // M-327: the thinking line, with three quiet dots
+  &__think {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4em;
+  }
+
+  &__dots {
+    display: inline-block;
+    width: 1.6em;
+    height: 0.4em;
+    background: radial-gradient(circle, currentColor 45%, transparent 50%) 0 50% / 0.4em 0.4em repeat-x;
+    opacity: 0.6;
+    animation: cm-gai-dots 1.6s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  &__retry {
+    margin-inline-start: 0.4em;
+    font-style: normal;
   }
 
   &__move {
@@ -157,4 +182,15 @@ body[data-board='pink'] {
   text-transform: none;
   font-size: 0.85rem;
   white-space: nowrap;
+}
+
+// M-327
+@keyframes cm-gai-dots {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.8;
+  }
 }
