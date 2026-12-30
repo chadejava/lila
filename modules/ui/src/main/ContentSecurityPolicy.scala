@@ -20,7 +20,8 @@ case class ContentSecurityPolicy(
 
   def withLegacyUnsafeInlineScripts = copy(scriptSrc = "'unsafe-inline'" :: scriptSrc)
 
-  def withExternalEngine(url: String) = copy(connectSrc = url :: connectSrc)
+  // chessmen: M-331, an empty endpoint (no external engine service) adds nothing
+  def withExternalEngine(url: String) = if url.isEmpty then this else copy(connectSrc = url :: connectSrc)
 
   def withGoogleForm = copy(frameSrc = "https://docs.google.com" :: frameSrc)
 
