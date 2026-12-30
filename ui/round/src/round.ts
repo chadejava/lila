@@ -12,7 +12,7 @@ import { text as xhrText } from 'lib/xhr';
 import RoundController from './ctrl';
 import type { RoundData, RoundOpts, SocketInEvents } from './interfaces';
 import { tourStandingCtrl, type TourStandingCtrl } from './tourStanding';
-import { chessmenGameAi } from './chessmenGameAi'; // chessmen: M-316
+import { chessmenGameAi } from 'lib/chat/chessmenGameAi'; // chessmen: M-316
 import { main as view } from './view/main';
 
 export async function initModule(opts: RoundOpts): Promise<RoundController> {

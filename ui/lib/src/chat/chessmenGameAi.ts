@@ -6,8 +6,8 @@
 
 import { h, type VNode } from 'snabbdom';
 
-import type { ChatPlugin } from 'lib/chat/interfaces';
-import { initMiniBoardWith } from 'lib/view';
+import type { ChatPlugin } from './interfaces';
+import { initMiniBoardWith } from '@/view';
 
 type Part =
   | { t: 'text'; v: string }

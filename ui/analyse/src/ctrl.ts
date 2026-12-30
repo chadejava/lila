@@ -23,6 +23,8 @@ import {
 import AnalysisSession from 'lib/analysis/session';
 import { CevalCtrl, sanIrreversible, type CevalHandler, type CevalOpts } from 'lib/ceval';
 import { ChatCtrl } from 'lib/chat/chatCtrl';
+import { myUserId } from 'lib';
+import { chessmenGameAi } from 'lib/chat/chessmenGameAi'; // chessmen: M-316
 import { displayColumns } from 'lib/device';
 import { playable, fenToEpd, validUci, finished } from 'lib/game';
 import { plyColor } from 'lib/game/chess';
@@ -207,6 +209,14 @@ export default class AnalyseCtrl implements CevalHandler {
       site.redirect('/analysis');
     }
     if (this.opts.chat && !this.isEmbed) {
+      // chessmen: M-316, the Chessmen AI tab on a finished game of one's own (hidden until chess.men says it is on)
+      const cmMenu = document.querySelector<HTMLElement>('#top [data-cm-menu]')?.dataset.cmMenu;
+      const me = myUserId();
+      if (!this.opts.chat.plugin && !this.study && this.opts.chat.noteId && cmMenu && me && this.data.game.id)
+        this.opts.chat.plugin = chessmenGameAi(cmMenu, this.data.game.id, me, this.data.player.color, ply => {
+          this.jumpToMain(ply);
+          this.redraw();
+        });
       this.chatCtrl = new ChatCtrl(
         { ...this.opts.chat, enhance: { plies: true, boards: !!this.study?.relay } },
         this.redraw,
