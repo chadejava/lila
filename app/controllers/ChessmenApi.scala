@@ -341,7 +341,7 @@ final class ChessmenApi(env: Env) extends LilaController(env):
     // the saved preference itself (not the 10-minute cache), so a change shows on the site within a minute
     import lila.db.dsl.{ *, given }
     env.pref.api.coll
-      .primitiveOne[String]($doc("_id" -> UserName(number).id), "theme")
+      .primitiveOne[String](bid(UserName(number).id), "theme")
       .map(t => JsonOk(Json.obj("number" -> number, "theme" -> lila.pref.Theme(t).name)))
 
   def boardDotsGet(number: String) = Signed: _ =>
