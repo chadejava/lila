@@ -103,11 +103,21 @@ body[data-board='pink'] {
   --cm-idea-square: rgb(240 140 0 / 0.6);
 }
 
+// the board moves down a little: the label sits in that room, on the frame's edge, and covers no square
 .main-board.cm-idea {
+  margin-top: 2.1rem;
+
   .cg-wrap {
     outline: 3px solid var(--cm-idea);
     outline-offset: 2px;
     border-radius: 2px;
+  }
+
+  // a board as wide as the screen (phone): the frame is drawn just inside its edge
+  @media (max-width: 799.3px) {
+    .cg-wrap {
+      outline-offset: -3px;
+    }
   }
 
   cg-board square.last-move {
@@ -118,7 +128,7 @@ body[data-board='pink'] {
 .cm-idea__bar {
   position: absolute;
   bottom: calc(100% + 5px);
-  left: -5px;
+  left: 0;
   z-index: 3;
   display: flex;
   align-items: stretch;

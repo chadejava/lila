@@ -24,7 +24,7 @@ import {
   spinnerVdom as spinner,
 } from 'lib/view';
 import stepwiseScroll from 'lib/view/stepwiseScroll';
-import { cmIdeaBar } from 'lib/chat/chessmenGameAi'; // chessmen: M-321
+import { cmIdeaBar, cmIdeaTrack } from 'lib/chat/chessmenGameAi'; // chessmen: M-321
 
 import type AnalyseCtrl from '../ctrl';
 import * as chessground from '../ground';
@@ -127,6 +127,7 @@ export function renderMain(
 
 export const renderBoard = ({ ctrl, study, playerBars, playerStrips }: ViewContext): VNode => {
   const cmIdea = ctrl.cmIdea(); // chessmen: M-321, an idea of the Chessmen AI tab: frame, label and back button
+  cmIdeaTrack(!!cmIdea);
   return hl(
     addChapterId(study, 'div.analyse__board.main-board'),
     {

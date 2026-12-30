@@ -7,6 +7,7 @@
 
 import { h, type VNode } from 'snabbdom';
 
+import { dispatchChessgroundResize } from '../chessgroundResize';
 import type { ChatPlugin } from './interfaces';
 
 type Part =
@@ -38,6 +39,15 @@ export const cmIdeaBar = (idea: CmIdea, back: () => void): VNode =>
       idea.back,
     ),
   ]);
+
+// the board moves down a little while an idea is shown (room for the label): the board is measured again, so that a
+// click still lands on the right square. The page calls this on every render with "is an idea shown".
+let ideaShown = false;
+export const cmIdeaTrack = (shown: boolean): void => {
+  if (shown === ideaShown) return;
+  ideaShown = shown;
+  requestAnimationFrame(() => dispatchChessgroundResize());
+};
 
 // a board out of sight (a phone, where the tab is below the board) is scrolled into view; the chat itself never moves
 export const cmShowBoard = (): void => {

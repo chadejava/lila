@@ -1,5 +1,5 @@
 import { render as renderKeyboardMove } from 'keyboard-move';
-import { cmIdeaBar } from 'lib/chat/chessmenGameAi'; // chessmen: M-321
+import { cmIdeaBar, cmIdeaTrack } from 'lib/chat/chessmenGameAi'; // chessmen: M-321
 import { renderVoiceBar } from 'voice';
 
 import { displayColumns, isTouchDevice } from 'lib/device';
@@ -33,6 +33,7 @@ export function main(ctrl: RoundController): VNode {
   );
   const hideBoard = d.player.blindfold && playable(d);
 
+  cmIdeaTrack(!!ctrl.cmIdea); // chessmen: M-321, the board is measured again when its idea frame comes or goes
   return hl(
     'div.round__app.variant-' + d.game.variant.key,
     {
