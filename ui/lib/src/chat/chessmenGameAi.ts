@@ -16,7 +16,7 @@ import type { ChatPlugin } from './interfaces';
 type Part =
   | { t: 'text'; v: string }
   | { t: 'ply'; ply: number; v: string }
-  | { t: 'line'; v: string; idea: string; ucis: string[]; from: number };
+  | { t: 'line'; v: string; idea: string; ucis: string[]; from: number; eval?: string; see?: string };
 
 // M-321: an idea shown on the big board. `from` is the ply of the move that was played instead.
 export interface CmIdea {
@@ -77,6 +77,7 @@ interface Texts {
   thinking?: string[]; // M-327: game, moments, comparing, writing
   lost?: string;
   retry?: string;
+  see?: Record<string, string>; // M-328: easy, moment, hard
 }
 
 interface Link {
@@ -285,7 +286,9 @@ export const chessmenGameAi = (
         { attrs: { title: texts?.played || '' }, on: { click: () => host.jump(p.ply) } },
         p.v,
       );
-    return h(
+    // chessmen M-328: the engine number (player's side) and how hard the move is to see, small beside the idea
+    const badge = [p.eval, p.see && texts?.see?.[p.see]].filter(Boolean).join(' · ');
+    const move = h(
       'a.cm-gai__move.cm-gai__move--line',
       {
         attrs: { title: texts?.idea || '' },
@@ -301,6 +304,7 @@ export const chessmenGameAi = (
       },
       p.v,
     );
+    return badge ? h('span.cm-gai__idea', [move, h('span.cm-gai__eval', badge)]) : move;
   };
 
   const linkView = (l?: Link) =>

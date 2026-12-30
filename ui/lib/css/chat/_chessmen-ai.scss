@@ -194,3 +194,18 @@ body[data-board='pink'] {
     opacity: 0.8;
   }
 }
+
+// M-328: the engine number and how hard it is to see, small beside an idea
+.cm-gai__idea {
+  white-space: nowrap;
+}
+.cm-gai__eval {
+  margin-inline-start: 0.35em;
+  padding: 0 0.35em;
+  border-radius: 3px;
+  background: $c-bg-zebra2;
+  color: $c-font-dim;
+  font-size: 0.78em;
+  font-weight: normal;
+  white-space: nowrap;
+}
