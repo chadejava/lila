@@ -338,9 +338,10 @@ final class ChessmenApi(env: Env) extends LilaController(env):
    * GET /api/chessmen/player/:number/board -> {"number", "theme"}: the 2D board chosen on Play (a known theme name;
    *   the chess.men board when the player never chose one). Read only; the chess.men site matches it by colour. */
   def boardGet(number: String) = Signed: _ =>
-    env.pref.api
-      .get(UserName(number).id, _.realTheme.name)
-      .map(theme => JsonOk(Json.obj("number" -> number, "theme" -> theme)))
+    // the saved preference itself (not the 10-minute cache), so a change shows on the site within a minute
+    env.pref.api.coll
+      .primitiveOne[String](lila.db.dsl.$id(UserName(number).id), "theme")
+      .map(t => JsonOk(Json.obj("number" -> number, "theme" -> lila.pref.Theme(t).name)))
 
   def boardDotsGet(number: String) = Signed: _ =>
     env.round.chessmenBoardDots
