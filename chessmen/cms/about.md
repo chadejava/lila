@@ -58,6 +58,12 @@ We use Artificial Intelligence not to prove how strong machines can be, but to h
 
 Train your brain, not your engine.
 
+## Our Growing Chess Family
+
+Chess·men is part of a growing vision to make chess more accessible, welcoming, and meaningful for everyone.
+
+Meet our sister project, [chess.mom](https://chess.mom/), currently under development. More to come!
+
 ## About our logo
 
 ![The chess.men logo]({{base_url}}/assets/images/chessmen/logo-about.svg)

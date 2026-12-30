@@ -60,6 +60,12 @@ Latihlah otak Anda, bukan mesin catur Anda.
 
 **Mainkan papannya, bukan lawan Anda.**
 
+## Keluarga Catur Kami yang Terus Bertumbuh
+
+Chess·men adalah bagian dari visi yang terus berkembang untuk membuat catur lebih mudah diakses, ramah, dan bermakna bagi semua orang.
+
+Kenali proyek saudara kami, [chess.mom](https://chess.mom/), yang sedang dikembangkan. Nantikan kabar selanjutnya!
+
 ## Tentang logo kami
 
 ![Logo chess.men]({{base_url}}/assets/images/chessmen/logo-about.svg)
