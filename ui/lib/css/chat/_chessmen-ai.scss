@@ -54,11 +54,15 @@
   &__board {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: stretch;
+    text-align: center;
     gap: 0.4em;
 
     .mini-board {
-      width: min(100%, 15rem);
+      flex: none;
+      width: 15rem;
+      max-width: 100%;
+      margin: 0 auto;
     }
   }
 
