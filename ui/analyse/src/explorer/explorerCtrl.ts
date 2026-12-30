@@ -52,8 +52,13 @@ export default class ExplorerCtrl {
     readonly opts: ExplorerOpts,
     previous?: ExplorerCtrl,
   ) {
-    this.allowed = prop(previous ? previous.allowed() : !root.isEmbed);
-    this.enabled = storedBooleanProp('analyse.explorer.enabled', false);
+    // chessmen: M-331, no opening book service configured (empty endpoint): never allowed, never enabled, no call at all
+    // (a browser call to a localhost default makes Chrome ask for access to the player's own computer)
+    const hasService = !!opts.endpoint;
+    const allowed = prop(previous ? previous.allowed() : !root.isEmbed);
+    this.allowed = ((v?: boolean) =>
+      v === undefined ? hasService && allowed() : allowed(v)) as Prop<boolean>;
+    this.enabled = hasService ? storedBooleanProp('analyse.explorer.enabled', false) : prop(false);
     this.withGames = root.synthetic || replayable(root.data) || !!root.data.opponent.ai;
     this.effectiveVariant =
       root.data.game.variant.key === 'fromPosition' ? 'standard' : root.data.game.variant.key;
@@ -68,6 +73,7 @@ export default class ExplorerCtrl {
   };
 
   private readonly checkHash = (e?: HashChangeEvent) => {
+    if (!this.opts.endpoint) return; // chessmen: M-331
     const parts = location.hash.split('/');
     if (parts[0] === '#explorer' || parts[0] === '#opening') {
       this.enabled(true);
@@ -196,6 +202,7 @@ export default class ExplorerCtrl {
   db = () => this.config.data.db();
   current = () => this.cache[this.root.node.fen];
   toggle = () => {
+    if (!this.opts.endpoint) return; // chessmen: M-331
     this.movesAway(0);
     this.enabled(!this.enabled());
     this.setNode();
@@ -233,6 +240,7 @@ export default class ExplorerCtrl {
     return await deferred.promise;
   };
   fetchTablebaseHit = async (fen: FEN, timeout?: number): Promise<SimpleTablebaseHit> => {
+    if (!this.opts.tablebaseEndpoint) throw 'no tablebase service'; // chessmen: M-331, no call to a localhost default
     const res = await xhr.tablebase(
       this.opts.tablebaseEndpoint,
       this.effectiveVariant,
