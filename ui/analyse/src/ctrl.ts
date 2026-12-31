@@ -210,12 +210,15 @@ export default class AnalyseCtrl implements CevalHandler {
       }
       site.redirect('/analysis');
     }
+    // chessmen: M-351, the player's own title and the pencil on the game page (also without a chat)
+    const cmTitleMenu = document.querySelector<HTMLElement>('#top [data-cm-menu]')?.dataset.cmMenu;
+    const cmMe = myUserId();
+    if (cmTitleMenu && cmMe && !this.study && !this.isEmbed && this.data.game.id !== 'synthetic')
+      chessmenGameTitle(cmTitleMenu, this.data.game.id, cmMe);
     if (this.opts.chat && !this.isEmbed) {
       // chessmen: M-316, the Chessmen AI tab on a finished game of one's own (hidden until chess.men says it is on)
       const cmMenu = document.querySelector<HTMLElement>('#top [data-cm-menu]')?.dataset.cmMenu;
       const me = myUserId();
-      // chessmen: M-351, the player's own title and the pencil on the game page
-      if (cmMenu && me && this.data.game.id && !this.study) chessmenGameTitle(cmMenu, this.data.game.id, me);
       const cmAi =
         !this.opts.chat.plugin && !this.study && this.opts.chat.noteId && cmMenu && me && this.data.game.id
           ? chessmenGameAi(cmMenu, this.data.game.id, me, {
