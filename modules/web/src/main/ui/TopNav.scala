@@ -22,10 +22,18 @@ final class TopNav(helpers: Helpers):
       span(cls := "cm-badge")(t("nav.soon"))
     )
     val home = langHref("/")
+    // chessmen: M-354, a page of the chess.men site, in the visitor's language (the site reads ?lang=en|id)
+    val siteLang = if ctx.lang.language == "id" then "id" else "en"
+    def site(path: String, key: String) =
+      Chessmen.siteUrl.map(u => a(href := s"${u.stripSuffix("/")}$path?lang=$siteLang")(t(key)))
     // chessmen: M-264, Know Your Board (a page of the chess.men site), last under Practice and under Play
-    val board = Chessmen.siteUrl.map(u => a(href := s"${u.stripSuffix("/")}/board")(t("nav.board")))
-    // chessmen: M-279, Study (a page of the chess.men site: a student's lessons, free lessons), under Practice
-    val study = Chessmen.siteUrl.map(u => a(href := s"${u.stripSuffix("/")}/study")(t("nav.study")))
+    val board = site("/board", "nav.board")
+    // chessmen: M-354, Brilliant or Blunder? (a page of the chess.men site), under Practice after Know Your Board
+    val bob = site("/brilliant-or-blunder", "nav.bob")
+    // chessmen: M-279, Study under Practice; M-354: straight to Study on Play when it is on (the site sends it there too)
+    val study =
+      if Chessmen.shown("study") then Some(a(href := "/study")(t("nav.study")))
+      else site("/study", "nav.study")
     st.nav(id := "topnav", cls := "hover", aria.label := t("nav.aria"))(
       st.section(
         linkTitle(s"$home#practice", frag(span(trans.site.practice()), chevron)),
@@ -38,6 +46,7 @@ final class TopNav(helpers: Helpers):
             .so(Chessmen.siteUrl)
             .map(u => a(href := s"${u.stripSuffix("/")}/openings")(t("nav.practice.opening"))),
           board,
+          bob,
           study
         )
       ),
