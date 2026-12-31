@@ -7,6 +7,9 @@
 // M-327: a question is a job on the site. While it works, the tab shows a calm line with the real step and asks the
 // site every 3 seconds how far it is (never Claude). Each question has its own id: sending it again (a lost reply,
 // a reload) finds the same job, so the tab never makes the member pay twice. Only "Try again" asks again.
+// M-349: the site saves the chat: the tab shows it when it opens, on every device, with "Delete this chat". While
+// the full check of the game is still running the line says so, and the answer comes by itself. A failed question
+// goes back into the box, with one calm sentence and "Try again".
 
 import { h, type VNode } from 'snabbdom';
 
@@ -78,6 +81,9 @@ interface Texts {
   lost?: string;
   retry?: string;
   see?: Record<string, string>; // M-328: easy, moment, hard
+  full?: string; // M-349: the full check of the game is still running
+  deleteChat?: string;
+  deleteConfirm?: string;
 }
 
 interface Link {
@@ -109,7 +115,12 @@ interface Asked {
 
 // M-327: a site answer that may be tried again by the member (never automatically)
 const retryable = (state?: string) =>
-  state === 'timeout' || state === 'error' || state === 'gone' || state === 'busy' || !state;
+  state === 'timeout' ||
+  state === 'error' ||
+  state === 'gone' ||
+  state === 'busy' ||
+  state === 'wait' ||
+  !state;
 
 const newJobId = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -158,10 +169,22 @@ export const chessmenGameAi = (
         hasKey = !!d.hasKey;
         keyNote = d.keyNote || '';
         settings = d.link;
-        if (d.open?.job && d.open.q) {
+        const now = Date.now();
+        // chessmen M-349: the saved chat of this game (also from another device)
+        if (Array.isArray(d.chat))
+          for (const c of d.chat) {
+            if (typeof c?.q !== 'string') continue;
+            const turn: Turn = { q: c.q, since: now, stepSince: now, fails: 0, meta: c.meta };
+            if (c.state === 'working' && c.job) Object.assign(turn, { job: c.job, step: 'game' });
+            else if (c.state === 'ok' && Array.isArray(c.parts)) turn.parts = c.parts;
+            else Object.assign(turn, { message: c.message || '…', retry: retryable(c.state) });
+            turns.push(turn);
+          }
+        if (d.open?.job && d.open.q && !turns.some(t => t.job === d.open.job)) {
           // M-327: a question still open from before a reload: follow it, never send it again
-          const now = Date.now();
           turns.push({ q: d.open.q, job: d.open.job, step: 'game', since: now, stepSince: now, fails: 0 });
+        }
+        if (turns.some(t => t.job)) {
           busy = true;
           tick();
         }
@@ -183,6 +206,9 @@ export const chessmenGameAi = (
       turn.link = d?.link;
       turn.retry = retryable(d?.state);
       if (d?.state === 'nokey' || d?.state === 'wrong' || d?.state === 'nocredit') hasKey = false;
+      // chessmen M-349: the question goes back into the box, so nothing typed is lost
+      const input = document.querySelector<HTMLTextAreaElement>('.cm-gai__input');
+      if (turn.retry && input && !input.value) input.value = turn.q;
     }
     busy = false;
     clearTimeout(timer);
@@ -193,6 +219,8 @@ export const chessmenGameAi = (
   // a reply from the site: still working (the step), or the answer
   const handle = (turn: Turn, d: any) => {
     turn.fails = 0;
+    // chessmen M-349: the same question already running (another device): follow that one
+    if (typeof d?.job === 'string' && d.job && turn.job && d.job !== turn.job) turn.job = d.job;
     if (d?.state !== 'working') return finish(turn, d);
     if (d.step && d.step !== turn.step) {
       turn.step = d.step;
@@ -277,6 +305,8 @@ export const chessmenGameAi = (
         return inStep < 3000 ? w[2] : w[3];
       case 'writing':
         return w[3];
+      case 'full': // chessmen M-349
+        return texts?.full || w[1];
       default:
         return w[Math.floor((Date.now() - turn.since) / 2500) % 4];
     }
@@ -352,6 +382,19 @@ export const chessmenGameAi = (
               : null,
         ])
       : null;
+
+  // chessmen M-349: delete the saved chat of this game (after a confirm)
+  const deleteChat = () => {
+    if (busy || !window.confirm(texts?.deleteConfirm || '?')) return;
+    const body = new URLSearchParams({ game: gameId, n: number, lang, del: '1' });
+    fetch(url, { method: 'POST', credentials: 'include', body })
+      .then(r => (r.ok ? r.json() : Promise.reject()))
+      .then(d => {
+        if (d?.state === 'ok') turns.length = 0;
+      })
+      .catch(() => {})
+      .finally(redraw);
+  };
 
   const linkView = (l?: Link) =>
     l && /^https?:\/\//.test(l.url) ? h('a.cm-gai__link', { attrs: { href: l.url } }, l.label) : null;
@@ -435,6 +478,13 @@ export const chessmenGameAi = (
               h('button.button.cm-gai__ask', { attrs: { type: 'submit', disabled: busy } }, t.ask),
             ],
           ),
+      turns.length && !busy && t.deleteChat
+        ? h(
+            'button.button.button-empty.button-thin.cm-gai__delete',
+            { attrs: { type: 'button' }, on: { click: deleteChat } },
+            t.deleteChat,
+          )
+        : null,
     ]);
   }
 

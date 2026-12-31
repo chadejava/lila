@@ -112,6 +112,14 @@
   font-size: 0.8em;
 }
 
+// chessmen M-349: delete the saved chat of this game, small and quiet under the box
+.cm-gai__delete {
+  display: block;
+  margin: 0.4em 0 0 auto;
+  font-size: 0.8em;
+  color: $c-font-dimmer;
+}
+
 // chessmen M-344: one small question after a review (buttons and "Skip")
 .cm-gai__ask {
   margin-top: 0.6em;
