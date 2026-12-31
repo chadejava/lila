@@ -112,6 +112,30 @@
   font-size: 0.8em;
 }
 
+// chessmen M-344: one small question after a review (buttons and "Skip")
+.cm-gai__ask {
+  margin-top: 0.6em;
+  padding: 0.5em 0.7em;
+  border-inline-start: 3px solid $c-primary;
+  background: $c-bg-zebra;
+}
+
+.cm-gai__ask-q {
+  margin: 0 0 0.4em;
+}
+
+.cm-gai__ask-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+}
+
+.cm-gai__ask-done {
+  margin: 0;
+  color: $c-font-dim;
+  font-size: 0.9em;
+}
+
 // M-321: an idea of the Chessmen AI tab on the big board. One colour means "idea": violet, or orange on the boards where
 // violet is hard to see (purple, pink). The board's own colours never change; the label is always there too.
 body {

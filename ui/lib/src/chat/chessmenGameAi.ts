@@ -97,6 +97,14 @@ interface Turn {
   stepSince: number;
   fails: number; // checks in a row without a reply
   retry?: boolean; // failed or too slow: "Try again"
+  asked?: Asked; // chessmen M-344: one small question after a review (buttons and "Skip")
+}
+
+interface Asked {
+  k: string;
+  q: string;
+  opts: { v: string; l: string }[];
+  done?: string; // the site's thanks once answered
 }
 
 // M-327: a site answer that may be tried again by the member (never automatically)
@@ -166,7 +174,10 @@ export const chessmenGameAi = (
     turn.job = undefined;
     turn.fails = 0;
     turn.meta = typeof d?.meta === 'string' ? d.meta : undefined;
-    if (d?.state === 'ok') turn.parts = d.parts;
+    if (d?.state === 'ok') {
+      turn.parts = d.parts;
+      if (d.ask?.k && d.ask.q && Array.isArray(d.ask.opts)) turn.asked = d.ask; // chessmen M-344
+    }
     else {
       turn.message = d?.message || '…';
       turn.link = d?.link;
@@ -232,7 +243,8 @@ export const chessmenGameAi = (
     busy = true;
     lastCheck = now; // the first check comes 3 seconds after the question
     redraw();
-    const body = new URLSearchParams({ game: gameId, n: number, q: turn.q, lang, job: turn.job! });
+    // chessmen M-344: caps=ask: this tab can show the small question after a review
+    const body = new URLSearchParams({ game: gameId, n: number, q: turn.q, lang, job: turn.job!, caps: 'ask' });
     fetch(url, { method: 'POST', credentials: 'include', body })
       .then(r => (r.ok ? r.json() : Promise.reject()))
       .then(d => turn.job && handle(turn, d))
@@ -307,6 +319,40 @@ export const chessmenGameAi = (
     return badge ? h('span.cm-gai__idea', [move, h('span.cm-gai__eval', badge)]) : move;
   };
 
+  // chessmen M-344: the answer goes to the site (our code saves it); "Skip" too, so it is never asked again
+  const answerAsk = (a: Asked, v: string) => {
+    if (a.done !== undefined) return;
+    a.done = '';
+    redraw();
+    const body = new URLSearchParams({ game: gameId, n: number, lang, ask: a.k, a: v });
+    fetch(url, { method: 'POST', credentials: 'include', body })
+      .then(r => (r.ok ? r.json() : Promise.reject()))
+      .then(d => (a.done = v === 'skip' ? '' : d?.message || ''))
+      .catch(() => (a.done = ''))
+      .finally(redraw);
+  };
+
+  const askView = (a?: Asked) =>
+    a
+      ? h('div.cm-gai__ask', [
+          h('p.cm-gai__ask-q', a.q),
+          a.done === undefined
+            ? h(
+                'div.cm-gai__ask-opts',
+                a.opts.map(o =>
+                  h(
+                    'button.button.button-thin' + (o.v === 'skip' ? '.button-empty' : ''),
+                    { attrs: { type: 'button' }, on: { click: () => answerAsk(a, o.v) } },
+                    o.l,
+                  ),
+                ),
+              )
+            : a.done
+              ? h('p.cm-gai__ask-done', a.done)
+              : null,
+        ])
+      : null;
+
   const linkView = (l?: Link) =>
     l && /^https?:\/\//.test(l.url) ? h('a.cm-gai__link', { attrs: { href: l.url } }, l.label) : null;
 
@@ -342,6 +388,7 @@ export const chessmenGameAi = (
                       : null,
                   ])
                 : waitView(turn),
+            turn.parts ? askView(turn.asked) : null,
             turn.meta ? h('div.cm-gai__meta', { attrs: { title: t.metaTitle || '' } }, turn.meta) : null,
           ]),
         ),
