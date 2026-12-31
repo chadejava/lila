@@ -101,15 +101,19 @@ function renderMobileCevalTab(ctrl: AnalyseCtrl): LooseVNode {
   );
 }
 
-function holdControl(ctrl: AnalyseCtrl, e: PointerEvent) {
-  if (!(e.target instanceof HTMLElement)) return;
+// chessmen: M-357, only "previous" and "next" repeat while held. A finger that rests on another button (often
+// the start of a scroll on a phone) presses nothing: that button needs a clear tap (lift without moving).
+function holdControl(ctrl: AnalyseCtrl, e: PointerEvent): boolean {
+  if (!(e.target instanceof HTMLElement)) return false;
   const action = e.target.closest<HTMLElement>('[data-act]')?.dataset.act as Action;
   if (action === 'prev' || action === 'next') {
     repeater(() => {
       ctrl.navigate[action]();
       ctrl.redraw();
     });
-  } else clickControl(ctrl, e);
+    return true;
+  }
+  return false;
 }
 
 function clickControl(ctrl: AnalyseCtrl, e: PointerEvent) {

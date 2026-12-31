@@ -25,6 +25,7 @@ import {
 } from 'lib/view';
 import stepwiseScroll from 'lib/view/stepwiseScroll';
 import { cmIdeaBar, cmIdeaTrack } from 'lib/chat/chessmenGameAi'; // chessmen: M-321
+import { cmPracticeBar, cmPracticeShown, cmPracticeTrack } from './chessmenPractice'; // chessmen: M-357
 
 import type AnalyseCtrl from '../ctrl';
 import * as chessground from '../ground';
@@ -127,11 +128,13 @@ export function renderMain(
 
 export const renderBoard = ({ ctrl, study, playerBars, playerStrips }: ViewContext): VNode => {
   const cmIdea = ctrl.cmIdea(); // chessmen: M-321, an idea of the Chessmen AI tab: frame, label and back button
-  cmIdeaTrack(!!cmIdea);
+  const cmPractice = !cmIdea && cmPracticeShown(ctrl); // chessmen: M-357, practice after a finished game
+  cmIdeaTrack(!!cmIdea || cmPractice);
+  cmPracticeTrack(cmPractice);
   return hl(
     addChapterId(study, 'div.analyse__board.main-board'),
     {
-      class: { 'cm-idea': !!cmIdea },
+      class: { 'cm-idea': !!cmIdea, 'cm-practice': cmPractice },
       hook:
         'ontouchstart' in window || !storage.boolean('scrollMoves').getOrDefault(true)
           ? undefined
@@ -160,6 +163,7 @@ export const renderBoard = ({ ctrl, study, playerBars, playerStrips }: ViewConte
           ctrl.jumpToMain(cmIdea.from);
           ctrl.redraw();
         }),
+      cmPractice && cmPracticeBar(ctrl),
     ],
   );
 };
