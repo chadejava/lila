@@ -112,6 +112,11 @@ async function boot(
   const ctrl = await roundMain(opts);
   const round = { socketReceive: ctrl.socket.receive, moveOn: ctrl.moveOn };
 
+  // chessmen: M-351, the player's own title and the pencil on the game page (also without a chat)
+  const cmTitleMenu = document.querySelector<HTMLElement>('#top [data-cm-menu]')?.dataset.cmMenu;
+  const cmMe = myUserId();
+  if (cmTitleMenu && cmMe && !data.player.spectator) chessmenGameTitle(cmTitleMenu, data.game.id, cmMe);
+
   if (chat) {
     if (data.tournament?.top) {
       chat.plugin = tourStandingCtrl(data.tournament.top, data.tournament.team, i18n.site.standings);
@@ -122,7 +127,6 @@ async function boot(
     // chessmen: M-316, the Chessmen AI tab on a finished game of one's own (hidden until chess.men says it is on)
     const cmMenu = document.querySelector<HTMLElement>('#top [data-cm-menu]')?.dataset.cmMenu;
     const me = myUserId();
-    if (cmMenu && me) chessmenGameTitle(cmMenu, data.game.id, me); // chessmen: M-351, own title + pencil
     if (!chat.plugin && chat.noteId && finished(data) && cmMenu && me)
       chat.plugin = chessmenGameAi(cmMenu, data.game.id, me, {
         jump: ply => ctrl.userJump(ply),
