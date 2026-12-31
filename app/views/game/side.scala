@@ -54,7 +54,18 @@ def meta(
                 )
             ),
             game.pgnImport.flatMap(_.date).fold(pastMomentWithPreload(game.createdAt))(frag(_)),
-            lila.web.ui.ChessmenUi.gameTitle(game).map(div(cls := "game__meta__title")(_)) // chessmen: M-246
+            // chessmen: M-246 title; M-351: else the opening name, and the player's own title + pencil
+            // (ui/lib/src/chessmenGameTitle.ts asks the chess.men site; data-default is shown without an own title)
+            lila.web.ui.ChessmenUi
+              .gameTitle(game)
+              .orElse(
+                Option
+                  .when(game.finishedOrAborted && !game.fromPosition && game.variant.standard)(
+                    chess.opening.OpeningDb.search(game.sans).map(_.opening.name.value)
+                  )
+                  .flatten
+              )
+              .map(title => div(cls := "game__meta__title", attr("data-default") := title)(title))
           ),
           game.pgnImport
             .flatMap(_.user)

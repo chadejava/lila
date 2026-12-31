@@ -1,10 +1,16 @@
 // chessmen: the player's own games page /my-games (TASK #017, lila.web.ui.ChessmenUi.myGames).
 // Dates in the visitor's own time zone and language ("Today, 3:05 PM", "Yesterday, ...", then the date),
 // and the filters apply as soon as one changes (the Apply button stays for browsers without scripts).
+// M-351: the pencil under a row renames the game (the own title is saved in the chess.men site).
+
+import { renameBox, type RenameTexts } from 'lib/chessmenGameTitle';
 
 interface Opts {
   today: string;
   yesterday: string;
+  site?: string;
+  me?: string;
+  rename?: RenameTexts;
 }
 
 export function initModule(opts: Opts): void {
@@ -35,4 +41,33 @@ export function initModule(opts: Opts): void {
     // back from a game: the browser may restore this page as it was, with the empty filters still disabled
     window.addEventListener('pageshow', () => form.querySelectorAll('select').forEach(x => (x.disabled = false)));
   }
+
+  const { site, me, rename } = opts;
+  if (site && me && rename)
+    document.querySelectorAll<HTMLButtonElement>('.cm-mg__rename[data-game]').forEach(pencil =>
+      pencil.addEventListener('click', () => {
+        const game = pencil.dataset.game!;
+        const shown = document.querySelector<HTMLElement>(`.cm-mg__gametitle[data-game="${game}"]`);
+        const under = pencil.closest<HTMLElement>('.cm-mg__under');
+        if (!under) return;
+        pencil.disabled = true;
+        renameBox({
+          site,
+          me,
+          game,
+          current: pencil.dataset.title ?? '',
+          fallback: pencil.dataset.default ?? '',
+          texts: rename,
+          after: under.lastElementChild as HTMLElement,
+          onDone: own => {
+            pencil.dataset.title = own;
+            if (shown) shown.textContent = own || pencil.dataset.default || '';
+          },
+          onClose: () => {
+            pencil.disabled = false;
+            pencil.focus();
+          },
+        });
+      }),
+    );
 }

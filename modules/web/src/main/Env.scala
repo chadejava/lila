@@ -73,6 +73,15 @@ final class Env(
   )
   lila.core.chessmenStudy.setFetch(chessmenStudyAccess.of)
 
+  // chessmen: M-351, My games asks the chess.men site for the player's own titles, reviewed games and game limit
+  val chessmenMyGamesInfo = ChessmenMyGamesInfo(
+    ws,
+    for
+      url <- appConfig.getOptional[String]("chessmen.site-direct").filter(_.startsWith("http"))
+      host <- appConfig.getOptional[String]("chessmen.site-direct-host").filter(_.nonEmpty)
+    yield url -> host
+  )
+
   // chessmen: CM-P054, playground settings from the chess.men site (tester lists), 60 s cache, last known values in
   // the database; chessmen.settings { enabled, override, key-id, private-key, refresh }
   val chessmenSettings = ChessmenSettings(

@@ -1567,6 +1567,67 @@ main.page-menu .page-menu__content h2 {
     font-size: 14px;
     font-weight: 600;
     overflow-wrap: anywhere;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  // M-351: under a row: the way back to the study and the pencil (own title); the "Reviewed" mark in the result
+  &__under {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4em 1em;
+    padding: 0 var(--box-padding, 2em) 0 calc(var(--box-padding, 2em) + 112px);
+    margin: -0.2em 0 0.4em;
+
+    .cm-mg__study {
+      margin: 0;
+    }
+  }
+
+  &__rename {
+    background: none;
+    border: 0;
+    padding: 0.2em 0.3em;
+    color: $c-font-dim;
+    cursor: pointer;
+    font-size: 0.9em;
+
+    &:hover,
+    &:focus-visible {
+      color: $c-link;
+    }
+  }
+
+  &__renamebox {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4em 0.6em;
+    width: 100%;
+
+    input {
+      flex: 1 1 14em;
+      max-width: 28em;
+    }
+
+    small {
+      flex-basis: 100%;
+      color: $c-font-dim;
+    }
+  }
+
+  &__reviewed {
+    display: block;
+    margin-top: 2px;
+    color: var(--cm-highlight, $c-primary);
+    font-size: 13px;
+
+    &::before {
+      margin-right: 4px;
+    }
   }
 
   &__player {
@@ -1765,6 +1826,10 @@ main.page-menu .page-menu__content h2 {
     &__gametitle {
       grid-area: gametitle;
       margin: 0;
+    }
+
+    &__under {
+      padding: 0 12px 0 100px;
     }
 
     &__date {
@@ -1987,5 +2052,45 @@ main.page-menu .page-menu__content h2 {
   p {
     flex: 1 1 100%;
     margin: 0;
+  }
+}
+
+/* chessmen: M-351, the game's title on the game page (finish title, else the opening, else the player's own title)
+   and the pencil next to it for the player (ui/lib/src/chessmenGameTitle.ts) */
+.game__meta__title {
+  margin-top: 4px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.game__meta__rename {
+  background: none;
+  border: 0;
+  padding: 0 0.3em;
+  margin-left: 0.3em;
+  color: $c-font-dim;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    color: $c-link;
+  }
+}
+
+.cm-title-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em 0.6em;
+  margin: 0.4em 0;
+
+  input {
+    flex: 1 1 12em;
+    min-width: 0;
+  }
+
+  small {
+    flex-basis: 100%;
+    color: $c-font-dim;
   }
 }

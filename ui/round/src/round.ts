@@ -13,6 +13,7 @@ import RoundController from './ctrl';
 import type { RoundData, RoundOpts, SocketInEvents } from './interfaces';
 import { tourStandingCtrl, type TourStandingCtrl } from './tourStanding';
 import { chessmenGameAi, cmShowBoard } from 'lib/chat/chessmenGameAi'; // chessmen: M-316, M-321
+import { chessmenGameTitle } from 'lib/chessmenGameTitle'; // chessmen: M-351
 import { uciToMove } from '@lichess-org/chessground/util';
 import { Chess } from 'chessops/chess';
 import { makeFen, parseFen } from 'chessops/fen';
@@ -121,6 +122,7 @@ async function boot(
     // chessmen: M-316, the Chessmen AI tab on a finished game of one's own (hidden until chess.men says it is on)
     const cmMenu = document.querySelector<HTMLElement>('#top [data-cm-menu]')?.dataset.cmMenu;
     const me = myUserId();
+    if (cmMenu && me) chessmenGameTitle(cmMenu, data.game.id, me); // chessmen: M-351, own title + pencil
     if (!chat.plugin && chat.noteId && finished(data) && cmMenu && me)
       chat.plugin = chessmenGameAi(cmMenu, data.game.id, me, {
         jump: ply => ctrl.userJump(ply),

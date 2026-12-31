@@ -1,0 +1,140 @@
+// chessmen: M-351, the player's own title for one of their games (max 60 characters, plain text), saved in the
+// chess.men site (/api/play/game-title, with the chess.men cookie). Empty = back to the opening name or the finish
+// title. Used by My games (ui/bits/src/bits.chessmenMyGames.ts) and the game page (chessmenGameTitle below).
+
+export interface RenameTexts {
+  save: string;
+  cancel: string;
+  hint: string;
+  failed: string;
+  label: string;
+}
+
+export interface RenameOpts {
+  site: string; // the chess.men site origin
+  me: string; // the signed-in player's number (the site checks it is the signed-in one and a player of the game)
+  game: string;
+  current: string; // the own title now ("" = none)
+  fallback: string; // what shows without an own title
+  texts: RenameTexts;
+  after: HTMLElement; // the box goes right after this element
+  onDone: (own: string) => void; // saved: the new own title ("" = none)
+  onClose?: () => void;
+}
+
+const lang = (): string => (document.documentElement.lang?.startsWith('id') ? 'id' : 'en');
+
+export function saveTitle(site: string, me: string, game: string, title: string): Promise<string> {
+  const body = new URLSearchParams({ game, n: me, title, lang: lang() });
+  return fetch(`${site}/api/play/game-title`, { method: 'POST', credentials: 'include', body })
+    .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then(d => (d?.ok ? String(d.title ?? '') : Promise.reject('not saved')));
+}
+
+/** An input with Save and Cancel right after `opts.after`; Enter saves, Escape cancels. */
+export function renameBox(opts: RenameOpts): HTMLElement {
+  const box = document.createElement('form');
+  box.className = 'cm-mg__renamebox cm-title-box';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.maxLength = 60;
+  input.value = opts.current;
+  input.placeholder = opts.fallback;
+  input.setAttribute('aria-label', opts.texts.label);
+  input.className = 'form-control';
+  const save = document.createElement('button');
+  save.type = 'submit';
+  save.className = 'button button-thin';
+  save.textContent = opts.texts.save;
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'button button-empty button-thin';
+  cancel.textContent = opts.texts.cancel;
+  const hint = document.createElement('small');
+  hint.textContent = opts.texts.hint;
+  box.append(input, save, cancel, hint);
+  const close = () => {
+    box.remove();
+    opts.onClose?.();
+  };
+  cancel.addEventListener('click', close);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Escape') close();
+  });
+  box.addEventListener('submit', e => {
+    e.preventDefault();
+    save.disabled = true;
+    saveTitle(opts.site, opts.me, opts.game, input.value)
+      .then(own => {
+        opts.onDone(own);
+        close();
+      })
+      .catch(() => {
+        save.disabled = false;
+        hint.textContent = opts.texts.failed;
+      });
+  });
+  opts.after.after(box);
+  input.focus();
+  input.select();
+  return box;
+}
+
+/** The game page: the own title instead of the shown one, and a pencil, when the signed-in player played the game. */
+export function chessmenGameTitle(siteMenuUrl: string, gameId: string, me: string): void {
+  let site: string;
+  try {
+    site = new URL(siteMenuUrl).origin;
+  } catch {
+    return;
+  }
+  const holder = document.querySelector<HTMLElement>('.game__meta .header');
+  if (!holder) return;
+  fetch(`${site}/api/play/game-title?game=${gameId}&n=${encodeURIComponent(me)}&lang=${lang()}`, {
+    credentials: 'include',
+  })
+    .then(r => (r.ok ? r.json() : undefined))
+    .then(d => {
+      if (!d?.mine || !d.texts) return;
+      let el = holder.querySelector<HTMLElement>('.game__meta__title');
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'game__meta__title';
+        holder.append(el);
+      }
+      const title = el;
+      const fallback = title.dataset.default ?? title.textContent ?? '';
+      let own = String(d.title ?? '');
+      const text = document.createElement('span');
+      const show = () => (text.textContent = own || fallback);
+      show();
+      const pencil = document.createElement('button');
+      pencil.type = 'button';
+      pencil.className = 'game__meta__rename';
+      pencil.dataset.icon = '\ue04b';
+      pencil.title = d.texts.edit;
+      pencil.setAttribute('aria-label', d.texts.edit);
+      title.replaceChildren(text, pencil);
+      pencil.addEventListener('click', () => {
+        pencil.disabled = true;
+        renameBox({
+          site,
+          me,
+          game: gameId,
+          current: own,
+          fallback,
+          texts: { ...d.texts, hint: d.texts.hint, label: d.texts.edit },
+          after: title,
+          onDone: t => {
+            own = t;
+            show();
+          },
+          onClose: () => {
+            pencil.disabled = false;
+            pencil.focus();
+          },
+        });
+      });
+    })
+    .catch(() => {});
+}

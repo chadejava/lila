@@ -25,6 +25,7 @@ import { CevalCtrl, sanIrreversible, type CevalHandler, type CevalOpts } from 'l
 import { ChatCtrl } from 'lib/chat/chatCtrl';
 import { myUserId } from 'lib';
 import { chessmenGameAi, cmShowBoard, type CmIdea } from 'lib/chat/chessmenGameAi'; // chessmen: M-316, M-321
+import { chessmenGameTitle } from 'lib/chessmenGameTitle'; // chessmen: M-351
 import { displayColumns } from 'lib/device';
 import { playable, fenToEpd, validUci, finished } from 'lib/game';
 import { plyColor } from 'lib/game/chess';
@@ -213,6 +214,8 @@ export default class AnalyseCtrl implements CevalHandler {
       // chessmen: M-316, the Chessmen AI tab on a finished game of one's own (hidden until chess.men says it is on)
       const cmMenu = document.querySelector<HTMLElement>('#top [data-cm-menu]')?.dataset.cmMenu;
       const me = myUserId();
+      // chessmen: M-351, the player's own title and the pencil on the game page
+      if (cmMenu && me && this.data.game.id && !this.study) chessmenGameTitle(cmMenu, this.data.game.id, me);
       const cmAi =
         !this.opts.chat.plugin && !this.study && this.opts.chat.noteId && cmMenu && me && this.data.game.id
           ? chessmenGameAi(cmMenu, this.data.game.id, me, {

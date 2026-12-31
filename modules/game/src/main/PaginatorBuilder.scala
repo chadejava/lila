@@ -17,6 +17,10 @@ final class PaginatorBuilder(gameRepo: GameRepo)(using Executor):
   def recentlyCreatedPaged(selector: Bdoc, perPage: Int)(page: Int): Fu[Paginator[Game]] =
     Paginator(noCacheAdapter(selector, Query.sortCreated), currentPage = page, maxPerPage = MaxPerPage(perPage))
 
+  // chessmen: M-351, the ids of the player's newest finished games (My games shows only these and running games)
+  def chessmenNewestFinished(me: UserId, nb: Int): Fu[List[GameId]] =
+    gameRepo.coll.primitive[GameId](ChessmenMyGames.finished(me), Query.sortCreated, nb, "_id")
+
   def apply(selector: Bdoc, sort: Bdoc, nb: Option[Int] = None)(page: Int): Fu[Paginator[Game]] =
     apply(nb.fold[AdapterLike[Game]](noCacheAdapter(selector, sort)) { cached =>
       noCacheAdapter(selector, sort).withNbResults(fuccess(cached))

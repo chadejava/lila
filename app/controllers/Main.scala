@@ -334,11 +334,32 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
    * an AI Player by its strength once the game is over; no ratings. */
   def myGames(page: Int) = Auth { ctx ?=> me ?=>
     // TASK #017: filters in the address (result, speed, color), 20 games a page, newest first
-    val filter = lila.game.ChessmenMyGames.parse(get("result"), get("speed"), get("color"))
-    env.game.paginator
-      .recentlyCreatedPaged(lila.game.ChessmenMyGames.selector(me.userId, filter), perPage = 20)(
-        page.atLeast(1).atMost(5000)
+    // chessmen M-351: own titles, "Reviewed" mark and filter, and the newest N finished games, from the chess.men site
+    val filter = lila.game.ChessmenMyGames.parse(get("result"), get("speed"), get("color"), get("reviewed"))
+    for
+      info <- env.web.chessmenMyGamesInfo.of(me.userId.value)
+      limit = info.so(_.limit)
+      newest <- (limit > 0).so(env.game.paginator.chessmenNewestFinished(me.userId, limit + 1))
+      hidden = newest.sizeIs > limit
+      reviewed = info.filter(_.tab).map(_.reviewed).orZero
+      selector = lila.game.ChessmenMyGames.limited(
+        lila.game.ChessmenMyGames.selector(me.userId, filter),
+        Option.when(hidden)(newest.take(limit)),
+        Option.when(filter.reviewed)(reviewed)
       )
+      pager <- env.game.paginator.recentlyCreatedPaged(selector, perPage = 20)(page.atLeast(1).atMost(5000))
+      result <- myGamesPage(pager, filter, info, Option.when(hidden)(limit), reviewed)
+    yield result
+  }
+
+  private def myGamesPage(
+      pager: scalalib.paginator.Paginator[lila.core.game.Game],
+      filter: lila.game.ChessmenMyGames.Filter,
+      info: Option[lila.web.ChessmenMyGamesInfo.Info],
+      newestOnly: Option[Int],
+      reviewed: Set[String]
+  )(using ctx: Context, me: Me) =
+    fuccess(pager)
       .flatMap: pager =>
         // chessmen M-296: games from "Play it out" in a study link back to the chapter, if the player may open it
         val fromStudy = pager.currentPageResults.toList
@@ -349,9 +370,25 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
             studies.map(s => lila.study.ChessmenStudyRules.canRead(s, me.userId.some).dmap(s.id.value -> _))
           ok = readable.collect { case (id, true) => id }.toSet
           links = fromStudy.collect { case (s, c) if ok(s) => s"$s:$c" }.toSet
-          page <- Ok.page(lila.web.ui.ChessmenUi.myGames(pager, me.userId, filter.query, links))
+          page <- Ok.page(
+            lila.web.ui.ChessmenUi.myGames(
+              pager,
+              me.userId,
+              filter.query,
+              links,
+              lila.web.ui.ChessmenUi.MyGamesExtra(
+                titles = info.so(_.titles),
+                openings = pager.currentPageResults.toList
+                  .flatMap(g => env.game.gameOpening.of(g, full = true).map(o => g.id.value -> o.name.value))
+                  .toMap,
+                reviewed = reviewed,
+                tab = info.exists(_.tab),
+                newestOnly = newestOnly,
+                site = lila.web.Chessmen.siteUrl
+              )
+            )
+          )
         yield page
-  }
 
   def aiSession = Anon:
     if !lila.web.Chessmen.aiPlay then NotFound(jsonError("Not available."))

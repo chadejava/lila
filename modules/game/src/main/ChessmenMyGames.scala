@@ -19,21 +19,39 @@ object ChessmenMyGames:
   enum Side:
     case White, Black
 
-  case class Filter(result: Option[Result], speed: Option[Speed], side: Option[Side]):
-    def isEmpty = result.isEmpty && speed.isEmpty && side.isEmpty
+  // M-351: reviewed = only the games reviewed with Chessmen AI (the ids come from the chess.men site)
+  case class Filter(result: Option[Result], speed: Option[Speed], side: Option[Side], reviewed: Boolean = false):
+    def isEmpty = result.isEmpty && speed.isEmpty && side.isEmpty && !reviewed
     def query: List[(String, String)] =
       result.map(r => "result" -> r.toString.toLowerCase).toList ++
         speed.map(s => "speed" -> s.name.toLowerCase).toList ++
-        side.map(s => "color" -> s.toString.toLowerCase).toList
+        side.map(s => "color" -> s.toString.toLowerCase).toList ++
+        reviewed.option("reviewed" -> "1").toList
 
   val speeds: List[Speed] = List(Speed.Bullet, Speed.Blitz, Speed.Rapid, Speed.Classical)
 
-  def parse(result: Option[String], speed: Option[String], color: Option[String]): Filter =
+  def parse(
+      result: Option[String],
+      speed: Option[String],
+      color: Option[String],
+      reviewed: Option[String] = None
+  ): Filter =
     Filter(
       result.flatMap(r => Result.values.find(_.toString.equalsIgnoreCase(r))),
       speed.flatMap(s => speeds.find(_.name.equalsIgnoreCase(s))),
-      color.flatMap(c => Side.values.find(_.toString.equalsIgnoreCase(c)))
+      color.flatMap(c => Side.values.find(_.toString.equalsIgnoreCase(c))),
+      reviewed.contains("1")
     )
+
+  /* M-351: the newest `limit` finished games and every running game; `reviewed`: only these games. Older finished
+   * games are only hidden here: they stay in the database and their links keep working. */
+  def limited(base: Bdoc, newest: Option[List[GameId]], reviewed: Option[Set[String]]): Bdoc =
+    val running = bdoc("s" -> bdoc("$lt" -> chess.Status.Aborted.id))
+    val newestSel = newest.map(ids => or(bdoc("_id" -> bdoc("$in" -> ids)), running))
+    val reviewedSel = reviewed.map(ids => bdoc("_id" -> bdoc("$in" -> ids.toList)))
+    and((base :: newestSel.toList ++ reviewedSel.toList)*)
+
+  def finished(me: UserId): Bdoc = and(Query.user(me), bdoc("s" -> bdoc("$gte" -> chess.Status.Aborted.id)))
 
   def selector(me: UserId, f: Filter): Bdoc =
     val asWhite = bdoc("us.0" -> me)

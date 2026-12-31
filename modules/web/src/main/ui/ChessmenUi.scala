@@ -908,11 +908,25 @@ object ChessmenUi:
    * player's own marked "(you)"), the result from the player's side, moves, and Review game / Continue game.
    * Never shown: ratings, account numbers, rated/casual, and whether the opponent was an AI Player (TASK #017).
    * Dates are written in the visitor's own time zone by ui/bits/src/bits.chessmenMyGames.ts. */
+  /* M-351: what the chess.men site adds to My games (lila.web.ChessmenMyGamesInfo): the player's own titles, the opening
+   * names of this page's games (the title when there is no other), the games reviewed with Chessmen AI (marked and
+   * filterable only with the tab), and newestOnly = the limit when older finished games are hidden. site: the chess.men
+   * site, which saves a new title (the pencil, ui/bits/src/bits.chessmenMyGames.ts). */
+  case class MyGamesExtra(
+      titles: Map[String, String] = Map.empty,
+      openings: Map[String, String] = Map.empty,
+      reviewed: Set[String] = Set.empty,
+      tab: Boolean = false,
+      newestOnly: Option[Int] = None,
+      site: Option[String] = None
+  )
+
   def myGames(
       pager: scalalib.paginator.Paginator[lila.core.game.Game],
       me: lila.core.userId.UserId,
       filter: List[(String, String)], // the active filters, checked (lila.game.ChessmenMyGames.Filter.query)
-      studyLinks: Set[String] = Set.empty // M-296: "study:chapter" of games from a study the player may still open
+      studyLinks: Set[String] = Set.empty, // M-296: "study:chapter" of games from a study the player may still open
+      extra: MyGamesExtra = MyGamesExtra()
   )(using Translate) =
     import _root_.chess.Status
     val current = filter.toMap
@@ -975,6 +989,21 @@ object ChessmenUi:
           .filter((s, c) => studyLinks(s"$s:$c"))
           .map: (s, c) =>
             a(cls := "cm-mg__study", st.href := s"/study/$s/$c")(t("finish.backToStudy"))
+        // M-351: the player's own title, else the finish title (M-246), else the opening name
+        val fallback = gameTitle(g).orElse(extra.openings.get(g.id.value))
+        val title = extra.titles.get(g.id.value).orElse(fallback)
+        val isReviewed = extra.tab && extra.reviewed(g.id.value)
+        val rename = extra.site.map: _ =>
+          button(
+            cls := "cm-mg__rename",
+            tpe := "button",
+            dataIcon := Icon.Pencil,
+            attr("data-game") := g.id.value,
+            attr("data-title") := extra.titles.getOrElse(g.id.value, ""),
+            attr("data-default") := fallback.getOrElse(""),
+            st.title := t("mygames.rename"),
+            aria.label := t("mygames.rename")
+          )
         frag(a(cls := s"cm-mg__row cm-mg__row--$kind", st.href := href)(
           chessgroundMini(
             _root_.chess.format.Fen.writeBoard(g.position),
@@ -986,7 +1015,7 @@ object ChessmenUi:
               g.clock.fold("")(c => s"${c.config.show} · "),
               speedName(g.speed)
             ),
-            gameTitle(g).map(div(cls := "cm-mg__gametitle")(_)), // chessmen: M-246
+            div(cls := "cm-mg__gametitle", attr("data-game") := g.id.value)(title.getOrElse("")), // M-246, M-351
             tag("time")(cls := "cm-mg__date", attr("datetime") := g.createdAt.toString)(
               utc.format(g.createdAt)
             )
@@ -994,7 +1023,8 @@ object ChessmenUi:
           div(cls := "cm-mg__players")(side(_root_.chess.White), side(_root_.chess.Black)),
           div(cls := s"cm-mg__result cm-mg__result--$kind")(
             strong(label),
-            reason(g).map(r => span(cls := "cm-mg__reason")(r))
+            reason(g).map(r => span(cls := "cm-mg__reason")(r)),
+            isReviewed.option(span(cls := "cm-mg__reviewed", dataIcon := Icon.Checkmark)(t("mygames.reviewed")))
           ),
           div(cls := "cm-mg__moves")(
             if moves == 1 then t("mygames.oneMove") else t("mygames.nMoves", moves)
@@ -1003,7 +1033,7 @@ object ChessmenUi:
             if playing then t("mygames.continue") else t("mygames.review"),
             span(aria.hidden := "true")(" →")
           )
-        ), back)
+        ), (back.isDefined || rename.isDefined).option(div(cls := "cm-mg__under")(back, rename)))
     def select(name: String, current: Option[String], options: List[(String, String)]) =
       st.select(st.name := name, cls := "cm-mg__select", aria.label := options.head._2)(
         options.map: (value, text) =>
@@ -1038,6 +1068,14 @@ object ChessmenUi:
             "black" -> t("mygames.filter.black")
           )
         ),
+        // M-351: only the games reviewed with Chessmen AI (members with the tab)
+        extra.tab.option(
+          select(
+            "reviewed",
+            current.get("reviewed"),
+            List("" -> t("mygames.filter.allGames"), "1" -> t("mygames.filter.reviewed"))
+          )
+        ),
         button(cls := "button button-empty cm-mg__apply", tpe := "submit")(t("mygames.filter.apply")),
         (filter.nonEmpty).option(a(cls := "cm-mg__clear", href := "/my-games")(t("mygames.filter.clear")))
       )
@@ -1065,7 +1103,20 @@ object ChessmenUi:
       .js(
         PageModule(
           "bits.chessmenMyGames",
-          Json.obj("today" -> t("mygames.today"), "yesterday" -> t("mygames.yesterday"))
+          Json
+            .obj("today" -> t("mygames.today"), "yesterday" -> t("mygames.yesterday"))
+            .add("site" -> extra.site.map(_.stripSuffix("/")))
+            .add("me" -> extra.site.map(_ => me.value))
+            .add(
+              "rename" -> extra.site.map: _ =>
+                Json.obj(
+                  "save" -> t("mygames.rename.save"),
+                  "cancel" -> t("mygames.rename.cancel"),
+                  "hint" -> t("mygames.rename.hint", 60),
+                  "failed" -> t("mygames.rename.failed"),
+                  "label" -> t("mygames.rename")
+                )
+            )
         )
       ):
         main(cls := "page-small box cm-mygames")(
@@ -1096,6 +1147,7 @@ object ChessmenUi:
                       pager.nbResults
                     )
                   ),
+                  extra.newestOnly.map(n => p(cls := "cm-mg__count cm-mg__newest")(t("mygames.newest", n))),
                   div(cls := "cm-mg__list")(pager.currentPageResults.flatMap(row)),
                   (pager.nbPages > 1).option(pagination)
                 )
