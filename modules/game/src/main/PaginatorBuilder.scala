@@ -19,6 +19,7 @@ final class PaginatorBuilder(gameRepo: GameRepo)(using Executor):
 
   // chessmen: M-351, the ids of the player's newest finished games (My games shows only these and running games)
   def chessmenNewestFinished(me: UserId, nb: Int): Fu[List[GameId]] =
+    import lila.db.dsl.given
     gameRepo.coll.primitive[GameId](ChessmenMyGames.finished(me), Query.sortCreated, nb, "_id")
 
   def apply(selector: Bdoc, sort: Bdoc, nb: Option[Int] = None)(page: Int): Fu[Paginator[Game]] =
