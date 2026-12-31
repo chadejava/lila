@@ -243,13 +243,9 @@ body[data-board='pink'] {
 }
 
 // M-357: practice against the computer after a finished game. One calm line above the board, in the colours of
-// the page (no new colour); the board moves down to make room, as for an idea.
+// the page (no new colour); the board moves down by the line's height (set by the page), as for an idea.
 .main-board.cm-practice {
   margin-top: 2.3rem;
-
-  @media (max-width: 799.3px) {
-    margin-top: 3.9rem; // room for two lines on a phone
-  }
 }
 
 .cm-practice__bar {
@@ -259,8 +255,9 @@ body[data-board='pink'] {
   right: 0;
   z-index: 3;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.6em;
+  gap: 0.3em 0.6em;
   padding: 0.25em 0.5em;
   border: 1px solid $c-border;
   border-radius: 4px;
@@ -271,7 +268,7 @@ body[data-board='pink'] {
 }
 
 .cm-practice__line {
-  flex: 1;
+  flex: 1 1 12em;
   font-weight: bold;
 }
 

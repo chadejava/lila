@@ -6,6 +6,7 @@
 import { h, type VNode } from 'snabbdom';
 
 import { cmShowBoard } from 'lib/chat/chessmenGameAi';
+import { dispatchChessgroundResize } from 'lib/chessgroundResize';
 import { playable } from 'lib/game';
 
 import type AnalyseCtrl from '../ctrl';
@@ -33,21 +34,49 @@ export const cmPracticeTrack = (shown: boolean): void => {
   wasShown = shown;
 };
 
+// the board moves down by the line's real height (one line on a computer, two or three beside a small board)
+const fit = (bar: HTMLElement) => {
+  const board = bar.parentElement;
+  if (!board) return;
+  const room = `${bar.offsetHeight + 8}px`;
+  if (board.style.marginTop === room) return;
+  board.style.marginTop = room;
+  requestAnimationFrame(() => dispatchChessgroundResize());
+};
+window.addEventListener('resize', () => {
+  const bar = document.querySelector<HTMLElement>('.cm-practice__bar');
+  if (bar) fit(bar);
+});
+
 export const cmPracticeBar = (ctrl: AnalyseCtrl): VNode =>
-  h('div.cm-practice__bar', { attrs: { role: 'status' } }, [
-    h('span.cm-practice__line', t().line),
-    h(
-      'button.button.button-thin.cm-practice__back',
-      {
-        attrs: { type: 'button' },
-        on: {
-          click: () => {
-            ctrl.togglePractice(false);
-            ctrl.jumpToMain(ctrl.mainline[ctrl.mainline.length - 1].ply);
-            ctrl.redraw();
-          },
+  h(
+    'div.cm-practice__bar',
+    {
+      attrs: { role: 'status' },
+      hook: {
+        insert: v => fit(v.elm as HTMLElement),
+        postpatch: (_, v) => fit(v.elm as HTMLElement),
+        destroy: v => {
+          const board = (v.elm as HTMLElement).parentElement;
+          if (board) board.style.marginTop = '';
         },
       },
-      t().back,
-    ),
-  ]);
+    },
+    [
+      h('span.cm-practice__line', t().line),
+      h(
+        'button.button.button-thin.cm-practice__back',
+        {
+          attrs: { type: 'button' },
+          on: {
+            click: () => {
+              ctrl.togglePractice(false);
+              ctrl.jumpToMain(ctrl.mainline[ctrl.mainline.length - 1].ply);
+              ctrl.redraw();
+            },
+          },
+        },
+        t().back,
+      ),
+    ],
+  );

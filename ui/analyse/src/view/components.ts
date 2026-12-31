@@ -3,6 +3,7 @@ import { h } from 'snabbdom';
 
 import { defined, isComposing } from 'lib';
 import { renderEval as normalizeEval } from 'lib/ceval';
+import { cmIdeaBar, cmIdeaTrack } from 'lib/chat/chessmenGameAi'; // chessmen: M-321
 import { dispatchChessgroundResize } from 'lib/chessgroundResize';
 import { isMobile } from 'lib/device';
 import { playable } from 'lib/game';
@@ -24,8 +25,6 @@ import {
   spinnerVdom as spinner,
 } from 'lib/view';
 import stepwiseScroll from 'lib/view/stepwiseScroll';
-import { cmIdeaBar, cmIdeaTrack } from 'lib/chat/chessmenGameAi'; // chessmen: M-321
-import { cmPracticeBar, cmPracticeShown, cmPracticeTrack } from './chessmenPractice'; // chessmen: M-357
 
 import type AnalyseCtrl from '../ctrl';
 import * as chessground from '../ground';
@@ -37,6 +36,7 @@ import type RelayCtrl from '../study/relay/relayCtrl';
 import { findTag } from '../study/studyChapters';
 import type StudyCtrl from '../study/studyCtrl';
 import type * as studyDeps from '../study/studyDeps';
+import { cmPracticeBar, cmPracticeShown, cmPracticeTrack } from './chessmenPractice'; // chessmen: M-357
 import renderClocks from './clocks';
 import { renderMaterialDiffs } from './materialDiffs';
 
