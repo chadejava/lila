@@ -112,6 +112,22 @@
   font-size: 0.8em;
 }
 
+// chessmen M-377: "Ask Haiku or Sonnet" under a free answer: quiet, no pop-up
+.cm-gai__compare {
+  margin-top: 0.3em;
+  font-size: 0.85em;
+  color: $c-font-dim;
+
+  a {
+    color: $c-font-dim;
+    text-decoration: underline;
+
+    &:hover {
+      color: $c-link;
+    }
+  }
+}
+
 // chessmen M-349: delete the saved chat of this game, small and quiet under the box
 .cm-gai__delete {
   display: block;

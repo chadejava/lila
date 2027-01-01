@@ -84,6 +84,16 @@ interface Texts {
   full?: string; // M-349: the full check of the game is still running
   deleteChat?: string;
   deleteConfirm?: string;
+  queue?: string; // chessmen M-377: the place in the Free Model's queue ("{0}")
+}
+
+// chessmen M-377: under a free answer: "Ask Haiku or Sonnet" (the same question with that model and the member's
+// own key), or a link to My AI when there is no key yet
+interface Compare {
+  text: string; // "Ask {0} or {1}"
+  names: string[];
+  models?: { id: string; label: string }[];
+  url?: string;
 }
 
 interface Link {
@@ -104,6 +114,9 @@ interface Turn {
   fails: number; // checks in a row without a reply
   retry?: boolean; // failed or too slow: "Try again"
   asked?: Asked; // chessmen M-344: one small question after a review (buttons and "Skip")
+  place?: number; // chessmen M-377: questions ahead in the Free Model's queue
+  compare?: Compare; // chessmen M-377
+  model?: string; // chessmen M-377: this question asked with another model (from the compare link)
 }
 
 interface Asked {
@@ -199,6 +212,7 @@ export const chessmenGameAi = (
     turn.meta = typeof d?.meta === 'string' ? d.meta : undefined;
     if (d?.state === 'ok') {
       turn.parts = d.parts;
+      if (d.compare?.text && Array.isArray(d.compare.names)) turn.compare = d.compare; // chessmen M-377
       if (d.ask?.k && d.ask.q && Array.isArray(d.ask.opts)) turn.asked = d.ask; // chessmen M-344
     }
     else {
@@ -226,6 +240,7 @@ export const chessmenGameAi = (
       turn.step = d.step;
       turn.stepSince = Date.now();
     }
+    turn.place = typeof d.place === 'number' ? d.place : undefined; // chessmen M-377
   };
 
   const failed = (turn: Turn) => {
@@ -273,6 +288,7 @@ export const chessmenGameAi = (
     redraw();
     // chessmen M-344: caps=ask: this tab can show the small question after a review
     const body = new URLSearchParams({ game: gameId, n: number, q: turn.q, lang, job: turn.job!, caps: 'ask' });
+    if (turn.model) body.set('model', turn.model); // chessmen M-377: the compare link
     fetch(url, { method: 'POST', credentials: 'include', body })
       .then(r => (r.ok ? r.json() : Promise.reject()))
       .then(d => turn.job && handle(turn, d))
@@ -282,11 +298,11 @@ export const chessmenGameAi = (
       });
   };
 
-  const ask = (q: string) => {
+  const ask = (q: string, model?: string) => {
     q = q.trim();
     if (!q || busy || !texts) return;
     const now = Date.now();
-    const turn: Turn = { q, since: now, stepSince: now, fails: 0 };
+    const turn: Turn = { q, since: now, stepSince: now, fails: 0, model };
     turns.push(turn);
     send(turn);
   };
@@ -307,6 +323,8 @@ export const chessmenGameAi = (
         return w[3];
       case 'full': // chessmen M-349
         return texts?.full || w[1];
+      case 'queue': // chessmen M-377
+        return turn.place && texts?.queue ? texts.queue.replace('{0}', String(turn.place)) : w[2];
       default:
         return w[Math.floor((Date.now() - turn.since) / 2500) % 4];
     }
@@ -396,6 +414,28 @@ export const chessmenGameAi = (
       .finally(redraw);
   };
 
+  // chessmen M-377: "Ask {0} or {1}": each name a quiet link (the same question again with that model), or the whole
+  // line one link to My AI when the member has no key yet
+  const compareView = (turn: Turn) => {
+    const c = turn.compare;
+    if (!c || busy) return null;
+    if (c.url && /^https?:\/\//.test(c.url))
+      return h('div.cm-gai__compare', [
+        h('a', { attrs: { href: c.url } }, fill(c.text, c.names.map(n => n))),
+      ]);
+    if (!c.models?.length) return null;
+    const links = c.models.map(m =>
+      h('a', { attrs: { href: '#', role: 'button' }, on: { click: (e: Event) => { e.preventDefault(); ask(turn.q, m.id); } } }, m.label),
+    );
+    return h('div.cm-gai__compare', fill(c.text, links));
+  };
+
+  const fill = <T,>(text: string, items: T[]): (string | T)[] =>
+    text.split(/(\{\d\})/).map(part => {
+      const m = /^\{(\d)\}$/.exec(part);
+      return m && items[+m[1]] !== undefined ? items[+m[1]] : part;
+    });
+
   const linkView = (l?: Link) =>
     l && /^https?:\/\//.test(l.url) ? h('a.cm-gai__link', { attrs: { href: l.url } }, l.label) : null;
 
@@ -432,6 +472,7 @@ export const chessmenGameAi = (
                   ])
                 : waitView(turn),
             turn.parts ? askView(turn.asked) : null,
+            turn.parts && turn === turns[turns.length - 1] ? compareView(turn) : null,
             turn.meta ? h('div.cm-gai__meta', { attrs: { title: t.metaTitle || '' } }, turn.meta) : null,
           ]),
         ),
