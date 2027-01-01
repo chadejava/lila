@@ -983,42 +983,61 @@ object ChessmenUi:
               (c == color).option(span(cls := "cm-you"))
             )
           )
-        // M-296: a game from "Play it out" in a study: a link back to its chapter, next to the row (not inside it)
+        // M-296: a game from "Play it out" in a study: a link back to its chapter (M-368: inside its own box)
         val back = g.metadata.title
           .flatMap(lila.core.game.ChessmenTitle.studyOf)
           .filter((s, c) => studyLinks(s"$s:$c"))
           .map: (s, c) =>
             a(cls := "cm-mg__study", st.href := s"/study/$s/$c")(t("finish.backToStudy"))
-        // M-351: the player's own title, else the finish title (M-246), else the opening name
-        val fallback = gameTitle(g).orElse(extra.openings.get(g.id.value))
+        // M-351: the player's own title, else the finish title (M-246), else the opening name.
+        // M-368: the opening name always on its own line under the title (not repeated when it is the title)
+        val opening = extra.openings.get(g.id.value)
+        val fallback = gameTitle(g).orElse(opening)
         val title = extra.titles.get(g.id.value).orElse(fallback)
         val isReviewed = extra.tab && extra.reviewed(g.id.value)
+        // M-368: the pencil right beside the title, inside the box; no title at all: "Add a title" beside it
         val rename = extra.site.map: _ =>
           button(
-            cls := "cm-mg__rename",
+            cls := s"cm-mg__rename${title.isEmpty.so(" cm-mg__rename--add")}",
             tpe := "button",
             dataIcon := Icon.Pencil,
             attr("data-game") := g.id.value,
             attr("data-title") := extra.titles.getOrElse(g.id.value, ""),
             attr("data-default") := fallback.getOrElse(""),
+            attr("data-opening") := opening.getOrElse(""),
             st.title := t("mygames.rename"),
             aria.label := t("mygames.rename")
-          )
-        frag(a(cls := s"cm-mg__row cm-mg__row--$kind", st.href := href)(
+          )(span(cls := "cm-mg__add")(t("mygames.rename.add")))
+        val action = if playing then t("mygames.continue") else t("mygames.review")
+        // M-368: the box is a block with one link over all of it (no button inside a link); the title line, the
+        // pencil, the rename field and "Back to the study" lie above that link, so they never open the game
+        div(cls := s"cm-mg__row cm-mg__row--$kind", attr("data-game") := g.id.value)(
+          a(
+            cls := "cm-mg__link",
+            st.href := href,
+            aria.label := title.fold(action)(x => s"$x · $action")
+          ),
           chessgroundMini(
             _root_.chess.format.Fen.writeBoard(g.position),
             color,
             g.history.lastMove
           )(span(cls := "cm-mg__board")),
           div(cls := "cm-mg__when")(
+            (title.isDefined || rename.isDefined).option(
+              div(cls := "cm-mg__titleline")(
+                span(cls := "cm-mg__gametitle", attr("data-game") := g.id.value)(title.getOrElse("")), // M-246, M-351
+                rename
+              )
+            ),
+            div(cls := "cm-mg__opening")(opening.filterNot(o => title.contains(o)).getOrElse("")),
             div(cls := "cm-mg__tc", dataIcon := speedIcon(g.speed))(
               g.clock.fold("")(c => s"${c.config.show} · "),
               speedName(g.speed)
             ),
-            div(cls := "cm-mg__gametitle", attr("data-game") := g.id.value)(title.getOrElse("")), // M-246, M-351
             tag("time")(cls := "cm-mg__date", attr("datetime") := g.createdAt.toString)(
               utc.format(g.createdAt)
-            )
+            ),
+            back
           ),
           div(cls := "cm-mg__players")(side(_root_.chess.White), side(_root_.chess.Black)),
           div(cls := s"cm-mg__result cm-mg__result--$kind")(
@@ -1029,11 +1048,8 @@ object ChessmenUi:
           div(cls := "cm-mg__moves")(
             if moves == 1 then t("mygames.oneMove") else t("mygames.nMoves", moves)
           ),
-          div(cls := "cm-mg__action")(
-            if playing then t("mygames.continue") else t("mygames.review"),
-            span(aria.hidden := "true")(" →")
-          )
-        ), (back.isDefined || rename.isDefined).option(div(cls := "cm-mg__under")(back, rename)))
+          div(cls := "cm-mg__action")(action, span(aria.hidden := "true")(" →"))
+        )
     def select(name: String, current: Option[String], options: List[(String, String)]) =
       st.select(st.name := name, cls := "cm-mg__select", aria.label := options.head._2)(
         options.map: (value, text) =>
@@ -1114,7 +1130,8 @@ object ChessmenUi:
                   "cancel" -> t("mygames.rename.cancel"),
                   "hint" -> t("mygames.rename.hint", 60),
                   "failed" -> t("mygames.rename.failed"),
-                  "label" -> t("mygames.rename")
+                  "label" -> t("mygames.rename"),
+                  "add" -> t("mygames.rename.add")
                 )
             )
         )

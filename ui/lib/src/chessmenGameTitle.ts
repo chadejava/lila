@@ -8,6 +8,7 @@ export interface RenameTexts {
   hint: string;
   failed: string;
   label: string;
+  add?: string; // M-368: "Add a title", beside the pencil when a game has no title and no opening name
 }
 
 export interface RenameOpts {
@@ -104,16 +105,34 @@ export function chessmenGameTitle(siteMenuUrl: string, gameId: string, me: strin
       }
       const title = el;
       const fallback = title.dataset.default ?? title.textContent ?? '';
+      // M-368: the opening name on its own line under the title (from the page; not repeated when it is the title)
+      const opening = title.dataset.opening ?? '';
+      let openingLine = holder.querySelector<HTMLElement>('.game__meta__opening');
+      if (!openingLine) {
+        openingLine = document.createElement('div');
+        openingLine.className = 'game__meta__opening';
+        title.after(openingLine);
+      }
+      const below = openingLine;
       let own = String(d.title ?? '');
       const text = document.createElement('span');
-      const show = () => (text.textContent = own || fallback);
-      show();
       const pencil = document.createElement('button');
       pencil.type = 'button';
       pencil.className = 'game__meta__rename';
       pencil.dataset.icon = '\ue04b';
       pencil.title = d.texts.edit;
       pencil.setAttribute('aria-label', d.texts.edit);
+      const add = document.createElement('span');
+      add.className = 'game__meta__add';
+      add.textContent = title.dataset.add || d.texts.edit;
+      pencil.append(add);
+      const show = () => {
+        const top = own || fallback;
+        text.textContent = top;
+        below.textContent = opening && opening !== top ? opening : '';
+        pencil.classList.toggle('game__meta__rename--add', !top);
+      };
+      show();
       title.replaceChildren(text, pencil);
       pencil.addEventListener('click', () => {
         pencil.disabled = true;

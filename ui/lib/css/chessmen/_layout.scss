@@ -1446,7 +1446,9 @@ main.page-menu .page-menu__content h2 {
 }
 
 /* ---------- My games (Chacha 2026-12-15; redesigned in TASK #017, ChessmenUi.myGames) ----------
-   One row per game, a link: board | time control and date | players | result | moves | action.
+   One row per game: board | title, opening, time control and date | players | result | moves | action.
+   M-368: the row is a block with one link over all of it (.cm-mg__link); the title line with the pencil, the
+   rename field and "Back to the study" lie above that link (z-index), so pressing them never opens the game.
    Phones: the board on the left, the rest stacked beside it. No fixed heights; names never overlap. */
 
 .cm-mygames {
@@ -1509,20 +1511,39 @@ main.page-menu .page-menu__content h2 {
     grid-template-columns: 88px minmax(9em, 1.1fr) minmax(11em, 1.6fr) minmax(8em, 1fr) 6.5em auto;
     align-items: center;
     column-gap: 24px;
+    position: relative;
     padding: 10px var(--box-padding, 2em);
     border-bottom: 1px solid $c-border;
     color: $c-font;
-    text-decoration: none;
 
     &:hover {
       background: $c-bg-zebra;
-      color: $c-font;
     }
+  }
+
+  &__link {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
 
     &:focus-visible {
       outline: 2px solid var(--cm-highlight, $c-primary);
       outline-offset: -2px;
     }
+  }
+
+  &__titleline,
+  &__study,
+  &__renamebox {
+    position: relative;
+    z-index: 2;
+  }
+
+  &__titleline {
+    display: flex;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
   }
 
   &__board {
@@ -1554,18 +1575,25 @@ main.page-menu .page-menu__content h2 {
     font-size: 14px;
   }
 
-  /* chessmen: M-246, the game's title under the time control */
-  // M-296: the way back to the chapter of a game from "Play it out" (next to its row)
+  /* chessmen: M-246 the game's title; M-368: on top, the opening name on its own line under it */
+  // M-296: the way back to the chapter of a game from "Play it out" (M-368: inside its own box, under the date)
   &__study {
     display: inline-block;
-    margin: -0.2em 0 0.6em 1em;
-    font-size: 0.9em;
+    margin-top: 4px;
+    font-size: 14px;
   }
 
   &__gametitle {
-    margin-top: 2px;
-    font-size: 14px;
+    min-width: 0;
+    padding-top: 2px;
+    font-size: 15px;
     font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  &__opening {
+    color: $c-font-dim;
+    font-size: 13px;
     overflow-wrap: anywhere;
 
     &:empty {
@@ -1573,32 +1601,42 @@ main.page-menu .page-menu__content h2 {
     }
   }
 
-  // M-351: under a row: the way back to the study and the pencil (own title); the "Reviewed" mark in the result
-  &__under {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4em 1em;
-    padding: 0 var(--box-padding, 2em) 0 calc(var(--box-padding, 2em) + 112px);
-    margin: -0.2em 0 0.4em;
-
-    .cm-mg__study {
-      margin: 0;
-    }
-  }
-
+  // M-351 the pencil (own title); M-368: right beside the title, big enough for a finger
   &__rename {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 36px;
+    min-height: 32px;
+    margin: -4px 0 -4px 2px;
+    padding: 0 8px;
     background: none;
     border: 0;
-    padding: 0.2em 0.3em;
-    color: $c-font-dim;
+    border-radius: 6px;
+    color: $c-link;
     cursor: pointer;
-    font-size: 0.9em;
+    font-size: 15px;
 
     &:hover,
     &:focus-visible {
-      color: $c-link;
+      background: color-mix(in srgb, $c-link 12%, transparent);
     }
+  }
+
+  // M-368: no title and no opening name: "Add a title" beside the pencil
+  &__add {
+    display: none;
+    color: $c-font-dim;
+    font-size: 14px;
+  }
+
+  &__rename--add {
+    margin-left: -8px;
+  }
+
+  &__rename--add &__add {
+    display: inline;
   }
 
   &__renamebox {
@@ -1607,9 +1645,11 @@ main.page-menu .page-menu__content h2 {
     align-items: center;
     gap: 0.4em 0.6em;
     width: 100%;
+    margin: 4px 0;
 
     input {
-      flex: 1 1 14em;
+      flex: 1 1 100%;
+      min-width: 0;
       max-width: 28em;
     }
 
@@ -1799,10 +1839,13 @@ main.page-menu .page-menu__content h2 {
     &__row {
       grid-template-columns: 76px minmax(0, 1fr) auto;
       grid-template-areas:
+        'board title title'
+        'board opening opening'
+        'board edit edit'
         'board tc result'
-        'board gametitle gametitle'
         'board players players'
-        'board date date';
+        'board date date'
+        'board study study';
       column-gap: 12px;
       row-gap: 2px;
       padding: 10px 12px;
@@ -1823,13 +1866,21 @@ main.page-menu .page-menu__content h2 {
       grid-area: tc;
     }
 
-    &__gametitle {
-      grid-area: gametitle;
-      margin: 0;
+    &__titleline {
+      grid-area: title;
     }
 
-    &__under {
-      padding: 0 12px 0 100px;
+    &__opening {
+      grid-area: opening;
+    }
+
+    &__renamebox {
+      grid-area: edit;
+    }
+
+    &__study {
+      grid-area: study;
+      justify-self: start;
     }
 
     &__date {
@@ -2055,25 +2106,63 @@ main.page-menu .page-menu__content h2 {
   }
 }
 
-/* chessmen: M-351, the game's title on the game page (finish title, else the opening, else the player's own title)
+/* chessmen: M-351, the game's title on the game page (the player's own title, else the finish title, else the opening;
+   M-368: the opening name under it)
    and the pencil next to it for the player (ui/lib/src/chessmenGameTitle.ts) */
 .game__meta__title {
   margin-top: 4px;
   font-weight: 600;
   overflow-wrap: anywhere;
+
+  &:empty {
+    display: none;
+  }
 }
 
+// M-368: the opening name on its own line under the title
+.game__meta__opening {
+  color: $c-font-dim;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+
+  &:empty {
+    display: none;
+  }
+}
+
+// M-368: the pencil right beside the title, big enough for a finger; "Add a title" when there is none
 .game__meta__rename {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 34px;
+  min-height: 30px;
+  margin: -4px 0 -4px 0.2em;
+  padding: 0 8px;
+  vertical-align: middle;
   background: none;
   border: 0;
-  padding: 0 0.3em;
-  margin-left: 0.3em;
-  color: $c-font-dim;
+  border-radius: 6px;
+  color: $c-link;
   cursor: pointer;
+  font-weight: normal;
 
   &:hover,
   &:focus-visible {
-    color: $c-link;
+    background: color-mix(in srgb, $c-link 12%, transparent);
+  }
+}
+
+.game__meta__add {
+  display: none;
+  color: $c-font-dim;
+}
+
+.game__meta__rename--add {
+  margin-left: -8px;
+
+  .game__meta__add {
+    display: inline;
   }
 }
 

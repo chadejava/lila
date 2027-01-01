@@ -55,17 +55,9 @@ def meta(
             ),
             game.pgnImport.flatMap(_.date).fold(pastMomentWithPreload(game.createdAt))(frag(_)),
             // chessmen: M-246 title; M-351: else the opening name, and the player's own title + pencil
-            // (ui/lib/src/chessmenGameTitle.ts asks the chess.men site; data-default is shown without an own title)
-            lila.web.ui.ChessmenUi
-              .gameTitle(game)
-              .orElse(
-                Option
-                  .when(game.finishedOrAborted && !game.fromPosition && game.variant.standard)(
-                    chess.opening.OpeningDb.search(game.sans).map(_.opening.name.value)
-                  )
-                  .flatten
-              )
-              .map(title => div(cls := "game__meta__title", attr("data-default") := title)(title))
+            // (ui/lib/src/chessmenGameTitle.ts asks the chess.men site; data-default is shown without an own title).
+            // M-368: the opening name on its own line under the title (data-opening), not repeated when it is the title
+            chessmenTitle(game)
           ),
           game.pgnImport
             .flatMap(_.user)
@@ -146,3 +138,23 @@ def meta(
             st.section(cls := "game__simul-link"):
               a(href := routes.Simul.show(sim.id))(sim.fullName)
     )
+
+// chessmen: M-368, the title block of the game page: the title (finish title, else the opening) on top, the opening
+// name under it; data-add is the pencil's text for a game with neither (filled by ui/lib/src/chessmenGameTitle.ts)
+private def chessmenTitle(game: lila.core.game.Game)(using Context): Frag =
+  val title = lila.web.ui.ChessmenUi.gameTitle(game)
+  val opening = Option
+    .when(game.finishedOrAborted && !game.fromPosition && game.variant.standard)(
+      chess.opening.OpeningDb.search(game.sans).map(_.opening.name.value)
+    )
+    .flatten
+  val top = title.orElse(opening)
+  frag(
+    div(
+      cls := "game__meta__title",
+      attr("data-default") := top.getOrElse(""),
+      attr("data-opening") := opening.getOrElse(""),
+      attr("data-add") := lila.web.ChessmenText("mygames.rename.add")
+    )(top.getOrElse("")),
+    div(cls := "game__meta__opening")(opening.filterNot(top.contains).getOrElse(""))
+  )

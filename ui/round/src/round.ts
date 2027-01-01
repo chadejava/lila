@@ -112,10 +112,12 @@ async function boot(
   const ctrl = await roundMain(opts);
   const round = { socketReceive: ctrl.socket.receive, moveOn: ctrl.moveOn };
 
-  // chessmen: M-351, the player's own title and the pencil on the game page (also without a chat)
+  // chessmen: M-351, the player's own title and the pencil on the game page (also without a chat).
+  // M-368: also on /game/<id>/<color>, where the player is a watcher (My games links there): the chess.men site
+  // answers "mine" only when the signed-in member played this game
   const cmTitleMenu = document.querySelector<HTMLElement>('#top [data-cm-menu]')?.dataset.cmMenu;
   const cmMe = myUserId();
-  if (cmTitleMenu && cmMe && !data.player.spectator) chessmenGameTitle(cmTitleMenu, data.game.id, cmMe);
+  if (cmTitleMenu && cmMe) chessmenGameTitle(cmTitleMenu, data.game.id, cmMe);
 
   if (chat) {
     if (data.tournament?.top) {

@@ -1,7 +1,8 @@
 // chessmen: the player's own games page /my-games (TASK #017, lila.web.ui.ChessmenUi.myGames).
 // Dates in the visitor's own time zone and language ("Today, 3:05 PM", "Yesterday, ...", then the date),
 // and the filters apply as soon as one changes (the Apply button stays for browsers without scripts).
-// M-351: the pencil under a row renames the game (the own title is saved in the chess.men site).
+// M-351: the pencil renames the game (the own title is saved in the chess.men site).
+// M-368: the pencil beside the title inside the box; the opening name on its own line under it.
 
 import { renameBox, type RenameTexts } from 'lib/chessmenGameTitle';
 
@@ -44,12 +45,27 @@ export function initModule(opts: Opts): void {
 
   const { site, me, rename } = opts;
   if (site && me && rename)
-    document.querySelectorAll<HTMLButtonElement>('.cm-mg__rename[data-game]').forEach(pencil =>
-      pencil.addEventListener('click', () => {
-        const game = pencil.dataset.game!;
-        const shown = document.querySelector<HTMLElement>(`.cm-mg__gametitle[data-game="${game}"]`);
-        const under = pencil.closest<HTMLElement>('.cm-mg__under');
-        if (!under) return;
+    document.querySelectorAll<HTMLButtonElement>('.cm-mg__rename[data-game]').forEach(pencil => {
+      const game = pencil.dataset.game!;
+      const row = pencil.closest<HTMLElement>('.cm-mg__row');
+      const line = pencil.closest<HTMLElement>('.cm-mg__titleline');
+      if (!row || !line) return;
+      const shown = line.querySelector<HTMLElement>('.cm-mg__gametitle');
+      const openingLine = row.querySelector<HTMLElement>('.cm-mg__opening');
+      const link = row.querySelector<HTMLAnchorElement>('.cm-mg__link');
+      const action = row.querySelector<HTMLElement>('.cm-mg__action')?.firstChild?.textContent ?? '';
+      // M-368: the title on top, the opening under it (not twice), "Add a title" when there is neither
+      const paint = () => {
+        const top = pencil.dataset.title || pencil.dataset.default || '';
+        const opening = pencil.dataset.opening || '';
+        if (shown) shown.textContent = top;
+        if (openingLine) openingLine.textContent = opening && opening !== top ? opening : '';
+        pencil.classList.toggle('cm-mg__rename--add', !top);
+        link?.setAttribute('aria-label', top ? `${top} · ${action}` : action);
+      };
+      pencil.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
         pencil.disabled = true;
         renameBox({
           site,
@@ -58,16 +74,16 @@ export function initModule(opts: Opts): void {
           current: pencil.dataset.title ?? '',
           fallback: pencil.dataset.default ?? '',
           texts: rename,
-          after: under.lastElementChild as HTMLElement,
+          after: line, // M-368: in the same place, inside the box
           onDone: own => {
             pencil.dataset.title = own;
-            if (shown) shown.textContent = own || pencil.dataset.default || '';
+            paint();
           },
           onClose: () => {
             pencil.disabled = false;
             pencil.focus();
           },
         });
-      }),
-    );
+      });
+    });
 }
