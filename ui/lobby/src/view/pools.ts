@@ -14,7 +14,7 @@ const createHandler = (ctrl: LobbyController) => (e: Event) => {
   const target = e.target as HTMLElement;
   const id = target.dataset['id'] || (target.parentNode as HTMLElement).dataset['id'];
   if (id === 'custom') ctrl.setupCtrl.openModal('hook');
-  else if (id) ctrl.clickPool(id);
+  else if (id) ctrl.clickPoolOffered(id); // chessmen: M-360
 
   ctrl.redraw();
 };

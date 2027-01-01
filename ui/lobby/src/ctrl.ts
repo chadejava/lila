@@ -537,6 +537,12 @@ export default class LobbyController {
     else if (!this.pendingPool) this.promoteSearch(); // not while its seek is still on its way
   };
 
+  // chessmen: M-360, the pool tiles under "More time controls": the coach's game is offered first too
+  clickPoolOffered = (id: string) => {
+    if (this.poolMember || this.mainTc()) this.clickPool(id);
+    else this.cmOffer.tile(id, () => this.clickPool(id));
+  };
+
   clickPool = (id: string) => {
     if (!this.me) {
       this.cmStart(id);
