@@ -1539,10 +1539,8 @@ main.page-menu .page-menu__content h2 {
     z-index: 2;
   }
 
+  // the pencil follows the last word of the title, also when a long title wraps
   &__titleline {
-    display: flex;
-    align-items: flex-start;
-    gap: 2px;
     min-width: 0;
   }
 
@@ -1584,8 +1582,6 @@ main.page-menu .page-menu__content h2 {
   }
 
   &__gametitle {
-    min-width: 0;
-    padding-top: 2px;
     font-size: 15px;
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -1603,8 +1599,8 @@ main.page-menu .page-menu__content h2 {
 
   // M-351 the pencil (own title); M-368: right beside the title, big enough for a finger
   &__rename {
-    flex: 0 0 auto;
     display: inline-flex;
+    vertical-align: middle;
     align-items: center;
     gap: 6px;
     min-width: 36px;
