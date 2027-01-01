@@ -101,8 +101,9 @@ export class CoachOffer {
             fetch(`${this.site}/api/play/coach-offer`, { method: 'POST', credentials: 'include', body })
               .then(r => r.json())
               .then((d: { ok?: boolean; url?: string; message?: string }) => {
-                if (d.ok && d.url) location.href = d.url;
-                else return Promise.reject(d.message);
+                if (!d.ok || !d.url) return Promise.reject(d.message);
+                location.href = d.url;
+                return undefined;
               })
               .catch((msg?: unknown) => {
                 buttons.forEach(b => (b.disabled = false));
