@@ -45,9 +45,23 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
       .map(_.flatMap(js => lila.web.ChessmenPractice.fromApi(js).map(_ -> js)))
       .flatMap:
         case Some((pos, js)) =>
-          guestOpened(js).flatMap: cookie =>
-            Ok.page(lila.web.ui.ChessmenUi.practicePage(pos, lila.web.ChessmenGuest.publicJs(js)))
-              .map(r => cookie.fold(r)(r.withCookies(_)))
+          // chessmen: M-389, the daily limit of puzzles and endgames (the chess.men site decides; allowed when in doubt)
+          val kind = pos.goal match
+            case lila.web.ChessmenPractice.Goal.Mate => "puzzles".some
+            case lila.web.ChessmenPractice.Goal.Draw | lila.web.ChessmenPractice.Goal.Save => "endgames".some
+            case _ => none
+          val allow = env.web.chessmenAllow
+          val (token, dayCookie) =
+            if ctx.isAuth || kind.isEmpty then ("", none) else allow.guestToken(ctx.req)
+          def withDay(r: Result) = dayCookie.fold(r)(r.withCookies(_))
+          kind
+            .fold(fuccess(none))(k => allow.check(ctx.me.map(_.userId.value), token.some.filter(_.nonEmpty), ctx.req, k, id.toString))
+            .flatMap:
+              case Some(limit) => Ok.page(lila.web.ui.ChessmenUi.practiceLimitPage(kind | "puzzles", limit)).map(withDay)
+              case None =>
+                guestOpened(js).flatMap: cookie =>
+                  Ok.page(lila.web.ui.ChessmenUi.practicePage(pos, lila.web.ChessmenGuest.publicJs(js)))
+                    .map(r => withDay(cookie.fold(r)(r.withCookies(_))))
         case None => Redirect("/#practice") // unknown id, or the API is resting
 
   /* chessmen: guests (TASK #026 phase 2B, docs/GUEST_PERSONALIZATION.md). A visitor without an account who opens a

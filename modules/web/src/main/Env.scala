@@ -82,6 +82,15 @@ final class Env(
     yield url -> host
   )
 
+  // chessmen: M-389, "may this player have another puzzle or endgame today?" (the chess.men site decides)
+  val chessmenAllow = ChessmenAllow(
+    ws,
+    for
+      url <- appConfig.getOptional[String]("chessmen.site-direct").filter(_.startsWith("http"))
+      host <- appConfig.getOptional[String]("chessmen.site-direct-host").filter(_.nonEmpty)
+    yield url -> host
+  )
+
   // chessmen: CM-P054, playground settings from the chess.men site (tester lists), 60 s cache, last known values in
   // the database; chessmen.settings { enabled, override, key-id, private-key, refresh }
   val chessmenSettings = ChessmenSettings(

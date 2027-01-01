@@ -592,6 +592,18 @@ object ChessmenUi:
    * Stockfish (WebAssembly) runs in the visitor's browser and lists its best moves; Chess Intelligence in tbase
    * chooses one for the chosen AI Playing Strength (lila-fork/docs/CHESS_INTELLIGENCE.md). The board is driven by
    * ui/bits/src/bits.chessmenAi.ts; lila only forwards (/ai/session, /ai/move). No evaluation is shown. */
+  /* chessmen: M-389, today's puzzles or endgames are used (the chess.men site decides): one calm sentence, no
+   * advertising. kind: "puzzles" or "endgames"; limit: the number for the sentence. */
+  def practiceLimitPage(kind: String, limit: Int)(using Translate) =
+    Page(t("practice.limit.title")):
+      main(cls := "cm-practice-page cm-limit-page")(
+        div(cls := "cm-practice-page__side")(
+          h1(cls := "cm-practice-page__title")(t("practice.limit.title")),
+          p(cls := "cm-limit-page__text")(t(s"practice.limit.$kind", limit.toString)),
+          div(cls := "cm-practice-page__actions")(a(cls := "button", href := "/")(t("practice.limit.home")))
+        )
+      )
+
   def aiPage(using Translate) =
     val strengths = List("beginner", "casual", "intermediate", "advanced", "expert")
     Page(t("ai.title"))
