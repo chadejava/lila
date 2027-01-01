@@ -3,6 +3,7 @@
 // and the filters apply as soon as one changes (the Apply button stays for browsers without scripts).
 // M-351: the pencil renames the game (the own title is saved in the chess.men site).
 // M-368: the pencil beside the title inside the box; the opening name on its own line under it.
+// M-376: a small grey pencil; the field takes the place of the title, with the name already in it.
 
 import { renameBox, type RenameTexts } from 'lib/chessmenGameTitle';
 
@@ -67,19 +68,22 @@ export function initModule(opts: Opts): void {
         e.preventDefault();
         e.stopPropagation();
         pencil.disabled = true;
+        row.classList.add('cm-mg__row--editing'); // M-376: the field takes the place of the title, over the box's width
         renameBox({
           site,
           me,
           game,
           current: pencil.dataset.title ?? '',
           fallback: pencil.dataset.default ?? '',
+          plain: [pencil.dataset.opening ?? ''],
           texts: rename,
-          after: line, // M-368: in the same place, inside the box
+          after: row.lastElementChild as HTMLElement, // M-376: a part of the row itself, so it can use its whole width
           onDone: own => {
             pencil.dataset.title = own;
             paint();
           },
           onClose: () => {
+            row.classList.remove('cm-mg__row--editing');
             pencil.disabled = false;
             pencil.focus();
           },

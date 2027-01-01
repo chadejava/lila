@@ -1597,26 +1597,28 @@ main.page-menu .page-menu__content h2 {
     }
   }
 
-  // M-351 the pencil (own title); M-368: right beside the title, big enough for a finger
+  // M-351 the pencil (own title); M-368: right beside the title; M-376: a small grey icon again (green only under the
+  // mouse), the area to press stays big enough for a finger
   &__rename {
     display: inline-flex;
     vertical-align: middle;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     min-width: 36px;
     min-height: 32px;
-    margin: -4px 0 -4px 2px;
+    margin: -4px 0 -4px 0;
     padding: 0 8px;
     background: none;
     border: 0;
-    border-radius: 6px;
-    color: $c-link;
+    color: $c-font-dim;
     cursor: pointer;
-    font-size: 15px;
+    font-size: 12px;
+    font-weight: normal;
 
     &:hover,
     &:focus-visible {
-      background: color-mix(in srgb, $c-link 12%, transparent);
+      color: $c-link;
     }
   }
 
@@ -1635,23 +1637,47 @@ main.page-menu .page-menu__content h2 {
     display: inline;
   }
 
+  // M-376: while editing, the field takes the place of the title and uses the whole width of the game's box
+  // (beside the small board): about 60 characters, Save and Cancel beside it, the help on one line below
+  &__row--editing &__titleline {
+    visibility: hidden;
+  }
+
+  &__row--editing,
+  &__row--editing:hover {
+    background: $c-bg-box;
+  }
+
   &__renamebox {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4em 0.6em;
-    width: 100%;
-    margin: 4px 0;
+    position: absolute;
+    top: 50%;
+    left: calc(var(--box-padding, 2em) + 88px + 24px);
+    right: var(--box-padding, 2em);
+    transform: translateY(-50%);
+    margin: 0;
+    padding: 8px 0;
+    background: $c-bg-box;
 
     input {
-      flex: 1 1 100%;
+      flex: 0 1 36em;
       min-width: 0;
-      max-width: 28em;
+      font-size: 15px;
+    }
+
+    button {
+      flex: none;
     }
 
     small {
       flex-basis: 100%;
+      overflow: hidden;
       color: $c-font-dim;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 
@@ -1870,8 +1896,25 @@ main.page-menu .page-menu__content h2 {
       grid-area: opening;
     }
 
+    // M-376: on a phone the field in the title's place over the full width, the buttons below it
+    &__row--editing &__titleline {
+      display: none;
+    }
+
     &__renamebox {
       grid-area: edit;
+      position: static;
+      transform: none;
+      padding: 2px 0 6px;
+      background: none;
+
+      input {
+        flex: 1 1 100%;
+      }
+
+      small {
+        white-space: normal;
+      }
     }
 
     &__study {
@@ -2126,32 +2169,40 @@ main.page-menu .page-menu__content h2 {
   }
 }
 
-// M-368: the pencil right beside the title, big enough for a finger; "Add a title" when there is none
+// M-368: the pencil right beside the title; "Add a title" when there is none. M-376: small and grey again (green only
+// under the mouse), the area to press stays big enough for a finger
 .game__meta__rename {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   min-width: 34px;
   min-height: 30px;
-  margin: -4px 0 -4px 0.2em;
+  margin: -4px 0 -4px 0;
   padding: 0 8px;
   vertical-align: middle;
   background: none;
   border: 0;
-  border-radius: 6px;
-  color: $c-link;
+  color: $c-font-dim;
   cursor: pointer;
+  font-size: 0.8em;
   font-weight: normal;
 
   &:hover,
   &:focus-visible {
-    background: color-mix(in srgb, $c-link 12%, transparent);
+    color: $c-link;
   }
+}
+
+// M-376: while editing, the field takes the place of the title (the name is in the field)
+.game__meta__title--editing {
+  display: none;
 }
 
 .game__meta__add {
   display: none;
   color: $c-font-dim;
+  font-size: 1.25em; // M-376: the text at its normal size beside the smaller icon
 }
 
 .game__meta__rename--add {

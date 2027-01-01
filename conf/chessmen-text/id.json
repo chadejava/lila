@@ -308,7 +308,7 @@
   "mygames.rename": "Ganti nama permainan ini",
   "mygames.rename.save": "Simpan",
   "mygames.rename.cancel": "Batalkan",
-  "mygames.rename.hint": "Nama Anda sendiri untuk permainan ini, maksimal {0} karakter. Kosongkan untuk menampilkan nama pembukaan lagi.",
+  "mygames.rename.hint": "Nama Anda sendiri untuk permainan ini, maksimal {0} karakter.",
   "mygames.rename.failed": "Nama tidak bisa disimpan. Silakan coba lagi.",
   "mygames.rename.add": "Tambahkan judul",
   "mygames.speed.bullet": "Bullet",

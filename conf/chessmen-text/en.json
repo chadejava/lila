@@ -348,7 +348,7 @@
   "mygames.rename": "Rename this game",
   "mygames.rename.save": "Save",
   "mygames.rename.cancel": "Cancel",
-  "mygames.rename.hint": "Your own name for this game, up to {0} characters. Leave it empty to show the opening again.",
+  "mygames.rename.hint": "Your own name for this game, up to {0} characters.",
   "mygames.rename.failed": "The name could not be saved. Please try again.",
   "mygames.rename.add": "Add a title",
   "mygames.speed.bullet": "Bullet",

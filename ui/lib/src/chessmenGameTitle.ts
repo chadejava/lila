@@ -17,6 +17,7 @@ export interface RenameOpts {
   game: string;
   current: string; // the own title now ("" = none)
   fallback: string; // what shows without an own title
+  plain?: string[]; // M-376: names that are not an own title when saved (the opening, the finish title)
   texts: RenameTexts;
   after: HTMLElement; // the box goes right after this element
   onDone: (own: string) => void; // saved: the new own title ("" = none)
@@ -32,14 +33,21 @@ export function saveTitle(site: string, me: string, game: string, title: string)
     .then(d => (d?.ok ? String(d.title ?? '') : Promise.reject('not saved')));
 }
 
-/** An input with Save and Cancel right after `opts.after`; Enter saves, Escape cancels. */
+const maxTitle = 60;
+
+/** An input with Save and Cancel right after `opts.after`; Enter saves, Escape cancels.
+ * M-376: the field opens with the shown name as real text, all selected (like renaming a file): typing replaces
+ * it, a click or an arrow key keeps it. Saved unchanged, empty or as the opening or finish name = no own title. */
 export function renameBox(opts: RenameOpts): HTMLElement {
   const box = document.createElement('form');
   box.className = 'cm-mg__renamebox cm-title-box';
   const input = document.createElement('input');
   input.type = 'text';
-  input.maxLength = 60;
-  input.value = opts.current;
+  input.maxLength = maxTitle;
+  const cut = (s: string) => s.trim().slice(0, maxTitle).trim();
+  const shown = cut(opts.current || opts.fallback);
+  const plain = [opts.fallback, ...(opts.plain ?? [])].map(cut).filter(Boolean);
+  input.value = shown;
   input.placeholder = opts.fallback;
   input.setAttribute('aria-label', opts.texts.label);
   input.className = 'form-control';
@@ -64,8 +72,12 @@ export function renameBox(opts: RenameOpts): HTMLElement {
   });
   box.addEventListener('submit', e => {
     e.preventDefault();
+    const value = cut(input.value);
+    if (opts.current && value === cut(opts.current)) return close(); // unchanged own title: nothing to save
+    const title = plain.includes(value) ? '' : value; // the opening or finish name is never saved as an own title
+    if (!opts.current && !title) return close(); // no own title before, none now
     save.disabled = true;
-    saveTitle(opts.site, opts.me, opts.game, input.value)
+    saveTitle(opts.site, opts.me, opts.game, title)
       .then(own => {
         opts.onDone(own);
         close();
@@ -138,12 +150,14 @@ export function chessmenGameTitle(siteMenuUrl: string, gameId: string, me: strin
       title.replaceChildren(text, pencil);
       pencil.addEventListener('click', () => {
         pencil.disabled = true;
+        title.classList.add('game__meta__title--editing'); // M-376: the field takes the place of the title
         renameBox({
           site,
           me,
           game: gameId,
           current: own,
           fallback,
+          plain: [opening],
           texts: { ...d.texts, hint: d.texts.hint, label: d.texts.edit },
           after: title,
           onDone: t => {
@@ -151,6 +165,7 @@ export function chessmenGameTitle(siteMenuUrl: string, gameId: string, me: strin
             show();
           },
           onClose: () => {
+            title.classList.remove('game__meta__title--editing');
             pencil.disabled = false;
             pencil.focus();
           },
