@@ -170,7 +170,7 @@ $analyse-gauge-gap: 4px;
     }
 
     .mchat {
-      margin-top: 0;
+      margin-top: $analyse-block-gap; // chessmen: space between the game box and the My AI / Notes box
       min-height: 10em;
     }
 
