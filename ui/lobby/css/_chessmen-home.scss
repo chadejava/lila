@@ -840,8 +840,9 @@ a.cm-option--link {
 
 // chessmen: M-360, a game tile offers the coach's game (chessmenCoachOffer.ts); the same window as on the chess.men site
 .cm-offer {
-  max-width: min(26rem, calc(100vw - 2rem));
-  padding: 1.4rem 1.4rem 1.2rem;
+  width: min(24rem, calc(100vw - 4rem));
+  padding: 0.4rem 0.4rem 0.2rem;
+  text-align: start;
 
   &__title {
     margin: 0 1.6rem 0.6rem 0;
