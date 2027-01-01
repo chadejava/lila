@@ -152,7 +152,7 @@ export const chessmenGameAi = (
   const plugin: ChatPlugin = {
     key: 'chessmenAi',
     first: true, // M-321: the first tab, open by default
-    name: 'Chessmen AI',
+    name: lang === 'id' ? 'AI Saya' : 'My AI', // chessmen: M-374, the name "My AI" (was "Chessmen AI")
     kidSafe: true,
     isDisabled: () => !texts,
     view,

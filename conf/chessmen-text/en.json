@@ -342,7 +342,7 @@
   "mygames.filter.apply": "Apply",
   "mygames.filter.clear": "Clear filters",
   "mygames.filter.allGames": "All games",
-  "mygames.filter.reviewed": "Reviewed with Chessmen AI",
+  "mygames.filter.reviewed": "Reviewed with My AI",
   "mygames.reviewed": "Reviewed",
   "mygames.newest": "Showing your newest {0} games.",
   "mygames.rename": "Rename this game",
