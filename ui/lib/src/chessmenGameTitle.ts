@@ -89,14 +89,16 @@ export function chessmenGameTitle(siteMenuUrl: string, gameId: string, me: strin
   } catch {
     return;
   }
-  const holder = document.querySelector<HTMLElement>('.game__meta .header');
-  if (!holder) return;
+  if (!document.querySelector('.game__meta .header')) return;
   fetch(`${site}/api/play/game-title?game=${gameId}&n=${encodeURIComponent(me)}&lang=${lang()}`, {
     credentials: 'include',
   })
     .then(r => (r.ok ? r.json() : undefined))
     .then(d => {
       if (!d?.mine || !d.texts) return;
+      // M-368: looked up only now: the analysis page draws a copy of the side panel after it starts
+      const holder = document.querySelector<HTMLElement>('.game__meta .header');
+      if (!holder) return;
       let el = holder.querySelector<HTMLElement>('.game__meta__title');
       if (!el) {
         el = document.createElement('div');
