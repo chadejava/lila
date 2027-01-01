@@ -1508,7 +1508,7 @@ main.page-menu .page-menu__content h2 {
 
   &__row {
     display: grid;
-    grid-template-columns: 88px minmax(9em, 1.1fr) minmax(11em, 1.6fr) minmax(8em, 1fr) 6.5em auto;
+    grid-template-columns: 88px minmax(13em, 1.8fr) minmax(10em, 1.3fr) minmax(8em, 1fr) 6.5em auto; // M-368: wider title
     align-items: center;
     column-gap: 24px;
     position: relative;
