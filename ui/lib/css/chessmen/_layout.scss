@@ -1648,7 +1648,7 @@ main.page-menu .page-menu__content h2 {
     background: $c-bg-box;
   }
 
-  &__renamebox {
+  &__row > &__renamebox {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1901,7 +1901,7 @@ main.page-menu .page-menu__content h2 {
       display: none;
     }
 
-    &__renamebox {
+    &__row > &__renamebox {
       grid-area: edit;
       position: static;
       transform: none;

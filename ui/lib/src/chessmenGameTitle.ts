@@ -159,7 +159,7 @@ export function chessmenGameTitle(siteMenuUrl: string, gameId: string, me: strin
           fallback,
           plain: [opening],
           texts: { ...d.texts, hint: d.texts.hint, label: d.texts.edit },
-          after: title,
+          after: holder.closest<HTMLElement>('.game__meta__infos') ?? title, // M-376: the whole width of the game's box
           onDone: t => {
             own = t;
             show();
