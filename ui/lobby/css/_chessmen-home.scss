@@ -837,3 +837,40 @@ a.cm-option--link {
     }
   }
 }
+
+// chessmen: M-360, a game tile offers the coach's game (chessmenCoachOffer.ts); the same window as on the chess.men site
+.cm-offer {
+  max-width: min(26rem, calc(100vw - 2rem));
+  padding: 1.4rem 1.4rem 1.2rem;
+
+  &__title {
+    margin: 0 1.6rem 0.6rem 0;
+    font-size: 1.15rem;
+  }
+
+  &__line {
+    margin: 0 0 0.4rem;
+  }
+
+  &__count {
+    margin: 0 0 1.1rem;
+    color: $c-font-dim;
+  }
+
+  &__error {
+    margin: 0 0 0.8rem;
+    color: $c-bad;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+
+    .button {
+      flex: 1 1 11rem;
+      min-height: 44px;
+      text-transform: none;
+    }
+  }
+}

@@ -6,6 +6,7 @@ import { wsPingInterval } from 'lib/socket';
 import { cmTrack, cmWaitBucket } from 'lib/chessmenAnalytics';
 import { storage, type LichessStorage } from 'lib/storage';
 
+import { CoachOffer } from './chessmenCoachOffer';
 import { MyTimeControls } from './view/myTimeControls';
 
 import Filter from './filter';
@@ -47,6 +48,7 @@ export default class LobbyController {
   setupCtrl: SetupController;
 
   private readonly poolInStorage: LichessStorage;
+  private readonly cmOffer: CoachOffer; // chessmen: M-360
   private flushHooksTimeout?: number;
   private readonly alreadyWatching: string[] = [];
 
@@ -61,6 +63,7 @@ export default class LobbyController {
     this.me = opts.data.me;
     this.pools = opts.pools;
     this.myTcs = new MyTimeControls(opts.pools.map(p => p.id)); // chessmen
+    this.cmOffer = new CoachOffer(this.me?.username); // chessmen: M-360, asked once now, so a tile never waits
     this.playban = opts.playban;
     this.hooks = new LobbyHooks();
     this.filter = new Filter(storage.make('lobby.filter'), this);
@@ -526,7 +529,8 @@ export default class LobbyController {
     const current = this.mainTc();
     if (!current) {
       this.waitSince = undefined;
-      this.clickPool(id);
+      // chessmen: M-360, a student with an open game assignment is offered the coach's game first
+      this.cmOffer.tile(id, () => this.clickPool(id));
     } else if (this.extra.includes(id)) this.dropSearch(id);
     else if (current !== id) this.addSearch(id);
     else if (!this.extra.length) this.stopSearch('cancel');
