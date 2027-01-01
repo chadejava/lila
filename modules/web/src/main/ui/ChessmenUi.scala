@@ -918,8 +918,12 @@ object ChessmenUi:
       reviewed: Set[String] = Set.empty,
       tab: Boolean = false,
       newestOnly: Option[Int] = None,
-      site: Option[String] = None
+      site: Option[String] = None,
+      students: List[(String, String)] = Nil, // M-386: (number, name) of a coach's visible students, by name
+      studentSides: Map[String, StudentSide] = Map.empty // M-386: game id -> the student it is shown for
   )
+  /* M-386: a student's game in My games: seen from that student's side, with their name as a small label */
+  case class StudentSide(color: _root_.chess.Color, number: String, name: String)
 
   def myGames(
       pager: scalalib.paginator.Paginator[lila.core.game.Game],
@@ -965,8 +969,8 @@ object ChessmenUi:
       case _ => t("mygames.speed.unlimited")
     val utc = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(java.time.ZoneOffset.UTC)
     def row(g: lila.core.game.Game) =
-      g.player(me).map: p =>
-        val color = p.color
+      val student = extra.studentSides.get(g.id.value)
+      student.map(_.color).orElse(g.player(me).map(_.color)).map: color =>
         val (kind, label) = result(g, color)
         // finished: the public replay and analysis from the player's side (no private player link);
         // still being played: the player's own game page
@@ -980,7 +984,8 @@ object ChessmenUi:
             span(cls := "cm-mg__name")(
               // the alias of that game; an AI Player keeps its alias here too (never marked as AI)
               lila.core.chessmen.alias(pl.id.value, c.white),
-              (c == color).option(span(cls := "cm-you"))
+              // M-386: "(you)" only on the viewer's own side (in a student's game: never the student's side)
+              pl.userId.contains(me).option(span(cls := "cm-you"))
             )
           )
         // M-296: a game from "Play it out" in a study: a link back to its chapter (M-368: inside its own box)
@@ -1005,6 +1010,8 @@ object ChessmenUi:
             attr("data-title") := extra.titles.getOrElse(g.id.value, ""),
             attr("data-default") := fallback.getOrElse(""),
             attr("data-opening") := opening.getOrElse(""),
+            student.map(x => attr("data-student") := x.number),
+            student.map(x => attr("data-student-name") := x.name),
             st.title := t("mygames.rename"),
             aria.label := t("mygames.rename")
           )(span(cls := "cm-mg__add")(t("mygames.rename.add")))
@@ -1039,7 +1046,11 @@ object ChessmenUi:
             ),
             back
           ),
-          div(cls := "cm-mg__players")(side(_root_.chess.White), side(_root_.chess.Black)),
+          div(cls := "cm-mg__players")(
+            student.map(x => div(cls := "cm-mg__student")(span(x.name))), // M-386: whose game it is
+            side(_root_.chess.White),
+            side(_root_.chess.Black)
+          ),
           div(cls := s"cm-mg__result cm-mg__result--$kind")(
             strong(label),
             reason(g).map(r => span(cls := "cm-mg__reason")(r)),
@@ -1055,8 +1066,17 @@ object ChessmenUi:
         options.map: (value, text) =>
           st.option(st.value := value, (current.getOrElse("") == value).option(st.selected))(text)
       )
+    // M-386: whose games: own (default), all students, one student; a plain list here, a combo box with typing from
+    // ui/bits/src/bits.chessmenMyGames.ts (only members with students see it)
+    val whoSelect = extra.students.nonEmpty.option(
+      st.select(st.name := "who", cls := "cm-mg__select cm-mg__who", aria.label := t("mygames.who.label"))(
+        (("" -> t("mygames.who.own")) :: ("students" -> t("mygames.who.students")) :: extra.students).map: (value, text) =>
+          st.option(st.value := value, (current.getOrElse("who", "") == value).option(st.selected))(text)
+      )
+    )
     val filters =
       form(cls := "cm-mg__filters", action := "/my-games", method := "get")(
+        whoSelect,
         select(
           "result",
           current.get("result"),
@@ -1131,8 +1151,14 @@ object ChessmenUi:
                   "hint" -> t("mygames.rename.hint", 60),
                   "failed" -> t("mygames.rename.failed"),
                   "label" -> t("mygames.rename"),
-                  "add" -> t("mygames.rename.add")
+                  "add" -> t("mygames.rename.add"),
+                  "student" -> t("mygames.rename.student", "{0}") // M-386: at the field of a student's game
                 )
+            )
+            .add(
+              "who" -> extra.students.nonEmpty.option(
+                Json.obj("none" -> t("mygames.who.none"), "hint" -> t("mygames.who.hint"))
+              )
             )
         )
       ):
@@ -1141,7 +1167,7 @@ object ChessmenUi:
             h1(cls := "cm-mg__title")(t("mygames.title")),
             p(cls := "cm-mg__subtitle")(t("mygames.subtitle"))
           ),
-          if pager.nbResults == 0 && filter.isEmpty then
+          if pager.nbResults == 0 && filter.isEmpty && extra.students.isEmpty then // M-386: a coach always gets the filters
             div(cls := "cm-mg__empty")(
               p(t("mygames.empty")),
               a(cls := "button", href := "/")(t("mygames.playGame"))

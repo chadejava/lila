@@ -1490,6 +1490,81 @@ main.page-menu .page-menu__content h2 {
     display: none;
   }
 
+  // M-386: "Whose games", a combo box with typing (ui/bits/src/bits.chessmenMyGames.ts)
+  &__combo {
+    position: relative;
+    flex: 0 1 16em;
+    min-width: 12em;
+  }
+
+  &__combo-input {
+    width: 100%;
+    background: $c-bg-box;
+    border: $border;
+    border-radius: $box-radius-size;
+    color: $c-font;
+  }
+
+  &__combo-list {
+    position: absolute;
+    z-index: $z-dropdown-109;
+    inset-inline: 0;
+    top: calc(100% + 2px);
+    max-height: 18em;
+    overflow-y: auto;
+    margin: 0;
+    padding: 4px 0;
+    list-style: none;
+    background: $c-bg-popup;
+    border: $border;
+    border-radius: $box-radius-size;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  }
+
+  &__combo-option,
+  &__combo-none {
+    padding: 8px 12px;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+
+  &__combo-option {
+    cursor: pointer;
+
+    &:hover,
+    &.active {
+      background: $c-primary;
+      color: $c-over;
+    }
+
+    &[aria-selected='true'] {
+      font-weight: 600;
+    }
+  }
+
+  &__combo-none {
+    color: $c-font-dim;
+  }
+
+  // M-386: the student's name on a student's game, a small calm label
+  &__student {
+    margin-bottom: 2px;
+
+    span {
+      display: inline-block;
+      max-width: 100%;
+      padding: 0 8px;
+      border: 1px solid $c-border;
+      border-radius: 999px;
+      color: $c-font-dim;
+      font-size: 12px;
+      line-height: 20px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
   &__clear {
     padding: 8px 4px;
     font-size: 15px;
@@ -1856,6 +1931,11 @@ main.page-menu .page-menu__content h2 {
 
     &__select {
       width: 100%;
+    }
+
+    &__combo {
+      grid-column: 1 / -1; // M-386: the whole width on a phone
+      min-width: 0;
     }
 
     &__row {
@@ -2228,5 +2308,13 @@ main.page-menu .page-menu__content h2 {
   small {
     flex-basis: 100%;
     color: $c-font-dim;
+  }
+
+  // M-386: at the field of a student's game, always visible
+  &__student {
+    flex-basis: 100%;
+    margin: 0;
+    color: $c-font;
+    font-size: 14px;
   }
 }

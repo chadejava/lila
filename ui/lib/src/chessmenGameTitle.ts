@@ -9,6 +9,7 @@ export interface RenameTexts {
   failed: string;
   label: string;
   add?: string; // M-368: "Add a title", beside the pencil when a game has no title and no opening name
+  student?: string; // M-386: "⚠️ This is {0}'s game. {0} will see this title too."
 }
 
 export interface RenameOpts {
@@ -22,12 +23,14 @@ export interface RenameOpts {
   after: HTMLElement; // the box goes right after this element
   onDone: (own: string) => void; // saved: the new own title ("" = none)
   onClose?: () => void;
+  student?: { number: string; name: string }; // M-386: a coach titles a student's game (the student's one title)
 }
 
 const lang = (): string => (document.documentElement.lang?.startsWith('id') ? 'id' : 'en');
 
-export function saveTitle(site: string, me: string, game: string, title: string): Promise<string> {
+export function saveTitle(site: string, me: string, game: string, title: string, student?: string): Promise<string> {
   const body = new URLSearchParams({ game, n: me, title, lang: lang() });
+  if (student) body.set('student', student); // M-386: chess.men checks again that this student is visible
   return fetch(`${site}/api/play/game-title`, { method: 'POST', credentials: 'include', body })
     .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
     .then(d => (d?.ok ? String(d.title ?? '') : Promise.reject('not saved')));
@@ -62,6 +65,15 @@ export function renameBox(opts: RenameOpts): HTMLElement {
   const hint = document.createElement('small');
   hint.textContent = opts.texts.hint;
   box.append(input, save, cancel, hint);
+  // M-386: always visible at the field of a student's game, no extra question on save
+  if (opts.student && opts.texts.student) {
+    const warn = document.createElement('p');
+    warn.className = 'cm-title-box__student';
+    warn.id = `cm-title-student-${opts.game}`;
+    warn.textContent = opts.texts.student.replaceAll('{0}', opts.student.name);
+    input.setAttribute('aria-describedby', warn.id);
+    box.prepend(warn);
+  }
   const close = () => {
     box.remove();
     opts.onClose?.();
@@ -77,7 +89,7 @@ export function renameBox(opts: RenameOpts): HTMLElement {
     const title = plain.includes(value) ? '' : value; // the opening or finish name is never saved as an own title
     if (!opts.current && !title) return close(); // no own title before, none now
     save.disabled = true;
-    saveTitle(opts.site, opts.me, opts.game, title)
+    saveTitle(opts.site, opts.me, opts.game, title, opts.student?.number)
       .then(own => {
         opts.onDone(own);
         close();

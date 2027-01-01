@@ -335,10 +335,25 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
   def myGames(page: Int) = Auth { ctx ?=> me ?=>
     // TASK #017: filters in the address (result, speed, color), 20 games a page, newest first
     // chessmen M-351: own titles, "Reviewed" mark and filter, and the newest N finished games, from the chess.men site
-    val filter = lila.game.ChessmenMyGames.parse(get("result"), get("speed"), get("color"), get("reviewed"))
+    val asked = lila.game.ChessmenMyGames.parse(get("result"), get("speed"), get("color"), get("reviewed"), get("who"))
+    env.web.chessmenMyGamesInfo
+      .of(me.userId.value)
+      .flatMap: info =>
+        // M-386: a coach's or assistant coach's students (only those chess.men lists today; anything else = own games)
+        val students = info.so(_.students)
+        val chosen = asked.who.flatMap:
+          case "students" => Option.when(students.nonEmpty)(students)
+          case n => students.find(_.n == n).map(List(_))
+        chosen match
+          case Some(list) => studentGames(asked, info, list, page)
+          case None => ownGames(asked.copy(who = None), info, page)
+  }
+
+  private def ownGames(filter: lila.game.ChessmenMyGames.Filter, info: Option[lila.web.ChessmenMyGamesInfo.Info], page: Int)(
+      using ctx: Context, me: Me
+  ) =
     for
-      info <- env.web.chessmenMyGamesInfo.of(me.userId.value)
-      limit = info.so(_.limit)
+      limit <- fuccess(info.so(_.limit))
       newest <- (limit > 0).so(env.game.paginator.chessmenNewestFinished(me.userId, limit + 1))
       hidden = newest.sizeIs > limit
       reviewed = info.filter(_.tab).map(_.reviewed).orZero
@@ -350,14 +365,45 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
       pager <- env.game.paginator.recentlyCreatedPaged(selector, perPage = 20)(page.atLeast(1).atMost(5000))
       result <- myGamesPage(pager, filter, info, Option.when(hidden)(limit), reviewed)
     yield result
-  }
+
+  /* M-386: the finished games of the chosen students since coaching started, each from that student's side; the titles
+   * are the students' own (one per game), asked from chess.men for this page only. */
+  private def studentGames(
+      filter: lila.game.ChessmenMyGames.Filter,
+      info: Option[lila.web.ChessmenMyGamesInfo.Info],
+      chosen: List[lila.web.ChessmenMyGamesInfo.Student],
+      page: Int
+  )(using ctx: Context, me: Me) =
+    val selector = lila.game.ChessmenMyGames.studentsSelector(chosen.map(s => UserId(s.n) -> s.since), filter)
+    for
+      pager <- env.game.paginator.recentlyCreatedPaged(selector, perPage = 20)(page.atLeast(1).atMost(5000))
+      games = pager.currentPageResults.toList
+      byNumber = chosen.map(s => s.n -> s).toMap
+      // the student whose side a game is shown from: the first side that is a chosen student, in their coaching time
+      sides = games.flatMap: g =>
+        g.players.toList
+          .flatMap(p => p.userId.flatMap(u => byNumber.get(u.value)).map(s => p.color -> s))
+          .find((_, s) => !g.createdAt.isBefore(s.since))
+          .map((c, s) => g.id.value -> lila.web.ui.ChessmenUi.StudentSide(c, s.n, s.name))
+      titles <- env.web.chessmenMyGamesInfo.studentTitles(me.userId.value, games.map(_.id.value))
+      shownTitles = sides.flatMap((g, st) => titles.get(g).flatMap(_.get(st.number)).map(g -> _)).toMap
+      result <- myGamesPage(
+        pager,
+        filter,
+        info.map(_.copy(titles = shownTitles, tab = false)), // no "Reviewed" mark or filter for students' games
+        None,
+        Set.empty,
+        sides.toMap
+      )
+    yield result
 
   private def myGamesPage(
       pager: scalalib.paginator.Paginator[lila.core.game.Game],
       filter: lila.game.ChessmenMyGames.Filter,
       info: Option[lila.web.ChessmenMyGamesInfo.Info],
       newestOnly: Option[Int],
-      reviewed: Set[String]
+      reviewed: Set[String],
+      studentSides: Map[String, lila.web.ui.ChessmenUi.StudentSide] = Map.empty
   )(using ctx: Context, me: Me) =
     fuccess(pager)
       .flatMap: pager =>
@@ -384,7 +430,9 @@ final class Main(env: Env, assetsC: ExternalAssets) extends LilaController(env):
                 reviewed = reviewed,
                 tab = info.exists(_.tab),
                 newestOnly = newestOnly,
-                site = lila.web.Chessmen.siteUrl
+                site = lila.web.Chessmen.siteUrl,
+                students = info.so(_.students).map(s => s.n -> s.name),
+                studentSides = studentSides
               )
             )
           )

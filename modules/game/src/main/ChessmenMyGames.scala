@@ -20,10 +20,18 @@ object ChessmenMyGames:
     case White, Black
 
   // M-351: reviewed = only the games reviewed with Chessmen AI (the ids come from the chess.men site)
-  case class Filter(result: Option[Result], speed: Option[Speed], side: Option[Side], reviewed: Boolean = false):
-    def isEmpty = result.isEmpty && speed.isEmpty && side.isEmpty && !reviewed
+  // M-386: who = "" own games, "students" = all the coach's students, or one student's number (checked by the caller)
+  case class Filter(
+      result: Option[Result],
+      speed: Option[Speed],
+      side: Option[Side],
+      reviewed: Boolean = false,
+      who: Option[String] = None
+  ):
+    def isEmpty = result.isEmpty && speed.isEmpty && side.isEmpty && !reviewed && who.isEmpty
     def query: List[(String, String)] =
-      result.map(r => "result" -> r.toString.toLowerCase).toList ++
+      who.map("who" -> _).toList ++
+        result.map(r => "result" -> r.toString.toLowerCase).toList ++
         speed.map(s => "speed" -> s.name.toLowerCase).toList ++
         side.map(s => "color" -> s.toString.toLowerCase).toList ++
         reviewed.option("reviewed" -> "1").toList
@@ -34,13 +42,15 @@ object ChessmenMyGames:
       result: Option[String],
       speed: Option[String],
       color: Option[String],
-      reviewed: Option[String] = None
+      reviewed: Option[String] = None,
+      who: Option[String] = None
   ): Filter =
     Filter(
       result.flatMap(r => Result.values.find(_.toString.equalsIgnoreCase(r))),
       speed.flatMap(s => speeds.find(_.name.equalsIgnoreCase(s))),
       color.flatMap(c => Side.values.find(_.toString.equalsIgnoreCase(c))),
-      reviewed.contains("1")
+      reviewed.contains("1"),
+      who.filter(w => w == "students" || w.matches("[0-9]{6,15}"))
     )
 
   /* M-351: the newest `limit` finished games and every running game; `reviewed`: only these games. Older finished
@@ -54,6 +64,21 @@ object ChessmenMyGames:
   def finished(me: UserId): Bdoc = and(Query.user(me), bdoc("s" -> bdoc("$gte" -> chess.Status.Aborted.id)))
 
   def selector(me: UserId, f: Filter): Bdoc =
+    val speedSel = f.speed.map(speedSelector)
+    and((Query.user(me) :: sideAndResult(me, f) ++ speedSel.toList)*)
+
+  /* M-386: the finished games of a coach's students (the list and the start dates come from chess.men): for each
+   * student only the games from the day coaching started, colour and result from that student's side. The speed test
+   * is the same for everyone, so it stays outside the per-student part (a few hundred students stay one small query). */
+  def studentsSelector(students: List[(UserId, Instant)], f: Filter): Bdoc =
+    if students.isEmpty then bdoc("_id" -> "-")
+    else
+      val per = students.map: (u, since) =>
+        and((Query.user(u) :: bdoc("ca" -> bdoc("$gte" -> since)) :: sideAndResult(u, f))*)
+      val finished = bdoc("s" -> bdoc("$gte" -> chess.Status.Mate.id))
+      and((finished :: (if per.sizeIs == 1 then per.head else bdoc("$or" -> per)) :: f.speed.map(speedSelector).toList)*)
+
+  private def sideAndResult(me: UserId, f: Filter): List[Bdoc] =
     val asWhite = bdoc("us.0" -> me)
     val asBlack = bdoc("us.1" -> me)
     def wonBy(white: Boolean) = bdoc("w" -> white)
@@ -69,8 +94,7 @@ object ChessmenMyGames:
           case Some(Side.White) => wonBy(won)
           case Some(Side.Black) => wonBy(!won)
           case None => or(asWhite ++ wonBy(won), asBlack ++ wonBy(!won))
-    val speedSel = f.speed.map(speedSelector)
-    and((Query.user(me) :: sideSel.toList ++ resultSel.toList ++ speedSel.toList)*)
+    sideSel.toList ++ resultSel.toList
 
   /* The clock's first two bytes (limit, increment) for every clock that has this speed, as MongoDB bit tests:
    * byte 0 = bits 0-7, byte 1 = bits 8-15. The limit values of one increment are grouped into aligned blocks
