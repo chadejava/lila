@@ -15,7 +15,7 @@ import play.api.libs.ws.StandaloneWSClient
  * students they may see today); asked again with "games" it answers the titles of those students' games. */
 final class ChessmenMyGamesInfo(ws: StandaloneWSClient, direct: Option[(String, String)])(using Executor):
 
-  import ChessmenMyGamesInfo.Info
+  import ChessmenMyGamesInfo.{ Info, Student }
 
   private val logger = lila.log("chessmen")
   private val path = "/api/play/my-games"
