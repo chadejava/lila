@@ -80,6 +80,7 @@ Chess.men dapat menggunakan cookie dan penyimpanan peramban untuk mendukung:
 - Preferensi situs web.
 - Tampilan papan dan pengaturan permainan.
 - Fungsi penting situs web.
+- Untuk pengunjung tanpa akun: sebuah nomor acak, tidak ada yang lain (tanpa nama, tanpa alamat IP), agar permainan berikutnya tetap seimbang. Disimpan satu tahun setelah permainan terakhir.
 
 Menonaktifkan cookie atau penyimpanan peramban tertentu dapat memengaruhi kemampuan Anda untuk menggunakan platform.
 

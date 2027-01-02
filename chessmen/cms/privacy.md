@@ -80,6 +80,7 @@ Chess.men may use cookies and browser storage to support:
 - Website preferences.
 - Board appearance and gameplay settings.
 - Essential website functionality.
+- For visitors without an account: a random number, nothing else (no name, no IP address), so that the next games stay a good match. It is kept for one year after the last game.
 
 Disabling certain cookies or browser storage may affect your ability to use the platform.
 
