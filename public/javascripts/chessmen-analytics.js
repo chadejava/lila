@@ -68,6 +68,8 @@
     become_coach_selected: 1,
     // M-201: a play link page (chess.men/play/...) was opened
     play_link_opened: 1,
+    // M-403: the button of a closed play link ("Somebody was faster!", "You're a little late!")
+    play_link_again: 1,
   };
   var oneOf = function (list) {
     return function (v) {
@@ -90,11 +92,11 @@
     practice_outcome: oneOf(['win', 'draw', 'loss', 'held', 'survived', 'escaped', 'solved', 'failed', 'other']),
     waiting_time_bucket: oneOf(['0-10s', '10-30s', '30-60s', '60-120s', '120s+']),
     game_duration_bucket: oneOf(['0-9 moves', '10-29 moves', '30-59 moves', '60+ moves']),
-    entry_point: oneOf(['home', 'web_home', 'play_home', 'waiting_panel', 'game_page', 'practice_page', 'menu', 'footer', 'direct', 'play_link', 'other']),
+    entry_point: oneOf(['home', 'web_home', 'play_home', 'waiting_panel', 'game_page', 'practice_page', 'menu', 'footer', 'direct', 'play_link', 'play_link_again', 'other']),
     // M-201: the how-many-th game in this visit (30 minutes without a new game start a new visit)
     game_in_visit: oneOf(['1', '2', '3+']),
     link_kind: oneOf(['named', 'quick']),
-    link_state: oneOf(['open', 'closed']),
+    link_state: oneOf(['open', 'closed', 'used', 'late', 'again']),
     language: function (v) {
       return /^[a-z]{2,3}$/.test(v);
     },
@@ -321,10 +323,11 @@
       localStorage.setItem('cm-analytics-games', JSON.stringify({ n: n, t: now }));
       p.game_in_visit = n === 1 ? '1' : n === 2 ? '2' : '3+';
     } catch (e) {}
-    if (/(?:^|; )cm_a_link=1/.test(document.cookie)) {
+    var mark = /(?:^|; )cm_a_link=([12])/.exec(document.cookie);
+    if (mark) {
       document.cookie = 'cm_a_link=; path=/; max-age=0' + cookieDomain();
       document.cookie = 'cm_a_link=; path=/; max-age=0';
-      p.entry_point = 'play_link';
+      p.entry_point = mark[1] === '2' ? 'play_link_again' : 'play_link'; // M-403: 2 = from a closed link's button
     }
   }
 
