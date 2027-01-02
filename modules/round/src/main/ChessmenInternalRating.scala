@@ -241,6 +241,7 @@ object ChessmenInternalRating:
   // CM-P004 seeds (CI-REVIEW-20261218 estimates), approved by Chacha; config chessmen.internal-rating.ai-seeds overrides
   val defaultSeeds: Map[String, Int] = Map(
     // chessmen: M-220, CL Lab M-217 A4 (blitz; bullet below as "key:bullet"; rapid and classical use blitz)
+    "member-rookie" -> 100, // chessmen: M-394, the lowest win-target level (Rookie's approved strength)
     "member-beginner" -> 450,
     "member-easy" -> 800, // chessmen: M-230, CL Lab M-228 (was 1100 / 1150)
     "member-easy:bullet" -> 850,
