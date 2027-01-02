@@ -48,6 +48,8 @@ Chess·men menawarkan pengalaman pelengkap bagi pemain yang sesekali ingin menin
 
 Chess·men dibangun di atas proyek sumber terbuka Lichess. Kami berterima kasih kepada para pengembang dan kontributor yang telah menyediakan perangkat lunak luar biasa ini bagi komunitas catur.
 
+Play dibangun di atas perangkat lunak sumber terbuka dari Lichess. Kami bukan bagian dari Lichess.
+
 Perubahan yang kami buat pada perangkat lunak Lichess tersedia sesuai dengan GNU Affero General Public License.
 
 ## Filosofi Kami

@@ -6,6 +6,8 @@
   "footer.support": "Support chess·men",
   "footer.line": "Powered by the open-source {0}. Free software under the {1}. Not affiliated with Lichess.",
   "footer.aria": "Footer",
+  "footer.builtOn": "Built on {0} open-source software",
+  "footer.sister": "chess·men's sister project: {0}",
   "nav.aria": "Main",
   "nav.soon": "Soon",
   "drain.note": "Server update in a moment: new games start again in a few minutes. Running games go on.",

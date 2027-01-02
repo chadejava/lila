@@ -105,8 +105,17 @@ object ChessmenUi:
           lila.web.ChessmenAnalytics.active.option(
             a(href := "#", attr("data-cm-consent-settings") := "")(t("analytics.settings"))
           )
+        ),
+        // chessmen: no licence line (Chacha 2026-12-15); the AGPL source stays linked as Source Code above.
+        // M-392: the same credit line as on the chess.men site; each part wraps as a whole on a phone
+        p(cls := "cm-footer__license cm-footer__sister")(
+          span(cls := "cm-footer__part")(
+            withFrag(t("footer.builtOn"), a(href := "https://lichess.org/", rel := "noopener")("Lichess")),
+            " ·"
+          ),
+          " ",
+          span(cls := "cm-footer__part")(withFrag(t("footer.sister"), a(href := "https://chess.mom/")("chess.mom")))
         )
-        // chessmen: no licence line (Chacha 2026-12-15); the AGPL source stays linked as Source Code above
       )
     )
 

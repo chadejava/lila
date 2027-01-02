@@ -660,6 +660,20 @@ html:not(.transp) body {
   p a {
     color: $c-link;
   }
+
+  // M-392: the credit line, small and grey like on the chess.men site
+  p.cm-footer__sister a {
+    color: $c-font-dim;
+    text-decoration: underline;
+
+    &:hover {
+      color: $c-font;
+    }
+  }
+
+  &__part {
+    display: inline-block;
+  }
 }
 
 /* ---------- content pages (About, Terms, Privacy, Source): readable text ---------- */

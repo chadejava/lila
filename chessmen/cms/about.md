@@ -48,6 +48,8 @@ Chess·men offers a complementary experience for players who occasionally want t
 
 Chess·men is built upon the open-source Lichess project. We are grateful to the developers and contributors who have made this remarkable software available to the chess community.
 
+Play is built on open-source software from Lichess. We are not part of Lichess.
+
 Our modifications to the Lichess software are made available in accordance with the GNU Affero General Public License.
 
 ## Our Philosophy
