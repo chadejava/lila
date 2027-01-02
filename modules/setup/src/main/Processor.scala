@@ -154,7 +154,8 @@ final private[setup] class Processor(
       user: Option[lila.core.user.User],
       fixed: Option[Int],
       easier: Boolean,
-      link: String
+      link: String,
+      guest: Option[String] = None // chessmen: M-420, the chess.men site's anonymous guest key (play link, no number)
   ): Fu[Pov] =
     import lila.core.chessmenAi as cai
     val settings = cai.settings
@@ -211,7 +212,11 @@ final private[setup] class Processor(
         val profile0 = fixed.filter(_ <= cai.profiles.size).fold(settings.guestProfile)(clamp) // never master
         val profile = if easier then math.max(1, profile0 - 1) else profile0
         val level = cai.level(profile, settings.drawPersonality)
+        // chessmen: M-420, a guest's link without a fixed level follows the guest rule (welcome AI, then the target)
+        val guestKey = guest.filter(_ => fixed.isEmpty).map(g => lila.core.chessmen.guestKey("link:" + g))
+        val speed = cai.speedOf(chess.Clock.Config(chess.Clock.LimitSeconds((config.time * 60).toInt), config.increment))
         for
+          pick <- guestKey.fold(fuccess(none[String]))(cai.guestLevel(_, speed))
           pov <- config.copy(level = level).pov(none)
           _ <- gameRepo.insertDenormalized(pov.game)
           _ <- cai.newPersona(
@@ -223,8 +228,11 @@ final private[setup] class Processor(
             startPly = pov.game.ply.value,
             opponentBand = none,
             clock = pov.game.clock.map(_.config),
-            playLink = link.some
+            playLink = link.some,
+            plan = pick.map(k => cai.Plan("balanced", "target", 0, 0, pick = k.some)),
+            guest = pick.isDefined
           )
+          _ <- guestKey.fold(funit)(cai.guestStarted(_, pov.gameId.value))
           _ = onStart.exec(pov.gameId)
         yield
           lila.log("chessmenAi").info:

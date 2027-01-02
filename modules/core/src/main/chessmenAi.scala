@@ -576,6 +576,7 @@ object chessmenAi:
   trait GuestStore:
     def level(key: String, speed: String): Future[Option[String]]
     def started(key: String, gameId: String): Future[Unit]
+    def guestOf(gameId: String): Future[Option[String]] // chessmen: M-420, the guest key of a guest's game (rematch)
   @volatile private var guestStoreV: Option[GuestStore] = None
   def setGuestStore(s: GuestStore): Unit = guestStoreV = s.some
   def guestLevel(key: String, speed: String)(using Executor): Future[Option[String]] =
@@ -589,6 +590,26 @@ object chessmenAi:
     if guestSris.size > 20000 then guestSris.filterInPlace((_, v) => now - v._2 < 3600 * 1000)
     guestSris.put(sri, key -> now)
   def guestOfSri(sri: String): Option[String] = guestSris.get(sri).map(_._1)
+
+  /* chessmen: M-420 (lila-fork/docs/reports/M-420_REPORT.md), the welcome AI for visitors ("the elegant win"): the
+   * chess.men site's guest rule answers this key as the guest's level until the guest has won a game (switch
+   * ai.guest.target on the site); tbase's profile of that name plays it and may resign (diagnostics.welcome.resign). */
+  object Welcome:
+    val key = "member-welcome"
+
+  /* chessmen: M-420, a guest's rematch in the guest rule: the site's level for the guest again (the previous game is
+   * finished, so it counts), and the rematch is the guest's next game. None: not a guest game, or no answer. */
+  def guestRematch(previous: String, gameId: String, speed: String)(using Executor): Future[Option[String]] =
+    guestStoreV.fold(Future.successful(none[String])): s =>
+      s.guestOf(previous)
+        .flatMap:
+          case Some(key) =>
+            for
+              pick <- guestLevel(key, speed)
+              _ <- guestStarted(key, gameId)
+            yield pick
+          case None => Future.successful(none[String])
+        .recover { case _: Exception => none }
 
   /* the AI's last evaluation (centipawns from the AI's side) per running game, for the time-loss rule; in memory
    * (a restart forgets it: the game then counts as before) */
@@ -927,7 +948,13 @@ object chessmenAi:
       personaStore
         .fold(Future.successful(none[Persona]))(_.get(previous))
         .recover { case _: Exception => none }
+        // chessmen: M-420, a guest's game in the guest rule (the site's pick, no band): the site's level again
         .flatMap: prev =>
+          val guestGame = startFen.isEmpty &&
+            prev.exists(p => p.plan.exists(_.why == "target") && p.opponentBand.isEmpty && p.startFen.isEmpty)
+          if guestGame then guestRematch(previous, gameId, clock.fold("rapid")(speedOf)).map(prev -> _)
+          else Future.successful(prev -> none[String])
+        .flatMap: (prev, guestPick) =>
           save:
             Persona(
               gameId = gameId,
@@ -962,11 +989,12 @@ object chessmenAi:
               // CM-P006: a rematch keeps the level (as it keeps the strength)
               ladder = prev.flatMap(_.ladder),
               ladderBasis = prev.flatMap(_.ladderBasis),
-              step = prev.flatMap(_.step), // chessmen: M-140, a rematch keeps the step
+              // chessmen: M-140, a rematch keeps the step; M-420: a guest's rematch takes the site's new level
+              step = guestPick.fold(prev.flatMap(_.step))(k => Option.when(k != Master.key)(k)),
               // CM-P011: a rematch after a relief loss or draw stays relief; after the member's win it is a normal game
               // chessmen: M-191, a planned game's rematch keeps its level (and its plan record, for the statistics)
               relief = prev.flatMap(_.relief).filter(_ => prev.exists(_.plan.isDefined) || (reliefV.enabled && !memberWon)),
-              plan = prev.flatMap(_.plan),
+              plan = prev.flatMap(_.plan).map(p => guestPick.fold(p)(k => p.copy(pick = k.some))),
               // CM-P021: a rematch keeps the master level (as it keeps the strength)
               master = prev.exists(_.master),
               // chessmen: CM-P022, a rematch keeps the opening-book persona (standard play only)

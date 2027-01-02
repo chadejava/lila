@@ -200,13 +200,19 @@ final class ChessmenAiPlayer(
           // CM-P031c: once the rule fires, resign with the rule's probability, rolled ONCE per lost streak (the roll is
           // fixed by the game and the streak's first ply, so a failed roll stays failed until a new streak starts)
           ChessmenAiPlayer.resignCheck(rule, ctx.evals, game.ply.value, opponentClock, ChessmenAiPlayer.streakRoll(game.id.value, _))
+        // chessmen: M-420, the welcome AI resigns when tbase says so (the visitor is winning and the game would not end
+        // by itself); its own rule, not ai.resign.members; never in a "Can you finish it?" game
+        val welcomeResign = ctx.persona.difficulty == chessmenAi.Welcome.key && !finishGame &&
+          (answer.diag \ "welcome" \ "resign").asOpt[Boolean].contains(true)
         LilaFuture.delay(waitMs.millis):
           fuccess:
-            if resign.exists(_.resign) then
+            if resign.exists(_.resign) || welcomeResign then
               Bus.pub(Tell(game.id, RoundBus.ChessmenResignAi))
               log.info:
                 s"cmai t=${java.time.Instant.now} ev=resign game=${game.id} ply=${game.ply.value} " +
-                  s"profile=${answer.played | chessmenAi.profileOf(level)} ${resign.so(_.logText)}"
+                  s"profile=${answer.played | chessmenAi.profileOf(level)} " +
+                  (if welcomeResign then s"welcome=${(answer.diag \ "welcome" \ "resignWhy").asOpt[String] | "-"}"
+                   else resign.so(_.logText))
             else Bus.pub(Tell(game.id, RoundBus.FishnetPlay(chess.format.Uci(answer.move).get, sign)))
             val line =
               s"cmai t=${java.time.Instant.now} ev=move game=${game.id} ply=${game.ply.value} " +
@@ -398,6 +404,17 @@ final class ChessmenAiPlayer(
           "incrementMs" -> c.config.incrementSeconds.value * 1000,
           "initialMs" -> c.config.limitSeconds.value * 1000
         )
+      // chessmen: M-420, the welcome AI's input: the game's moves (its repetition check) and the visitor's clock
+      val welcome =
+        if gctx.persona.difficulty != chessmenAi.Welcome.key then Json.obj()
+        else
+          Json.obj(
+            "welcome" -> (Json.obj("game" -> 1) ++
+              (if fromStart then Json.obj("moves" -> stdMoves.takeRight(1000)) else Json.obj()) ++
+              game.clock.fold(Json.obj())(c =>
+                Json.obj("opponentClockMs" -> c.remainingTime(!color).millis.toInt.atLeast(0).atMost(86400000))
+              ))
+          )
       val body = Json.obj(
         "sessionId" -> sid,
         "sessionToken" -> token,
@@ -454,8 +471,9 @@ final class ChessmenAiPlayer(
                       else Json.obj()) ++ (if gctx.persona.difficulty == chessmenAi.Master.key then
                         // chessmen: CM-P021, the master level's cap on deliberate mistakes per game
                         Json.obj("mistakes" -> ctx.previous.fold(0)(_.mistakes))
-                      else Json.obj()))
+                      else Json.obj()) ++ welcome)
               )
+            else if welcome.fields.nonEmpty then Json.obj("selection" -> welcome) // chessmen: M-420
             else Json.obj())
       def send(withCi: Boolean, fallbacks: List[String], plain: Boolean = false): Fu[Answer] =
         val asked = if plain then body ++ Json.obj("difficulty" -> chessmenAi.profileOf(level)) else body
@@ -972,7 +990,8 @@ object ChessmenAiPlayer:
   /* a member's or guest's standard game from the start: not a character, an assignment, a thematic opening or queen odds */
   // CM-P051: member = the human player's user id (chance testers)
   def chanceEligible(p: chessmenAi.Persona, fromStart: Boolean, standard: Boolean, member: Option[String] = None): Boolean =
-    chessmenAi.chance.allows(member) && fromStart && standard && p.startFen.isEmpty && p.character.isEmpty && p.assignment.isEmpty &&
+    // chessmen: M-420, the welcome AI plants its chances itself (tbase's welcome rule), also with the chance switch off
+    (chessmenAi.chance.allows(member) || p.difficulty == chessmenAi.Welcome.key) && fromStart && standard && p.startFen.isEmpty && p.character.isEmpty && p.assignment.isEmpty &&
       p.steer.isEmpty && p.strategy == chessmenAi.Persona.baselineStrategy
 
   def chanceBlock(g: ChessmenCiContext.Game, reply: Option[String], results: List[JsObject]): JsObject =

@@ -55,6 +55,10 @@ final class ChessmenGuestStore(coll: Coll, gameRepo: lila.core.game.GameRepo)(us
       )
       .void
 
+  // chessmen: M-420, whose game this is (a rematch of a guest's game): the guest with the game among `pending`
+  def guestOf(gameId: String): Fu[Option[String]] =
+    coll.primitiveOne[String](bdoc("pending" -> gameId), "_id")
+
   // a finished game with at least 2 moves each (not aborted, not unstarted)
   private def counts(g: lila.core.game.Game): Boolean =
     g.finished && g.status != chess.Status.NoStart && g.ply.value >= 4
