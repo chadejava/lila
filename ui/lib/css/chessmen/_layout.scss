@@ -596,7 +596,7 @@ html:not(.transp) body {
     padding: 32px 16px 40px;
     display: grid;
     gap: 16px 32px;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: auto 1fr; // M-396: the logo keeps its width, the links take the rest
     grid-template-areas: 'brand links' 'license license';
 
     @media (max-width: at-most($x-small)) {
@@ -620,6 +620,7 @@ html:not(.transp) body {
     color: $c-font;
     font-size: 17px;
     font-weight: 700; // M-282
+    white-space: nowrap; // M-396: "chess.men" never breaks
 
     &:hover {
       color: $c-font;
@@ -630,10 +631,16 @@ html:not(.transp) body {
     grid-area: links;
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end; // M-396
     align-items: flex-start;
     gap: 4px 8px;
 
+    @media (max-width: at-most($x-small)) {
+      justify-content: flex-start; // M-396: on a phone the links wrap from the left, evenly spaced
+    }
+
     a {
+      white-space: nowrap; // M-396
       display: inline-flex;
       align-items: center;
       min-height: 44px;

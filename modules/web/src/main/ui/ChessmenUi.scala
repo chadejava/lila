@@ -87,6 +87,9 @@ object ChessmenUi:
         frag(out.result())
 
   /* Site footer: every page except game pages, zen mode and embeds (views/base/page.scala). */
+  private def footerLink(url: String, short: String, full: String)(using Translate) =
+    a(href := url, title := full, aria.label := full)(t(s"footer.short.$short"))
+
   def footer(siteName: String)(using Translate) =
     st.footer(cls := "cm-footer")(
       div(cls := "cm-footer__in")(
@@ -96,16 +99,17 @@ object ChessmenUi:
           a(cls := "cm-footer__logo", href := lila.web.Chessmen.siteUrl.fold("/")(_ + "/"))(logoIcon("cm-footer__icon"), span(wordmark(siteName)))
         ),
         st.nav(cls := "cm-footer__links", aria.label := t("footer.aria"))(
-          a(href := "/about")(trans.site.about()),
-          a(href := "/privacy")(trans.site.privacy()),
-          a(href := "/terms-of-service")(trans.site.termsOfService()),
-          a(href := "/source")(trans.site.sourceCode()),
-          a(href := "/support")(t("footer.support")),
+          // chessmen: M-396, short labels; the full wording is the tooltip and what screen readers say
+          footerLink("/about", "about", trans.site.about.txt()),
+          footerLink("/privacy", "privacy", trans.site.privacy.txt()),
+          footerLink("/terms-of-service", "terms", trans.site.termsOfService.txt()),
+          footerLink("/source", "source", trans.site.sourceCode.txt()),
+          footerLink("/support", "support", t("footer.support")),
           // chessmen: M-393, "Contact us" is a page of the chess.men site (signed-in members write to us there)
-          lila.web.Chessmen.siteUrl.map(u => a(href := s"${u.stripSuffix("/")}/contact")(t("footer.contact"))),
+          lila.web.Chessmen.siteUrl.map(u => footerLink(s"${u.stripSuffix("/")}/contact", "contact", t("footer.contact"))),
           // chessmen: change or withdraw the analytics consent (TASK #015 phase 1B)
           lila.web.ChessmenAnalytics.active.option(
-            a(href := "#", attr("data-cm-consent-settings") := "")(t("analytics.settings"))
+            footerLink("#", "analytics", t("analytics.settings"))(attr("data-cm-consent-settings") := "")
           )
         ),
         // chessmen: no licence line (Chacha 2026-12-15); the AGPL source stays linked as Source Code above.
