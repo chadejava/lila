@@ -7,7 +7,7 @@ import lila.db.dsl.{ *, given }
 
 /* chessmen: M-398 (lila-fork/docs/reports/M-398_REPORT.md), the guest win target, part A.
  *
- * One document per guest in chessmen_guest, _id = the guest key (an HMAC of the random id in the guest's cookie, see
+ * One document per guest in chessmen_guest_ai (M-420; M-398 used chessmen_guest), _id = the guest key (an HMAC of the random id in the guest's cookie, see
  * lila.core.chessmen.guestKey): the chess.men site's state text (level and credit per speed, the newest results; the
  * site's JSON, lila does not read it), the guest's AI games not counted yet (newest 20), updatedAt. No name, no IP, no
  * session. A TTL index removes a guest one year after their last game (chessmen/deploy/ci-log-indexes.js).

@@ -42,10 +42,10 @@ object chessmen:
   def langCookie: String = langCookieName
   def setLangCookie(name: String): Unit = langCookieName = name
 
-  /* chessmen: M-398, a guest's id for the guest win target: a cookie on .chess.men (cm_guest in production,
-   * cm_guest_dev elsewhere) = a random id "." its HMAC. Nothing else is in the cookie: the guest's results are stored
+  /* chessmen: M-398, a guest's id for the guest win target: a cookie on .chess.men (cm_visitor in production,
+   * cm_visitor_dev elsewhere; M-420: not cm_guest, the puzzle guest profile's cookie) = a random id "." its HMAC. Nothing else is in the cookie: the guest's results are stored
    * under guestKey(id), a second HMAC, so the cookie cannot be read or changed. */
-  @volatile private var guestCookieName = "cm_guest"
+  @volatile private var guestCookieName = "cm_visitor"
   def guestCookie: String = guestCookieName
   def setGuestCookie(name: String): Unit = guestCookieName = name
   private def guestHmac(text: String): Array[Byte] = synchronized(mac.doFinal(text.getBytes("UTF-8")))

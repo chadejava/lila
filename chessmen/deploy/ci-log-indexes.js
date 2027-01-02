@@ -9,6 +9,6 @@ db.chessmen_ci_game.createIndex({ 'end.at': 1 }, { sparse: true });
 db.chessmen_ci_persona.createIndex({ from: 1 }, { sparse: true });
 db.chessmen_ci_persona.createIndex({ at: 1 });
 // M-398: the guest win target's state per guest key, removed one year after the guest's last game
-db.chessmen_guest.createIndex({ updatedAt: 1 }, { expireAfterSeconds: 365 * 24 * 3600 });
-db.chessmen_guest.createIndex({ pending: 1 }); // chessmen: M-420, a rematch finds the guest of the previous game
+db.chessmen_guest_ai.createIndex({ updatedAt: 1 }, { expireAfterSeconds: 365 * 24 * 3600 });
+db.chessmen_guest_ai.createIndex({ pending: 1 }); // chessmen: M-420, a rematch finds the guest of the previous game
 print('chessmen_ci indexes ok');
