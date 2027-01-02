@@ -2,7 +2,7 @@ package controllers
 
 import chess.format.Fen
 import play.api.libs.json.Json
-import play.api.mvc.{ EssentialAction, Result }
+import play.api.mvc.{ Cookie, EssentialAction, RequestHeader, Result }
 
 import lila.app.{ *, given }
 import lila.common.HTTPRequest
@@ -213,6 +213,14 @@ final class Setup(
                   me <- ctx.user.traverse(env.user.api.withPerfs)
                   given Perf = me.fold(lila.rating.Perf.default)(_.perfs(userConfig.perfType))
                   blocking <- ctx.userId.so(env.relation.api.fetchBlocking)
+                  // chessmen: M-398, a guest's Quick Pairing: the guest cookie (made when missing or not ours)
+                  guestCookie = (ctx.isAnon && get("ai").contains("1")).option:
+                    val name = lila.core.chessmen.guestCookie
+                    val old = req.cookies.get(name).map(_.value).filter(lila.core.chessmen.guestIdOf(_).isDefined)
+                    val value = old | lila.core.chessmen.newGuestCookie
+                    lila.core.chessmen.guestIdOf(value).foreach: id =>
+                      lila.core.chessmenAi.rememberGuest(sri.value, lila.core.chessmen.guestKey(id))
+                    old.isEmpty.option(guestCookieOf(name, value))
                   res <- processor.hook(
                     userConfig.withinLimits,
                     sri,
@@ -225,8 +233,21 @@ final class Setup(
                     multi = get("multi").contains("1"),
                     aiWait = !get("aiw").contains("0")
                   )(using me)
-                yield hookResponse(res)
+                yield guestCookie.flatten.fold(hookResponse(res))(hookResponse(res).withCookies(_))
         )
+
+  // chessmen: M-398, 1 year on .chess.men (both sites), http only; the value is an id and its signature only
+  private def guestCookieOf(name: String, value: String)(using req: RequestHeader) =
+    Cookie(
+      name,
+      value,
+      maxAge = (365 * 24 * 3600).some,
+      path = "/",
+      domain = Option.when(req.domain.endsWith("chess.men"))(".chess.men"),
+      secure = req.secure || req.headers.get("X-Forwarded-Proto").has("https"),
+      httpOnly = true,
+      sameSite = Cookie.SameSite.Lax.some
+    )
 
   def like(sri: Sri, gameId: GameId) = OpenGame: // chessmen: CM-P051
     NoBot:

@@ -236,6 +236,8 @@ final class Env(
       )
     )
     if cai.personaSettings.enabled then cai.setPersonaStore(chessmenCiPersona)
+    // chessmen: M-398, the guest win target's store (the chess.men site's switch decides whether it is used)
+    cai.setGuestStore(ChessmenGuestStore(db(CollName("chessmen_guest")), gameRepo))
     // TASK #035: a temporary event strength (chessmen.ai-fallback.event { prefix, from, to }, ISO-8601 UTC); the
     // window decides, so the event starts and ends without a restart. Off unless all three are valid.
     val eventConf = aiConf.getOptional[Configuration]("event") | Configuration.empty

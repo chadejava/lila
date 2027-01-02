@@ -42,6 +42,27 @@ object chessmen:
   def langCookie: String = langCookieName
   def setLangCookie(name: String): Unit = langCookieName = name
 
+  /* chessmen: M-398, a guest's id for the guest win target: a cookie on .chess.men (cm_guest in production,
+   * cm_guest_dev elsewhere) = a random id "." its HMAC. Nothing else is in the cookie: the guest's results are stored
+   * under guestKey(id), a second HMAC, so the cookie cannot be read or changed. */
+  @volatile private var guestCookieName = "cm_guest"
+  def guestCookie: String = guestCookieName
+  def setGuestCookie(name: String): Unit = guestCookieName = name
+  private def guestHmac(text: String): Array[Byte] = synchronized(mac.doFinal(text.getBytes("UTF-8")))
+  private def b64url(b: Array[Byte]) = java.util.Base64.getUrlEncoder.withoutPadding.encodeToString(b)
+  private def guestSig(id: String) = b64url(guestHmac("guest-cookie:" + id).take(16))
+  def newGuestCookie: String =
+    val b = new Array[Byte](16)
+    java.security.SecureRandom().nextBytes(b)
+    val id = b64url(b)
+    s"$id.${guestSig(id)}"
+  // the id of a valid cookie value, None when missing, changed or made elsewhere
+  def guestIdOf(cookie: String): Option[String] = cookie.split('.') match
+    case Array(id, sig) if id.length == 22 && java.security.MessageDigest.isEqual(sig.getBytes, guestSig(id).getBytes) =>
+      id.some
+    case _ => none
+  def guestKey(id: String): String = guestHmac("guest-key:" + id).map("%02x".format(_)).mkString
+
   /* Server-side game analysis (fishnet) is off for the MVP (TASK #019): no request is queued, from the
    * button, studies or automatic triggers; browser analysis is unaffected. Config chessmen.server-analysis,
    * default false. Later: an entitlement check per user can replace this switch (Analyser.allowed). */

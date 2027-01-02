@@ -58,7 +58,10 @@ final private class Biter(
     val settings = cai.settings
     val level = cai.level(settings.guestProfile, settings.drawPersonality)
     val humanColor = Color.fromWhite(java.util.concurrent.ThreadLocalRandom.current().nextBoolean())
+    // chessmen: M-398, the guest win target's level (the chess.men site's answer; none = the guest profile as before)
+    val guestKey = cai.guestOfSri(hook.sri.value)
     for
+      pick <- guestKey.fold(fuccess(none[String]))(cai.guestLevel(_, cai.speedOf(hook.clock)))
       game <- idGenerator.withUniqueId:
         lila.core.game
           .newGame(
@@ -72,7 +75,19 @@ final private class Biter(
           .start
       _ <- gameRepo.insertDenormalized(game)
       // TASK #024 phase 2: the AI's persona, before its first move (a guest: opponent band unknown)
-      _ <- cai.newPersona(game.id.value, level, aiWhite = !humanColor.white, "new-game", none, 0, none, game.clock.map(_.config))
+      _ <- cai.newPersona(
+        game.id.value,
+        level,
+        aiWhite = !humanColor.white,
+        "new-game",
+        none,
+        0,
+        none,
+        game.clock.map(_.config),
+        plan = pick.map(k => cai.Plan("balanced", "target", 0, 0, pick = k.some)),
+        guest = pick.isDefined
+      )
+      _ <- guestKey.fold(funit)(cai.guestStarted(_, game.id.value))
     yield
       lila.log("chessmenAi").info:
         s"cmai t=${java.time.Instant.now} ev=start game=${game.id} who=guest tc=${hook.clock.show} " +

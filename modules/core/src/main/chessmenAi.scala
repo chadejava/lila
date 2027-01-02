@@ -565,6 +565,31 @@ object chessmenAi:
   @volatile private var levelAsker: Option[LevelAsk => Future[Option[Plan]]] = None
   def setLevelAsker(f: LevelAsk => Future[Option[Plan]]): Unit = levelAsker = f.some
 
+  /* chessmen: M-398, the guest win target (part A). The chess.men site keeps the rule (target %, credit, levels from
+   * Rookie up) and answers the level and the guest's new state (an opaque JSON text); lila keeps that state under the
+   * guest key (GuestStore, fishnet module) with the guest's games not counted yet. No answer = today's guest level. */
+  case class GuestAnswer(pick: String, state: String)
+  @volatile private var guestAsker: Option[(String, String, List[LevelGame]) => Future[Option[GuestAnswer]]] = None
+  def setGuestAsker(f: (String, String, List[LevelGame]) => Future[Option[GuestAnswer]]): Unit = guestAsker = f.some
+  def askGuest(speed: String, state: String, games: List[LevelGame]): Future[Option[GuestAnswer]] =
+    guestAsker.fold(Future.successful(none[GuestAnswer]))(_(speed, state, games))
+  trait GuestStore:
+    def level(key: String, speed: String): Future[Option[String]]
+    def started(key: String, gameId: String): Future[Unit]
+  @volatile private var guestStoreV: Option[GuestStore] = None
+  def setGuestStore(s: GuestStore): Unit = guestStoreV = s.some
+  def guestLevel(key: String, speed: String)(using Executor): Future[Option[String]] =
+    guestStoreV.fold(Future.successful(none[String]))(_.level(key, speed).recover { case _: Exception => none })
+  def guestStarted(key: String, gameId: String)(using Executor): Funit =
+    guestStoreV.fold(Future.unit)(_.started(key, gameId).recover { case _: Exception => () })
+  // the lobby's search socket (sri) -> guest key, from the hook request (the game starts later, without a request)
+  private val guestSris = scala.collection.concurrent.TrieMap.empty[String, (String, Long)]
+  def rememberGuest(sri: String, key: String): Unit =
+    val now = System.currentTimeMillis
+    if guestSris.size > 20000 then guestSris.filterInPlace((_, v) => now - v._2 < 3600 * 1000)
+    guestSris.put(sri, key -> now)
+  def guestOfSri(sri: String): Option[String] = guestSris.get(sri).map(_._1)
+
   /* the AI's last evaluation (centipawns from the AI's side) per running game, for the time-loss rule; in memory
    * (a restart forgets it: the game then counts as before) */
   private val aiEvals = scala.collection.concurrent.TrieMap.empty[String, (Int, Long)]
@@ -723,7 +748,8 @@ object chessmenAi:
       member: Option[String] = None, // CM-P051: the member (user id), for the chance testers in relief
       playLink: Option[String] = None, // chessmen: M-165, the chess.men play link's short name
       plan: Option[Plan] = None, // chessmen: M-191, the site's level plan (Quick Pairing): "plan" = one level lower
-      profileKey: Option[String] = None // chessmen: M-245, a finish game's own tbase profile (FinishDefense)
+      profileKey: Option[String] = None, // chessmen: M-245, a finish game's own tbase profile (FinishDefense)
+      guest: Boolean = false // chessmen: M-398, a guest's Quick Pairing game with the guest win target's pick
   )(using Executor): Funit =
     val s = personaSettings
     if !s.enabled || !is(level) then Future.unit
@@ -744,7 +770,7 @@ object chessmenAi:
         .flatMap(_.pick)
         .filter(_ =>
           origin == "new-game" && ch.isEmpty && strategy == Persona.baselineStrategy && startFen.isEmpty &&
-            opponentBand.exists(b => b >= 1 && b <= 5)
+            (opponentBand.exists(b => b >= 1 && b <= 5) || guest) // M-398: a guest has no band
         )
       val memberGame = origin == "new-game" || origin == "substitution" || origin == "assignment"
       val masterLevel = ch.isEmpty && target.fold(master)(_ == Master.key) && memberGame &&
@@ -844,7 +870,7 @@ object chessmenAi:
             p0.copy(plan = plan
               .filter(_ =>
                 origin == "new-game" && p0.character.isEmpty && strategy == Persona.baselineStrategy &&
-                  startFen.isEmpty && p0.opponentBand.isDefined
+                  startFen.isEmpty && (p0.opponentBand.isDefined || guest) // M-398
               )
               .map(_.copy(lower = p0.relief.exists(r => r.played != r.normal))))
       if origin == "new-game" || origin == "substitution" then noteMaster(member, persona.difficulty == Master.key)

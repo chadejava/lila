@@ -87,6 +87,7 @@ final class ChessmenSettings(
   else
     logger.info(s"Settings from chess.men: on, every ${conf.refresh.toSeconds} s")
     cai.setLevelAsker(askLevel) // chessmen: M-191
+    cai.setGuestAsker(askGuest) // chessmen: M-398
     loadSaved()
     summon[Scheduler].scheduleWithFixedDelay(5.seconds, conf.refresh): () =>
       refresh()
@@ -151,6 +152,41 @@ final class ChessmenSettings(
    * carries the SHA-256 of the body, so the body cannot be changed on the way. One attempt, at most `levelTimeout`:
    * no answer = no plan (lila then uses today's rule). */
   private val levelPath = "/api/play/level"
+
+  /* chessmen: M-398, the guest win target: the same signed request with "guest": the guest's state (the site's own
+   * JSON text, kept by lila) and the guest's new results; the answer is the level and the new state. */
+  private def askGuest(speed: String, state: String, games: List[cai.LevelGame]): Fu[Option[cai.GuestAnswer]] =
+    val body = Json.stringify(
+      Json.obj(
+        "guest" -> true,
+        "speed" -> speed,
+        "state" -> state,
+        "games" -> games.map(x => Json.obj("sp" -> x.speed, "r" -> x.result, "k" -> x.key, "t" -> x.at))
+      )
+    )
+    val req = direct
+      .map((url, host) => ws.url(s"${url.stripSuffix("/")}$levelPath").withVirtualHost(host))
+      .orElse(Chessmen.siteUrl.map(u => ws.url(s"${u.stripSuffix("/")}$levelPath")))
+    (req, pass("level", Some(sha256(body)))) match
+      case (Some(r), Some(p)) =>
+        r.withRequestTimeout(levelTimeout)
+          .addHttpHeaders("X-Chessmen-Pass" -> p, "Content-Type" -> "application/json")
+          .post(body)
+          .map: res =>
+            if res.status != 200 then none
+            else
+              Json.parse(res.body[String]).asOpt[JsObject].filter(js => (js \ "ok").asOpt[Boolean].contains(true)).flatMap {
+                js =>
+                  for
+                    pick <- (js \ "level").asOpt[String].filter(_.matches("member-[a-z0-9-]{2,40}"))
+                    st <- (js \ "state").asOpt[String].filter(_.length <= 4000)
+                  yield cai.GuestAnswer(pick, st)
+              }
+          .recover { case e: Exception =>
+            logger.info(s"Guest level from chess.men not read: ${e.getClass.getSimpleName}")
+            none
+          }
+      case _ => fuccess(none)
   private val levelTimeout = 700.millis
   private def askLevel(q: cai.LevelAsk): Fu[Option[cai.Plan]] =
     val body = Json.stringify(
