@@ -21,7 +21,7 @@ final class ChessmenGuestStore(coll: Coll, gameRepo: lila.core.game.GameRepo)(us
 
   def level(key: String, speed: String): Fu[Option[String]] =
     for
-      doc <- coll.one[Bdoc]($id(key))
+      doc <- coll.one[Bdoc](bid(key))
       state = doc.flatMap(_.string("state")) | ""
       pending = doc.flatMap(_.getAsOpt[List[String]]("pending")) | Nil
       games <- Future.traverse(pending)(id => gameRepo.game(GameId(id)))
@@ -31,25 +31,25 @@ final class ChessmenGuestStore(coll: Coll, gameRepo: lila.core.game.GameRepo)(us
         else
           coll.update
             .one(
-              $doc("_id" -> key, "pending" -> $doc("$all" -> done.map(_.id.value))),
-              $doc("$pull" -> $doc("pending" -> $doc("$in" -> done.map(_.id.value))))
+              bdoc("_id" -> key, "pending" -> bdoc("$all" -> done.map(_.id.value))),
+              bdoc("$pull" -> bdoc("pending" -> bdoc("$in" -> done.map(_.id.value))))
             )
             .map(_.nModified == 1)
       results = if claimed then done.flatMap(result) else Nil
       answer <- cai.askGuest(speed, state, results.sortBy(-_.at))
       _ <- answer.fold(funit): a =>
         coll.update
-          .one($id(key), $doc("$set" -> $doc("state" -> a.state, "updatedAt" -> nowInstant)), upsert = true)
+          .one(bid(key), bdoc("$set" -> bdoc("state" -> a.state, "updatedAt" -> nowInstant)), upsert = true)
           .void
     yield answer.map(_.pick)
 
   def started(key: String, gameId: String): Funit =
     coll.update
       .one(
-        $id(key),
-        $doc(
-          "$push" -> $doc("pending" -> $doc("$each" -> List(gameId), "$slice" -> -maxPending)),
-          "$set" -> $doc("updatedAt" -> nowInstant)
+        bid(key),
+        bdoc(
+          "$push" -> bdoc("pending" -> bdoc("$each" -> List(gameId), "$slice" -> -maxPending)),
+          "$set" -> bdoc("updatedAt" -> nowInstant)
         ),
         upsert = true
       )
