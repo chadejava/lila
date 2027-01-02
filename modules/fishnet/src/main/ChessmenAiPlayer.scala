@@ -790,6 +790,8 @@ final class ChessmenAiPlayer(
               "steer" -> (d \ "steer").asOpt[JsObject].map(ChessmenCiLog.bson),
               // chessmen: CM-P039, the planted-chance step (status, probes, planted puzzle, judged) and its searches
               "chance" -> (d \ "chance").asOpt[JsObject].map(ChessmenCiLog.bson),
+              // chessmen: M-420, the welcome AI's read, mode and resign decision (only in its games)
+              "welcome" -> (d \ "welcome").asOpt[JsObject].map(ChessmenCiLog.bson),
               "chanceSearch" -> chanceSearch.map(ChessmenCiLog.bson),
               // chessmen: CM-P031b, the resign check (rule, own moves in a row lost, opponent's clock, decision)
               "resign" -> resign.map(r => ChessmenCiLog.bson(r.json(game.ply.value))),
