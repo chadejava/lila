@@ -607,6 +607,9 @@ html:not(.transp) body {
 
   &__brand {
     grid-area: brand;
+    display: flex; // M-396: the logo in the middle of the first row of links
+    align-items: center;
+    min-height: 44px;
 
     p {
       margin: 8px 0 0;
