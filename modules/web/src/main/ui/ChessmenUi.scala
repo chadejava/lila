@@ -101,6 +101,8 @@ object ChessmenUi:
           a(href := "/terms-of-service")(trans.site.termsOfService()),
           a(href := "/source")(trans.site.sourceCode()),
           a(href := "/support")(t("footer.support")),
+          // chessmen: M-393, "Contact us" is a page of the chess.men site (signed-in members write to us there)
+          lila.web.Chessmen.siteUrl.map(u => a(href := s"${u.stripSuffix("/")}/contact")(t("footer.contact"))),
           // chessmen: change or withdraw the analytics consent (TASK #015 phase 1B)
           lila.web.ChessmenAnalytics.active.option(
             a(href := "#", attr("data-cm-consent-settings") := "")(t("analytics.settings"))
